@@ -2,7 +2,13 @@
   "name": "personal-finance-app",
   "private": true,
   "scripts": {
-    "dev": "concurrently \"yarn --cwd frontend dev\" \"yarn --cwd backend-node start\""
+    "dev": "concurrently \"yarn --cwd frontend dev\" \"yarn --cwd backend-node start\"",
+    "test": "yarn --cwd backend-node test && yarn --cwd frontend test",
+    "test:backend": "yarn --cwd backend-node test",
+    "test:frontend": "yarn --cwd frontend test",
+    "test:coverage": "yarn --cwd backend-node test:coverage && yarn --cwd frontend test:coverage",
+    "test:debug:backend": "yarn --cwd backend-node test:debug",
+    "test:debug:frontend": "yarn --cwd frontend test:debug"
   },
   "devDependencies": {
     "concurrently": "^10.0.4"
