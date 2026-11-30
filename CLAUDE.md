@@ -34,9 +34,16 @@ Vitest en ambos paquetes. Para verificar cambios: `yarn --cwd backend-node test`
 PR a `develop`/`main`.
 
 ```bash
-yarn --cwd backend-node test           # una pasada (también test:watch y test:coverage)
-yarn --cwd frontend test               # una pasada (también test:watch y test:coverage)
+yarn test                              # raíz: backend + frontend
+yarn test:backend expenseService -t "descuenta"   # filtra por fichero y nombre de test
+yarn test:frontend                     # solo frontend
+yarn test:coverage                     # cobertura de ambos
+yarn test:debug:backend expenseService # pausa al inicio para enganchar un depurador
+                                       # (chrome://inspect o JavaScript Debug Terminal)
 ```
+
+En cada paquete también existen `test`, `test:watch`, `test:coverage` y `test:debug`. Los
+argumentos extra (fichero, `-t`) solo se aplican bien a los scripts de un único paquete.
 
 Frontend:
 
