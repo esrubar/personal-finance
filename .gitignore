@@ -14,3 +14,8 @@ coverage/
 *.env.development.local
 *.env.test.local
 *.env.production.local
+
+# Claude Code (ficheros locales)
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
