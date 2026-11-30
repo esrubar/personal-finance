@@ -26,8 +26,37 @@ yarn --cwd frontend lint        # eslint
 yarn --cwd frontend format      # prettier
 ```
 
-No hay tests automatizados todavía. Para verificar cambios: `yarn --cwd frontend build` en el
-frontend y `npx tsc --noEmit -p backend-node` en el backend.
+## Tests
+
+Vitest en ambos paquetes. Para verificar cambios: `yarn --cwd backend-node test` +
+`npx tsc --noEmit -p backend-node` en el backend y `yarn --cwd frontend test` +
+`yarn --cwd frontend build` en el frontend. CI (`.github/workflows/test.yml`) lo ejecuta en cada
+PR a `develop`/`main`.
+
+```bash
+yarn --cwd backend-node test           # una pasada (también test:watch y test:coverage)
+yarn --cwd frontend test               # una pasada (también test:watch y test:coverage)
+```
+
+Frontend:
+
+- Config en `frontend/vitest.config.ts` (separada de `vite.config.ts` porque vitest trae su
+  propio vite y sus tipos chocan); entorno `jsdom`, `globals: true`.
+- `src/test/setup.ts` carga los matchers de `jest-dom` y simula `matchMedia` para Ant Design.
+- Se mockea la capa `data/` (para hooks) o los hooks (para componentes/páginas) con `vi.mock`;
+  no se hacen peticiones HTTP reales. `message.*` de antd se comprueba con `vi.spyOn`.
+
+Backend:
+
+- Los tests van junto al código: `src/<modulo>/<fichero>.test.ts`. Los de flujo HTTP completo
+  van en `backend-node/test/`.
+- El backend usa un MongoDB en memoria (`mongodb-memory-server`, replica set para poder usar
+  transacciones) que arranca `test/globalSetup.ts`; `test/setup.ts` conecta mongoose y vacía
+  las colecciones tras cada test. Nunca se conecta a `MONGODB_URI`.
+- Factorías y `authCookie(user)` (cookie JWT para supertest) en `backend-node/test/helpers.ts`.
+- Por eso `app.ts` no conecta a la BD: la conexión se hace en `src/index.ts`.
+- Un bug conocido que aún no se ha corregido se documenta con `it.fails(...)` y un comentario
+  `// BUG: ...`; al corregirlo se quita el `.fails`.
 
 ## Variables de entorno
 
