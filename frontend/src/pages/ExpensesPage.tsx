@@ -26,6 +26,7 @@ import type { ExpenseFilter } from '../models/expenseFilter.ts';
 import { getMonthNameCapitalized } from '../utils/dateUtils.ts';
 import type { MinimalIncome } from '../models/income.ts';
 import { ExpenseForm } from '../components/forms/ExpenseForm.tsx';
+import { formatAmount, roundTo2 } from '../utils/numberUtils';
 
 const { Title, Text } = Typography;
 
@@ -100,16 +101,16 @@ export const ExpensesPage: React.FC = () => {
           return (
             <Space size={4}>
               <Text strong style={styles.adjustedAmount}>
-                {record.realAmount?.toFixed(2)} €
+                {formatAmount(record.realAmount)} €
               </Text>
-              <Text style={styles.strikethroughAmount}>({amount.toFixed(2)} €)</Text>
+              <Text style={styles.strikethroughAmount}>({formatAmount(amount)} €)</Text>
             </Space>
           );
         }
 
         return (
           <Text strong style={styles.standardAmount}>
-            {amount.toFixed(2)} €
+            {formatAmount(amount)} €
           </Text>
         );
       },
@@ -229,7 +230,7 @@ export const ExpensesPage: React.FC = () => {
         width: 140,
         render: (amount: number) => (
           <Text strong style={styles.nestedIncomeAmount}>
-            {amount.toFixed(2)} €
+            {formatAmount(amount)} €
           </Text>
         ),
       },
@@ -301,8 +302,7 @@ export const ExpensesPage: React.FC = () => {
           <Card bordered={false} style={styles.metricsCard}>
             <Statistic
               title={`Total Month (${expenses ? getMonthNameCapitalized(expenses.usedMonth) : ''})`}
-              value={expenses?.totalAmount ?? 0}
-              precision={2}
+              value={roundTo2(expenses?.totalAmount)}
               suffix="€"
               valueStyle={styles.metricPrimaryValue}
             />
@@ -312,8 +312,7 @@ export const ExpensesPage: React.FC = () => {
           <Card bordered={false} style={styles.metricsCard}>
             <Statistic
               title="Total by Category"
-              value={expenses?.visibleAmount ?? 0}
-              precision={2}
+              value={roundTo2(expenses?.visibleAmount)}
               suffix="€"
               valueStyle={styles.metricSecondaryValue}
             />
@@ -323,8 +322,7 @@ export const ExpensesPage: React.FC = () => {
           <Card bordered={false} style={{ ...styles.metricsCard, ...styles.projectCardAccent }}>
             <Statistic
               title="Saving Projects Allocations"
-              value={totalSavingProjectsAmount}
-              precision={2}
+              value={roundTo2(totalSavingProjectsAmount)}
               suffix="€"
               valueStyle={styles.metricProjectValue}
             />

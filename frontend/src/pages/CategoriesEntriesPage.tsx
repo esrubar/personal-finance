@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import type { Expense } from '../models/expense';
 import { useExpensesByCategory } from '../hooks/useExpenses';
+import { formatAmount, roundTo2 } from '../utils/numberUtils';
 
 const { Title, Text } = Typography;
 
@@ -33,7 +34,7 @@ export const CategoryEntriesPage: React.FC = () => {
     return Object.entries(grouped)
       .map(([month, total]) => ({
         month: dayjs(month, 'YYYY-MM').format('MMM YYYY'),
-        value: Number(total.toFixed(2)),
+        value: roundTo2(total),
         type: 'Expense',
         rawDate: month,
       }))
@@ -80,7 +81,7 @@ export const CategoryEntriesPage: React.FC = () => {
       width: 150,
       render: (amount: number) => (
         <Text strong style={styles.amountValue}>
-          -{amount.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €
+          -{formatAmount(amount)} €
         </Text>
       ),
       sorter: (a: Expense, b: Expense) => (a.realAmount ?? 0) - (b.realAmount ?? 0),
@@ -110,8 +111,7 @@ export const CategoryEntriesPage: React.FC = () => {
           <Card bordered={false} style={styles.summaryCard}>
             <Statistic
               title="Total Spent"
-              value={totalAmount}
-              precision={2}
+              value={roundTo2(totalAmount)}
               prefix={<WalletOutlined style={{ color: '#ff4d4f' }} />}
               suffix="€"
               valueStyle={styles.totalValue}

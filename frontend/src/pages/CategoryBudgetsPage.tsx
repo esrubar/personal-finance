@@ -3,6 +3,7 @@ import { Button, Modal, Table, Card, Row, Col, Typography, Space, Alert } from '
 import { PlusOutlined, WalletOutlined } from '@ant-design/icons';
 import { useAllCategoryBudgets } from '../hooks/useCategoryBudgets';
 import { CategoryBudgetForm } from '../components/forms/CategoryBudgetForm';
+import { formatAmount } from '../utils/numberUtils';
 
 const { Title, Text } = Typography;
 
@@ -23,7 +24,7 @@ export const CategoryBudgetsPage: React.FC = () => {
       dataIndex: 'budgetAmount',
       key: 'budgetAmount',
       align: 'right' as const,
-      render: (amount: number) => <span style={styles.amountText}>{amount.toFixed(2)} €</span>,
+      render: (amount: number) => <span style={styles.amountText}>{formatAmount(amount)} €</span>,
     },
     {
       title: 'Month',
@@ -71,7 +72,13 @@ export const CategoryBudgetsPage: React.FC = () => {
           </Space>
         </Col>
         <Col xs={24} lg={6} style={styles.headerActionCol}>
-          <Button type="primary" icon={<PlusOutlined />} size="large" onClick={handleOpenModal} block>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            size="large"
+            onClick={handleOpenModal}
+            block
+          >
             Configure Budget
           </Button>
         </Col>

@@ -7,6 +7,7 @@ import { useIncomes } from '../hooks/useIncomes';
 import { useCategories } from '../hooks/useCategories.ts';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { IncomeForm } from '../components/forms/IncomeForm.tsx';
+import { formatAmount } from '../utils/numberUtils';
 
 const { Title, Text } = Typography;
 
@@ -26,7 +27,7 @@ export const IncomesPage: React.FC = () => {
       width: 140,
       render: (amount: number) => (
         <Text strong style={styles.amountText}>
-          {amount.toFixed(2)} €
+          {formatAmount(amount)} €
         </Text>
       ),
     },
@@ -134,7 +135,13 @@ export const IncomesPage: React.FC = () => {
           </Space>
         </Col>
         <Col xs={24} lg={6} style={styles.headerActionCol}>
-          <Button type="primary" icon={<PlusOutlined />} size="large" onClick={handleOpenModal} block>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            size="large"
+            onClick={handleOpenModal}
+            block
+          >
             New Income
           </Button>
         </Col>

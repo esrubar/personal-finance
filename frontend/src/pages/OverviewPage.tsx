@@ -14,6 +14,7 @@ import { Column, Pie } from '@ant-design/charts';
 import dayjs, { Dayjs } from 'dayjs';
 import { useMensualStats } from '../hooks/useOverview.ts';
 import { useSavingProjects } from '../hooks/useSavingProjects.ts';
+import { formatAmount, roundTo2 } from '../utils/numberUtils';
 
 const { Title, Text } = Typography;
 
@@ -37,7 +38,10 @@ export const OverviewPage: React.FC = () => {
   const activeSavingProjects = savingProjects.filter((proj) => proj.amount > 0);
 
   const evolutionConfig = {
-    data: overviewData.evolution,
+    data: (overviewData.evolution ?? []).map((d: { value: number }) => ({
+      ...d,
+      value: roundTo2(d.value),
+    })),
     isGroup: true,
     xField: 'month',
     yField: 'value',
@@ -48,7 +52,10 @@ export const OverviewPage: React.FC = () => {
 
   const categoryConfig = {
     appendPadding: 10,
-    data: overviewData.monthlyComparison.spentByNames,
+    data: (overviewData.monthlyComparison.spentByNames ?? []).map((d: { spentAmount: number }) => ({
+      ...d,
+      spentAmount: roundTo2(d.spentAmount),
+    })),
     angleField: 'spentAmount',
     colorField: 'categoryName',
     radius: 1,
@@ -65,7 +72,7 @@ export const OverviewPage: React.FC = () => {
       items: [
         (d: { categoryName: string; spentAmount: number }) => ({
           name: d.categoryName,
-          value: `${d.spentAmount.toFixed(2)}€`,
+          value: `${formatAmount(d.spentAmount)}€`,
         }),
       ],
     },
@@ -106,7 +113,7 @@ export const OverviewPage: React.FC = () => {
           <Card bordered={false} hoverable>
             <Statistic
               title="Monthly Income"
-              value={income.toFixed(2)}
+              value={roundTo2(income)}
               prefix={<ArrowUpOutlined />}
               suffix="€"
               valueStyle={styles.incomeValue}
@@ -117,7 +124,7 @@ export const OverviewPage: React.FC = () => {
           <Card bordered={false} hoverable>
             <Statistic
               title="Total Expenses"
-              value={expenses.toFixed(2)}
+              value={roundTo2(expenses)}
               prefix={<ArrowDownOutlined />}
               suffix="€"
               valueStyle={styles.expensesValue}
@@ -128,7 +135,7 @@ export const OverviewPage: React.FC = () => {
           <Card bordered={false} hoverable>
             <Statistic
               title="Savings This Month"
-              value={savings.toFixed(2)}
+              value={roundTo2(savings)}
               prefix={<RocketOutlined />}
               suffix="€"
               valueStyle={styles.savingsValue}
@@ -139,7 +146,7 @@ export const OverviewPage: React.FC = () => {
           <Card bordered={false} hoverable>
             <Statistic
               title="Free Remainder"
-              value={monthlyRemainder.toFixed(2)}
+              value={roundTo2(monthlyRemainder)}
               prefix={<DollarOutlined />}
               suffix="€"
               valueStyle={{ color: monthlyRemainder >= 0 ? '#722ed1' : '#f5222d' }}
@@ -184,7 +191,7 @@ export const OverviewPage: React.FC = () => {
                 strokeColor={expenses > budget ? '#f5222d' : '#faad14'}
               />
               <Text type="secondary" style={styles.microText}>
-                Spent {expenses}€ of a total budget of {Math.round(budget)}€
+                Spent {formatAmount(expenses)}€ of a total budget of {formatAmount(budget)}€
               </Text>
             </div>
 
@@ -193,7 +200,7 @@ export const OverviewPage: React.FC = () => {
               dataSource={overviewData.monthlyComparison.comparison || []}
               renderItem={(item: any) => {
                 const categoryName = item.categoryName || item.category;
-                const actual = item.spentAmount?.toFixed(2) || 0;
+                const actual = roundTo2(item.spentAmount);
                 const planned = item.budgetAmount || item.planned || 1;
                 const percent = Math.round((actual / planned) * 100);
 
@@ -203,7 +210,8 @@ export const OverviewPage: React.FC = () => {
                       <div style={styles.categoryRow}>
                         <Text strong>{categoryName}</Text>
                         <Text>
-                          {actual}€ / <Text type="secondary">{planned}€</Text>
+                          {formatAmount(actual)}€ /{' '}
+                          <Text type="secondary">{formatAmount(planned)}€</Text>
                         </Text>
                       </div>
                       <Progress
@@ -228,7 +236,7 @@ export const OverviewPage: React.FC = () => {
                     Total Saved (Historical)
                   </Text>
                 }
-                value={totalHistoricalSavings.toFixed(2)}
+                value={roundTo2(totalHistoricalSavings)}
                 prefix={<WalletOutlined style={styles.walletIcon} />}
                 suffix="€"
                 valueStyle={styles.historicalSavingsValue}
@@ -260,7 +268,7 @@ export const OverviewPage: React.FC = () => {
                           )}
                         </Space>
                         <Text strong style={styles.projectAmount}>
-                          {proj.amount?.toFixed(2)}€
+                          {formatAmount(proj.amount)}€
                         </Text>
                       </div>
 
@@ -274,7 +282,7 @@ export const OverviewPage: React.FC = () => {
                             style={styles.progressFlex}
                           />
                           <Text type="secondary" style={styles.goalText}>
-                            {percent}% of {proj.goal?.toFixed(2)}€
+                            {percent}% of {formatAmount(proj.goal)}€
                           </Text>
                         </div>
                       )}

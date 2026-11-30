@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import type { Expense } from '../models/expense.ts';
 import { useExpensesByDescription } from '../hooks/useExpenses.ts';
 import dayjs from 'dayjs';
+import { formatAmount } from '../utils/numberUtils';
 
 interface UserFormProps {
   isModalOpen: boolean;
@@ -33,7 +34,7 @@ export const ListModal = ({ onSelectExpense, isModalOpen, handleCloseModal }: Us
     {
       title: 'Amount',
       dataIndex: 'amount',
-      render: (v) => `${v} €`,
+      render: (v: number) => `${formatAmount(v)} €`,
     },
     {
       title: 'Date',

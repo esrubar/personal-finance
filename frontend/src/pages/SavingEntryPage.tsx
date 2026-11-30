@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { useSavingProjectDetails } from '../hooks/useSavingProjects.ts';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
+import { formatAmount, roundTo2 } from '../utils/numberUtils';
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -15,7 +16,7 @@ export const SavingEntryPage = () => {
 
   const rawCalculatedTotal =
     project?.savingEntries?.reduce((sum, entry) => sum + (entry.amount || 0), 0) ?? 0;
-  const calculatedTotal = Math.round(rawCalculatedTotal * 100) / 100;
+  const calculatedTotal = roundTo2(rawCalculatedTotal);
   const hasMismatch = project && project.amount !== calculatedTotal;
 
   const percent = project?.goal ? Math.round(((project.amount || 0) / project.goal) * 100) : 0;
@@ -38,7 +39,7 @@ export const SavingEntryPage = () => {
         return (
           <span style={isNegative ? styles.negativeAmount : styles.positiveAmount}>
             {isNegative ? '' : '+'}
-            {amount.toLocaleString()} €
+            {formatAmount(amount)} €
           </span>
         );
       },
@@ -91,23 +92,23 @@ export const SavingEntryPage = () => {
               </Title>
               {hasMismatch ? (
                 <Tag color="warning" icon={<CalculatorOutlined />}>
-                  Calculated Total: {calculatedTotal}€ (Mismatch)
+                  Calculated Total: {formatAmount(calculatedTotal)}€ (Mismatch)
                 </Tag>
               ) : (
                 <Tag color="success" icon={<CheckCircleOutlined />}>
-                  Calculated Total matches DB ({calculatedTotal}€)
+                  Calculated Total matches DB ({formatAmount(calculatedTotal)}€)
                 </Tag>
               )}
             </Space>
           </Col>
 
           <Col xs={12} md={6}>
-            <Statistic title="Total Saved" value={project.amount} suffix="€" />
+            <Statistic title="Total Saved" value={roundTo2(project.amount)} suffix="€" />
           </Col>
 
           {project.goal && (
             <Col xs={12} md={6}>
-              <Statistic title="Target Goal" value={project.goal} suffix="€" />
+              <Statistic title="Target Goal" value={roundTo2(project.goal)} suffix="€" />
             </Col>
           )}
 
