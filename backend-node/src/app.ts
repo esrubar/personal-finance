@@ -1,7 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import { config } from 'dotenv';
-import connectDB from './config/db';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
 import { authMiddleware } from './middlewares/authMiddleware';
@@ -21,9 +20,6 @@ import monthlyPlanRoutes from './monthlyPlan/monthlyPlanRoutes';
 config();
 
 export const app = express();
-
-// Conectar a la base de datos
-connectDB();
 
 // Middleware
 app.use(express.json());

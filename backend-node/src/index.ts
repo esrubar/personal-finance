@@ -1,7 +1,11 @@
 import { config } from 'dotenv';
 import app from './app';
+import connectDB from './config/db';
 
 config();
+
+// Conectar a la base de datos (fuera de app.ts para poder importar app en los tests)
+connectDB();
 
 const PORT = process.env.NEXT_PUBLIC_PORT || 3000;
 /*
