@@ -10,7 +10,7 @@ import { BankTransaction } from './bankTransaction';
  * Normaliza cualquier celda de fecha a formato DD/MM/YYYY.
  * Maneja cadenas, números de serie de Excel y objetos Date.
  */
-const formatExcelDate = (cellValue: any): string | null => {
+export const formatExcelDate = (cellValue: any): string | null => {
   if (cellValue == null) return null;
 
   // 1. Si ya es una cadena en formato DD/MM/YYYY
@@ -50,7 +50,7 @@ const formatExcelDate = (cellValue: any): string | null => {
  * "1.093,06"  -> 1093.06 (number)
  * "-500.00"   -> -500 (number)
  */
-const parseAmount = (str: string): number | null => {
+export const parseAmount = (str: string): number | null => {
   let cleaned = str.trim().replace(/[€$\s]/g, '');
   if (!/^-?[\d.,]+$/.test(cleaned)) return null;
 
