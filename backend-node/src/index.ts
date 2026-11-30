@@ -5,7 +5,10 @@ import connectDB from './config/db';
 config();
 
 // Conectar a la base de datos (fuera de app.ts para poder importar app en los tests)
-connectDB();
+connectDB().catch((err) => {
+  console.error(err.message);
+  process.exit(1);
+});
 
 const PORT = process.env.NEXT_PUBLIC_PORT || 3000;
 /*
@@ -17,10 +20,6 @@ if (process.env.NODE_ENV === "production") {
     res.sendFile(join(__dirname, "../client/build", "index.html"));
   });
 }*/
-
-app.get('/test', (req: any, res: any) =>
-  res.send(`mongo urii: ${process.env.NEXT_PUBLIC_MONGODB_URI}`),
-);
 
 app.listen(PORT, () => {
   console.log(`Server started on port ${PORT}`);

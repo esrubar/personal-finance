@@ -3,6 +3,7 @@ import cors from 'cors';
 import { config } from 'dotenv';
 import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
+import connectDB from './config/db';
 import { authMiddleware } from './middlewares/authMiddleware';
 import { UserRepository } from './user/userRepository';
 import authRoutes from './auth/authRoutes';
@@ -38,6 +39,17 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+
+// Asegura la conexión a MongoDB antes de atender cada petición. Necesario en Vercel, donde la
+// entrada es este fichero y no index.ts; si ya hay conexión (local o tests) no hace nada.
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Ruta de ejemplo
 app.get('/test', (req: any, res: any) => {
