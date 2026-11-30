@@ -21,6 +21,7 @@ import { useSavingProjects } from '../hooks/useSavingProjects';
 import { useDeleteSavingProject } from '../hooks/useSavingProjectMutations';
 import type { SavingProject } from '../models/savingProject';
 import SavingProjectForm from '../components/forms/SavingProjectForm';
+import { formatAmount } from '../utils/numberUtils';
 
 const { Text, Title } = Typography;
 
@@ -83,7 +84,7 @@ export const SavingProjectsPage: React.FC = () => {
       width: 140,
       render: (_, record) => (
         <Text strong style={{ color: '#52c41a' }}>
-          {record.amount?.toFixed(2)}€
+          {formatAmount(record.amount)}€
         </Text>
       ),
     },
@@ -109,7 +110,7 @@ export const SavingProjectsPage: React.FC = () => {
               style={styles.progressBar}
             />
             <Text style={styles.progressMetrics} type="secondary">
-              {record.amount?.toFixed(2)}€ of {record.goal?.toFixed(2)}€
+              {formatAmount(record.amount)}€ of {formatAmount(record.goal)}€
             </Text>
           </Space>
         );
@@ -124,7 +125,7 @@ export const SavingProjectsPage: React.FC = () => {
         const remaining = record.goal - record.amount;
         return remaining > 0 ? (
           <Text type="secondary" style={styles.remainingText}>
-            {remaining?.toFixed(2)}€
+            {formatAmount(remaining)}€
           </Text>
         ) : (
           <Text type="success" strong style={styles.remainingText}>
@@ -192,7 +193,13 @@ export const SavingProjectsPage: React.FC = () => {
           </Space>
         </Col>
         <Col xs={24} lg={6} style={styles.headerActionCol}>
-          <Button type="primary" icon={<PlusOutlined />} size="large" onClick={handleOpenCreate} block>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            size="large"
+            onClick={handleOpenCreate}
+            block
+          >
             New Project
           </Button>
         </Col>

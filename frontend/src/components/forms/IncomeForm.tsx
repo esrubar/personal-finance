@@ -6,6 +6,7 @@ import { useCreateIncome, useUpdateIncome } from '../../hooks/useIncomeMutations
 import { useCategories } from '../../hooks/useCategories.ts';
 import { useExpensesByDescription } from '../../hooks/useExpenses.ts'; // Tu hook de búsqueda
 import type { Category } from '../../models/category';
+import { formatAmount } from '../../utils/numberUtils';
 
 interface IncomeFormProps {
   initialData?: Income;
@@ -134,7 +135,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
           notFoundContent={loadingExpenses ? 'Searching expenses...' : 'No expenses found'}
           options={(expenses || []).map((exp) => ({
             value: exp._id,
-            label: `${exp.description} (${exp.amount.toFixed(2)} €)`,
+            label: `${exp.description} (${formatAmount(exp.amount)} €)`,
           }))}
         />
       </Form.Item>

@@ -22,6 +22,7 @@ import { useSavingProjects } from '../hooks/useSavingProjects';
 import { useCreateCategoryBudget } from '../hooks/useCategoryBudgetMutations';
 import { useCreateSavingEntry } from '../hooks/useSavingEntriesMutation.ts';
 import { usePreviousPlanning } from '../hooks/useMonthlyPlan.ts';
+import { roundTo2 } from '../utils/numberUtils';
 
 const { Title } = Typography;
 
@@ -168,7 +169,9 @@ export const MonthlyPlanPage = () => {
     <div style={{ padding: '16px 12px', background: '#f5f7fa', minHeight: '100vh' }}>
       <Row justify="space-between" align="middle" gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} lg={16}>
-          <Title level={2} style={{ margin: 0 }}>Monthly Budget Planner</Title>
+          <Title level={2} style={{ margin: 0 }}>
+            Monthly Budget Planner
+          </Title>
         </Col>
         <Col xs={24} lg={8} style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button icon={<CopyOutlined />} size="large" onClick={getLastMonthPlanning} block>
@@ -207,7 +210,7 @@ export const MonthlyPlanPage = () => {
           <Card bordered={false}>
             <Statistic
               title="Available Balance"
-              value={availableFunds}
+              value={roundTo2(availableFunds)}
               suffix="€"
               valueStyle={{ color: availableFunds < 0 ? '#ff4d4f' : '#52c41a' }}
             />
