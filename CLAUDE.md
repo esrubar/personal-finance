@@ -40,10 +40,14 @@ yarn test:frontend                     # solo frontend
 yarn test:coverage                     # cobertura de ambos
 yarn test:debug:backend expenseService # pausa al inicio para enganchar un depurador
                                        # (chrome://inspect o JavaScript Debug Terminal)
+yarn test:ui:backend                   # interfaz web de Vitest (abre el navegador; puerto 51204)
+yarn test:ui:frontend                  # ídem en el puerto 51205 (se pueden abrir las dos a la vez)
 ```
 
-En cada paquete también existen `test`, `test:watch`, `test:coverage` y `test:debug`. Los
+En cada paquete también existen `test`, `test:watch`, `test:coverage`, `test:debug` y `test:ui`. Los
 argumentos extra (fichero, `-t`) solo se aplican bien a los scripts de un único paquete.
+`test:ui` va sin timeout (`--test-timeout=0`) para poder parar en breakpoints: lanzado desde una
+JavaScript Debug Terminal de VS Code se engancha el depurador; desde una terminal normal, no.
 
 Frontend:
 
