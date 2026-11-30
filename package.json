@@ -8,7 +8,9 @@
     "test:frontend": "yarn --cwd frontend test",
     "test:coverage": "yarn --cwd backend-node test:coverage && yarn --cwd frontend test:coverage",
     "test:debug:backend": "yarn --cwd backend-node test:debug",
-    "test:debug:frontend": "yarn --cwd frontend test:debug"
+    "test:debug:frontend": "yarn --cwd frontend test:debug",
+    "test:ui:backend": "yarn --cwd backend-node test:ui",
+    "test:ui:frontend": "yarn --cwd frontend test:ui"
   },
   "devDependencies": {
     "concurrently": "^10.0.4"
