@@ -1,3 +1,4 @@
+import type { MinimalCategory } from './category.ts';
 import type { MinimalSavingProject } from './savingProject.ts';
 
 export interface SavingEntry {
@@ -14,4 +15,6 @@ export interface SavingEntryDto {
   amount: number;
   date: Date;
   note?: string;
+  // Solo en las líneas de gasto
+  category?: MinimalCategory | null;
 }

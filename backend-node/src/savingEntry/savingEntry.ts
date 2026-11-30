@@ -20,8 +20,11 @@ export interface SavingEntryWithMinimalProject {
 }
 
 export interface SavingEntryDto {
+  _id?: Types.ObjectId | string;
   projectId: mongoose.Types.ObjectId;
   amount: number;
   note?: string;
   date: Date;
+  // Solo en las líneas de gasto: categoría del gasto asociado al proyecto
+  category?: { _id: Types.ObjectId | string; name: string } | null;
 }

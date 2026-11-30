@@ -85,12 +85,15 @@ export const getSavingProjectWithEntries = async (
     projectId: savingProject._id,
     'auditable.createdBy': userName,
   })
-    .select('_id projectId realAmount transactionDate description')
+    .select('_id projectId category realAmount transactionDate description')
+    .populate('category', 'name')
     .sort({ transactionDate: -1 })
     .lean();
 
   const mappingExpenses = expenses.map((expense: any) => ({
+    _id: expense._id,
     projectId: expense.projectId,
+    category: expense.category ? { _id: expense.category._id, name: expense.category.name } : null,
     amount: -expense.realAmount,
     date: expense.transactionDate,
     note: expense.description,

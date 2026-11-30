@@ -3,6 +3,7 @@ import { ArrowLeftOutlined, CheckCircleOutlined, CalculatorOutlined } from '@ant
 import dayjs from 'dayjs';
 import { useSavingProjectDetails } from '../hooks/useSavingProjects.ts';
 import { useNavigate, useParams } from 'react-router-dom';
+import { getColorForCategory } from '../utils/getCategoryColors.ts';
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -41,6 +42,20 @@ export const SavingEntryPage = () => {
           </span>
         );
       },
+    },
+    {
+      title: 'Category',
+      dataIndex: ['category', 'name'],
+      key: 'category',
+      width: 160,
+      render: (name?: string) =>
+        name ? (
+          <Tag color={getColorForCategory(name)} style={styles.flatTag}>
+            {name}
+          </Tag>
+        ) : (
+          <Text type="secondary">-</Text>
+        ),
     },
     {
       title: 'Note',
@@ -184,6 +199,12 @@ const styles = {
   negativeAmount: {
     fontWeight: 600,
     color: '#ff4d4f',
+  },
+  flatTag: {
+    margin: 0,
+    fontWeight: 600,
+    fontSize: '11px',
+    borderRadius: '4px',
   },
   noteText: {
     margin: 0,
