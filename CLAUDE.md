@@ -84,5 +84,9 @@ Puntos clave:
 
 ## Flujo de trabajo con Claude
 
+- **Plan antes de implementar:** antes de escribir o modificar cualquier código, presentar un plan
+  (qué se va a cambiar, en qué ficheros y por qué) y esperar a que el usuario lo revise. No aplicar
+  ningún cambio hasta que el usuario apruebe el plan de forma explícita; si pide ajustes, rehacer el
+  plan y volver a esperar su aprobación.
 - No hacer commit ni push sin que el usuario lo pida explícitamente.
 - No tocar ficheros `.env` ni exponer secretos (`MONGODB_URI`, `JWT_SECRET`).
