@@ -36,6 +36,32 @@ describe('/api/expenses', () => {
     expect(res.body.data[0].amount).toBe(10);
   });
 
+  it('GET aplica los filtros de la query y devuelve meta, summary y range', async () => {
+    const food = await createCategory('Comida');
+    const transport = await createCategory('Transporte');
+    await createExpenseDoc({ amount: 10, category: food._id });
+    await createExpenseDoc({ amount: 20, category: transport._id });
+
+    const res = await request(app)
+      .get(`/api/expenses?category=${transport._id}&limit=5`)
+      .set('Cookie', authCookie(USER));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((e: { amount: number }) => e.amount)).toEqual([20]);
+    expect(res.body.meta).toEqual({ page: 1, limit: 5, total: 1, totalPages: 1 });
+    expect(res.body.summary).toEqual({ periodTotal: 30, filteredTotal: 20, projectTotal: 0 });
+    expect(res.body.range).toEqual({ from: expect.any(String), to: expect.any(String) });
+  });
+
+  it('GET responde 400 con un parámetro no válido', async () => {
+    const res = await request(app)
+      .get('/api/expenses?category=no-es-un-id')
+      .set('Cookie', authCookie(USER));
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/no-es-un-id/);
+  });
+
   it('PUT actualiza el gasto', async () => {
     const category = await createCategory();
     const expense = await createExpenseDoc({ amount: 10, category: category._id });

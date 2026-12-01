@@ -1,0 +1,103 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { ExpensesPage } from './ExpensesPage';
+import { useExpenses } from '../hooks/useExpenses';
+import { useCategories } from '../hooks/useCategories.ts';
+import { useDeleteExpense } from '../hooks/useExpenseMutations';
+
+vi.mock('../hooks/useExpenses');
+vi.mock('../hooks/useCategories.ts');
+vi.mock('../hooks/useExpenseMutations');
+// El formulario no se usa en estos tests y trae sus propias dependencias
+vi.mock('../components/forms/ExpenseForm.tsx', () => ({ ExpenseForm: () => null }));
+
+const mockedUseExpenses = vi.mocked(useExpenses);
+
+const response = {
+  data: [
+    {
+      _id: 'e1',
+      amount: 50,
+      realAmount: 50,
+      description: 'Mercadona',
+      category: { _id: 'c1', name: 'Comida' },
+      transactionDate: new Date('2026-02-10'),
+      incomes: [],
+    },
+  ],
+  meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+  summary: { periodTotal: 300, filteredTotal: 50, projectTotal: 120 },
+  range: { from: '2026-02-01', to: '2026-02-28' },
+};
+
+const LocationProbe = () => <div data-testid="location">{useLocation().search}</div>;
+
+const renderPage = (url = '/expenses') =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <ExpensesPage />
+      <LocationProbe />
+    </MemoryRouter>
+  );
+
+describe('ExpensesPage', () => {
+  beforeEach(() => {
+    mockedUseExpenses.mockReset();
+    mockedUseExpenses.mockReturnValue({ expenses: response, loading: false, error: null });
+    vi.mocked(useCategories).mockReturnValue({
+      categories: [
+        { _id: 'c1', name: 'Comida', isEnabled: true },
+        { _id: 'c2', name: 'Ocio', isEnabled: true },
+      ],
+      loading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useCategories>);
+    vi.mocked(useDeleteExpense).mockReturnValue({
+      deleteExpense: vi.fn(),
+      loading: false,
+    } as unknown as ReturnType<typeof useDeleteExpense>);
+  });
+
+  it('pide los gastos con los filtros de la URL', () => {
+    renderPage('/expenses?month=2026-02&category=c1&q=merca&project=only&page=2&limit=20');
+
+    expect(mockedUseExpenses).toHaveBeenLastCalledWith(
+      {
+        page: 2,
+        limit: 20,
+        from: '2026-02-01',
+        to: '2026-02-28',
+        category: ['c1'],
+        q: 'merca',
+        project: 'only',
+      },
+      0
+    );
+  });
+
+  it('muestra los totales del resumen y las filas', () => {
+    renderPage();
+
+    expect(screen.getByText('Total Month (Febrero)')).toBeInTheDocument();
+    expect(screen.getByText('Mercadona')).toBeInTheDocument();
+    // Statistic separa enteros y decimales: se comprueba el entero de cada tarjeta
+    expect(screen.getByText('300')).toBeInTheDocument();
+    expect(screen.getByText('120')).toBeInTheDocument();
+  });
+
+  it('cambiar el filtro de proyecto actualiza la URL y vuelve a la página 1', () => {
+    renderPage('/expenses?page=3');
+
+    fireEvent.click(screen.getByText('Only projects'));
+
+    expect(screen.getByTestId('location')).toHaveTextContent('?project=only');
+  });
+
+  it('limpiar filtros deja la URL sin filtros', () => {
+    renderPage('/expenses?project=exclude&q=x');
+
+    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+
+    expect(screen.getByTestId('location')).toBeEmptyDOMElement();
+  });
+});

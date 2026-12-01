@@ -3,6 +3,7 @@ import { AuditableDTO } from '../auditable/auditableDTO';
 import { Types } from 'mongoose';
 import { MinimalCategory } from '../category/category';
 import { MinimalSavingProject } from '../savingProject/savingProject';
+import { MinimalIncome } from '../income/income';
 
 export interface ExpenseDTO {
   id?: string;
@@ -17,6 +18,9 @@ export interface ExpenseDTO {
 export interface PaginatedExpense {
   _id: Types.ObjectId;
   amount: number;
+  /** Importe menos los ingresos vinculados. */
+  realAmount: number;
+  incomes: MinimalIncome[];
   category: MinimalCategory;
   savingProject?: MinimalSavingProject;
   transactionDate?: string;

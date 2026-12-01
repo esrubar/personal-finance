@@ -1,14 +1,17 @@
-import { PaginatedResponse } from '../dtos/paginatedResponseDTO';
-import { paginateWithFilters } from '../utils/paginateWithFilters';
 import dayjs from 'dayjs';
 import { ExpenseModel } from './expenseModel';
-import { getIncomesByLinkedExpense } from '../income/incomeService';
 import { createAuditable, updateAuditable } from '../auditable/auditableService';
-import { FilteredExpenseQuery } from './filteredExpensequeryDTO';
-import { ExpenseDTO, MensualExpenseDTO } from './expenseDTO';
+import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
 import { mapToPaginatedExpense } from './expenseMapper';
 import { SavingProjectModel } from '../savingProject/savingsProjectModel';
-import mongoose from 'mongoose';
+import mongoose, { PipelineStage } from 'mongoose';
+import { ListRange, oneOf, parseListQuery } from '../utils/list/listQuery';
+import { buildListMatch } from '../utils/list/listMatch';
+import { paginatedAggregate } from '../utils/list/paginatedAggregate';
+import { ListResponse } from '../utils/list/listResponse';
+import { excludeProjectExpenses } from '../utils/queryHelper';
+import { CategoryModel } from '../category/categoryModel';
+import { IncomeModel } from '../income/incomeModel';
 
 export const createExpense = async (data: any, userName: string) => {
   const expenseData = {
@@ -76,48 +79,114 @@ export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
   }
 };
 
-export const getFilteredExpenses = async (
-  params: Partial<FilteredExpenseQuery>,
-  userName: string,
-) => {
-  const filters = new FilteredExpenseQuery(params);
+const projectFilter = oneOf(['all', 'only', 'exclude'] as const, 'all');
 
-  const result = await paginateWithFilters(
-    ExpenseModel,
-    {},
-    {
-      page: filters.page,
-      limit: filters.limit,
-      categoriesIds: filters.categoriesIds,
-      year: filters.year,
-      month: filters.month,
-      sortBy: 'transactionDate',
-      sortDirection: 'desc',
+/** Gastos pagados con un proyecto de ahorro (`projectId` informado). */
+const withProject = { projectId: { $ne: null } };
+
+/** `$lookup` de los ingresos vinculados y `realAmount` = importe - ingresos vinculados. */
+const incomesLookupStages: PipelineStage[] = [
+  {
+    $lookup: {
+      from: IncomeModel.collection.name,
+      localField: '_id',
+      foreignField: 'linkedExpenseId',
+      as: 'incomes',
+      pipeline: [{ $project: { amount: 1, description: 1, linkedExpenseId: 1 } }],
     },
-    userName,
-  );
+  },
+  { $addFields: { realAmount: { $subtract: ['$amount', { $sum: '$incomes.amount' }] } } },
+];
 
-  const expenses = result.data.map(mapToPaginatedExpense);
+/** Nombres de categoría y proyecto, solo para la página que se devuelve. */
+const displayLookupStages: PipelineStage.FacetPipelineStage[] = [
+  {
+    $lookup: {
+      from: CategoryModel.collection.name,
+      localField: 'category',
+      foreignField: '_id',
+      as: 'category',
+      pipeline: [{ $project: { name: 1 } }],
+    },
+  },
+  { $unwind: '$category' },
+  {
+    $lookup: {
+      from: SavingProjectModel.collection.name,
+      localField: 'projectId',
+      foreignField: '_id',
+      as: 'projectId',
+      pipeline: [{ $project: { name: 1, amount: 1 } }],
+    },
+  },
+  { $unwind: { path: '$projectId', preserveNullAndEmptyArrays: true } },
+];
 
-  const expenseIds = expenses.map((x) => x._id);
-  const incomeGroups = await getIncomesByLinkedExpense(expenseIds);
+export type ExpenseListSummary = {
+  /** Gasto real del periodo, sin filtros de categoría/texto/proyecto y sin gastos de proyecto. */
+  periodTotal: number;
+  /** Gasto real que cumple los filtros, sin gastos de proyecto. */
+  filteredTotal: number;
+  /** Importe de los gastos de proyecto que cumplen los filtros. */
+  projectTotal: number;
+};
 
-  const incomeMap = new Map(incomeGroups.map((g) => [g._id.toString(), g.incomes]));
+/**
+ * Listado paginado de gastos con filtros (`page`, `limit`, `from`, `to`, `category`, `q`,
+ * `project=all|only|exclude`). Lanza `HttpError(400)` si la query no es válida.
+ */
+export const getFilteredExpenses = async (
+  rawQuery: Record<string, unknown>,
+  userName: string,
+): Promise<ListResponse<PaginatedExpense, ExpenseListSummary>> => {
+  const query = parseListQuery(rawQuery, { project: projectFilter });
 
-  const enrichedExpenses = expenses.map((expense) => {
-    const incomes = incomeMap.get(expense._id.toString()) ?? [];
-    return {
-      ...expense,
-      realAmount: expense.amount - incomes.reduce((a, b) => a + b.amount, 0),
-      amount: expense.amount,
-      incomes: incomes,
-    };
-  });
+  const projectConditions = {
+    all: [],
+    only: [withProject],
+    exclude: [excludeProjectExpenses()],
+  }[query.project];
 
-  return new PaginatedResponse({
-    ...result,
-    data: enrichedExpenses,
-  });
+  const isProjectExpense = { $ifNull: ['$projectId', false] };
+
+  const [list, periodTotal] = await Promise.all([
+    paginatedAggregate<any, 'filteredTotal' | 'projectTotal'>(ExpenseModel, {
+      match: buildListMatch(query, { userName, extraConditions: projectConditions }),
+      prePipeline: incomesLookupStages,
+      dataPipeline: displayLookupStages,
+      sort: { transactionDate: -1 },
+      summary: {
+        filteredTotal: { $sum: { $cond: [isProjectExpense, 0, '$realAmount'] } },
+        projectTotal: { $sum: { $cond: [isProjectExpense, '$amount', 0] } },
+      },
+      page: query.page,
+      limit: query.limit,
+      skip: query.skip,
+    }),
+    getPeriodTotal(query.range, userName),
+  ]);
+
+  return {
+    data: list.data.map(mapToPaginatedExpense),
+    meta: list.meta,
+    summary: { periodTotal, ...list.summary },
+    range: query.range.label,
+  };
+};
+
+/** Gasto real de todo el periodo (sin filtros salvo fechas), excluyendo gastos de proyecto. */
+const getPeriodTotal = async (range: ListRange, userName: string): Promise<number> => {
+  const [result] = await ExpenseModel.aggregate<{ total: number }>([
+    {
+      $match: buildListMatch(
+        { range, categories: [] },
+        { userName, extraConditions: [excludeProjectExpenses()] },
+      ),
+    },
+    ...incomesLookupStages,
+    { $group: { _id: null, total: { $sum: '$realAmount' } } },
+  ]);
+  return result?.total ?? 0;
 };
 
 export const getExpenseById = async (id: string, userName: string) => {
@@ -176,7 +245,7 @@ export async function getMensualExpenses(
     // 2. Hace un "join" con la colección 'categories' para obtener los datos de la categoría
     {
       $lookup: {
-        from: 'categories',
+        from: CategoryModel.collection.name,
         localField: 'category',
         foreignField: '_id',
         as: 'category',

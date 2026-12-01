@@ -8,7 +8,7 @@ vi.mock('../data/expenseDataSource');
 const getExpenses = vi.mocked(expenseDataSource.getExpenses);
 
 // Referencia estable: el hook depende de `params` en su useEffect
-const params = { page: 1, pageSize: 10 } as FilteredExpenseParams;
+const params = { page: 1, limit: 10 } as FilteredExpenseParams;
 
 const page = (amount: number) =>
   ({ data: [{ _id: '1', amount }], page: 1, total: 1 }) as unknown as Awaited<
@@ -29,7 +29,7 @@ describe('useExpenses', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.expenses).toEqual(page(10));
     expect(result.current.error).toBeNull();
-    expect(getExpenses).toHaveBeenCalledWith(params);
+    expect(getExpenses).toHaveBeenCalledWith(params, expect.any(AbortSignal));
   });
 
   it('expone el error si falla la petición', async () => {

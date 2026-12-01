@@ -88,38 +88,120 @@ describe('getFilteredExpenses', () => {
     const result = await getFilteredExpenses({}, USER);
 
     expect(result.data).toHaveLength(1);
-    expect(result.data[0]).toMatchObject({ amount: 100, realAmount: 70 });
-    expect(result.data[0].incomes).toHaveLength(1);
-    expect(result).toMatchObject({ total: 1, totalAmount: 70, visibleAmount: 70 });
+    expect(result.data[0]).toMatchObject({
+      amount: 100,
+      realAmount: 70,
+      category: { name: 'Comida' },
+    });
+    expect(result.data[0].incomes).toEqual([
+      expect.objectContaining({ amount: 30, linkedExpenseId: expense._id.toString() }),
+    ]);
+    expect(result.meta).toEqual({ page: 1, limit: 10, total: 1, totalPages: 1 });
+    expect(result.summary).toEqual({ periodTotal: 70, filteredTotal: 70, projectTotal: 0 });
   });
 
-  it('filtra por categoría', async () => {
+  it('filtra por varias categorías sin cambiar el total del periodo', async () => {
     const food = await createCategory('Comida');
     const transport = await createCategory('Transporte');
+    const leisure = await createCategory('Ocio');
     await createExpenseDoc({ amount: 10, category: food._id });
     await createExpenseDoc({ amount: 20, category: transport._id });
+    await createExpenseDoc({ amount: 40, category: leisure._id });
 
     const result = await getFilteredExpenses(
-      { categoriesIds: [transport._id.toString()] },
+      { category: [transport._id.toString(), leisure._id.toString()] },
       USER,
     );
 
-    expect(result.data).toHaveLength(1);
-    expect(result.data[0].category.name).toBe('Transporte');
-    expect(result.visibleAmount).toBe(20);
-    // El total del mes no depende del filtro
-    expect(result.totalAmount).toBe(30);
+    expect(result.data.map((e) => e.category.name).sort()).toEqual(['Ocio', 'Transporte']);
+    expect(result.summary).toMatchObject({ filteredTotal: 60, periodTotal: 70 });
   });
 
-  it('no cuenta en los totales los gastos pagados con un proyecto de ahorro', async () => {
+  it('busca por descripción', async () => {
     const category = await createCategory();
-    const project = await createSavingProject();
-    await createExpenseDoc({ amount: 40, category: category._id });
-    await createExpenseDoc({ amount: 500, category: category._id, projectId: project._id });
+    await createExpenseDoc({ amount: 10, category: category._id, description: 'Mercadona' });
+    await createExpenseDoc({ amount: 20, category: category._id, description: 'Gasolina' });
 
-    const result = await getFilteredExpenses({}, USER);
+    const result = await getFilteredExpenses({ q: 'merca' }, USER);
 
-    expect(result.total).toBe(2);
-    expect(result.totalAmount).toBe(40);
+    expect(result.data.map((e) => e.description)).toEqual(['Mercadona']);
+    expect(result.summary.filteredTotal).toBe(10);
+  });
+
+  it('filtra por rango de fechas y devuelve el rango aplicado', async () => {
+    const category = await createCategory();
+    await createExpenseDoc({
+      amount: 10,
+      category: category._id,
+      transactionDate: new Date(2025, 0, 15, 12),
+    });
+    await createExpenseDoc({
+      amount: 20,
+      category: category._id,
+      transactionDate: new Date(2025, 5, 15, 12),
+    });
+
+    const result = await getFilteredExpenses({ from: '2025-01-01', to: '2025-03-31' }, USER);
+
+    expect(result.data.map((e) => e.amount)).toEqual([10]);
+    expect(result.range).toEqual({ from: '2025-01-01', to: '2025-03-31' });
+    expect(result.summary.periodTotal).toBe(10);
+  });
+
+  it('respeta page y limit', async () => {
+    const category = await createCategory();
+    for (let i = 1; i <= 3; i++) {
+      await createExpenseDoc({ amount: i, category: category._id });
+    }
+
+    const result = await getFilteredExpenses({ page: '2', limit: '2' }, USER);
+
+    expect(result.data).toHaveLength(1);
+    expect(result.meta).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
+  });
+
+  describe('gastos pagados con un proyecto de ahorro', () => {
+    const setup = async () => {
+      const category = await createCategory();
+      const project = await createSavingProject();
+      await createExpenseDoc({ amount: 40, category: category._id });
+      await createExpenseDoc({ amount: 500, category: category._id, projectId: project._id });
+    };
+
+    it('project=all: los lista pero no cuentan como gasto real', async () => {
+      await setup();
+
+      const result = await getFilteredExpenses({}, USER);
+
+      expect(result.meta.total).toBe(2);
+      expect(result.data.find((e) => e.amount === 500)?.savingProject).toMatchObject({
+        name: 'Vacaciones',
+      });
+      expect(result.summary).toEqual({ periodTotal: 40, filteredTotal: 40, projectTotal: 500 });
+    });
+
+    it('project=only: solo los de proyecto', async () => {
+      await setup();
+
+      const result = await getFilteredExpenses({ project: 'only' }, USER);
+
+      expect(result.data.map((e) => e.amount)).toEqual([500]);
+      expect(result.summary).toEqual({ periodTotal: 40, filteredTotal: 0, projectTotal: 500 });
+    });
+
+    it('project=exclude: sin los de proyecto', async () => {
+      await setup();
+
+      const result = await getFilteredExpenses({ project: 'exclude' }, USER);
+
+      expect(result.data.map((e) => e.amount)).toEqual([40]);
+      expect(result.summary).toEqual({ periodTotal: 40, filteredTotal: 40, projectTotal: 0 });
+    });
+  });
+
+  it('rechaza parámetros no válidos con un 400', async () => {
+    await expect(getFilteredExpenses({ project: 'todos' }, USER)).rejects.toMatchObject({
+      status: 400,
+    });
   });
 });

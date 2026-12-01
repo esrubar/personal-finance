@@ -21,5 +21,8 @@ const ExpenseSchema = new mongoose.Schema({
   },
 });
 
+// Consultas de listado: por usuario y fecha, opcionalmente por categoría
+ExpenseSchema.index({ 'auditable.createdBy': 1, transactionDate: -1, category: 1 });
+
 export const ExpenseModel: Model<Expense> =
   mongoose.models.Expense ?? mongoose.model<Expense>('Expense', ExpenseSchema);
