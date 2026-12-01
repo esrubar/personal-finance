@@ -16,9 +16,8 @@ export const createMany = async (req: any, res: Response) => {
 
 export const getFiltered = async (req: any, res: Response) => {
   const user = req.user;
-  const paginated = await expenseService.getFilteredExpenses(req.query, user.name);
-
-  res.json(paginated);
+  const list = await expenseService.getFilteredExpenses(req.query, user.name);
+  res.json(list);
 };
 
 export const getById = async (req: any, res: Response) => {

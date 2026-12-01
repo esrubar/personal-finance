@@ -32,4 +32,4 @@ call POST /api/expenses \
 call POST /api/expenses/create-many \
   "[{\"amount\":3,\"category\":{\"_id\":\"$CID\"},\"description\":\"Bulk\",\"transactionDate\":\"$TODAY\"}]" \
   | json '.length' | sed 's/^/bulk expenses created: /'
-call GET "/api/expenses?page=1&limit=10" | json '.total' | sed 's/^/expenses this month: /'
+call GET "/api/expenses?page=1&limit=10" | json '.meta.total' | sed 's/^/expenses this month: /'

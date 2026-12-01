@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
+import dayjs from 'dayjs';
 import {
   Button,
   message,
@@ -6,7 +7,6 @@ import {
   Space,
   Statistic,
   Table,
-  type TablePaginationConfig,
   Tag,
   Card,
   Row,
@@ -19,10 +19,26 @@ import { useExpenses } from '../hooks/useExpenses';
 import { useDeleteExpense } from '../hooks/useExpenseMutations';
 import type { Expense } from '../models/expense';
 import { getColorForCategory } from '../utils/getCategoryColors';
-import type { FilterValue } from 'antd/es/table/interface';
 import { useCategories } from '../hooks/useCategories.ts';
-import { months, years } from '../utils/constants.ts';
-import type { ExpenseFilter } from '../models/expenseFilter.ts';
+import type {
+  ExpenseProjectFilter,
+  FilteredExpenseParams,
+} from '../models/filteredExpenseParams.ts';
+import {
+  enumField,
+  monthField,
+  multiField,
+  textField,
+  useUrlFilters,
+} from '../hooks/useUrlFilters.ts';
+import { toAntdPagination } from '../utils/tablePagination.ts';
+import {
+  CategoryFilter,
+  FilterBar,
+  MonthFilter,
+  SearchFilter,
+  SegmentedFilter,
+} from '../components/filters';
 import { getMonthNameCapitalized } from '../utils/dateUtils.ts';
 import type { MinimalIncome } from '../models/income.ts';
 import { ExpenseForm } from '../components/forms/ExpenseForm.tsx';
@@ -30,63 +46,32 @@ import { formatAmount, roundTo2 } from '../utils/numberUtils';
 
 const { Title, Text } = Typography;
 
+const expenseFilterSchema = {
+  month: monthField(),
+  category: multiField(),
+  q: textField(),
+  project: enumField(['all', 'only', 'exclude'] as const, 'all'),
+};
+
+const projectOptions: { label: string; value: ExpenseProjectFilter }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Only projects', value: 'only' },
+  { label: 'No projects', value: 'exclude' },
+];
+
 export const ExpensesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const { deleteExpense, loading: deleting } = useDeleteExpense();
-  const [pagination, setPagination] = useState({ current: 1, pageSize: 10 });
-  const [filters, setFilters] = useState<ExpenseFilter>({
-    categoriesIds: [],
-    month: undefined,
-    year: undefined,
-  });
+  const { filters, page, limit, apiParams, hasActiveFilters, setFilter, setPagination, clear } =
+    useUrlFilters(expenseFilterSchema);
 
-  const params = useMemo(
-    () => ({
-      page: pagination.current,
-      pageSize: pagination.pageSize,
-      ...filters,
-    }),
-    [pagination.current, pagination.pageSize, filters]
-  );
-
-  const { expenses, loading, error } = useExpenses(params, refreshKey);
+  const { expenses, loading, error } = useExpenses(apiParams as FilteredExpenseParams, refreshKey);
   const { categories } = useCategories();
 
-  // --- Frontend Math for Saving Projects ---
-  const totalSavingProjectsAmount = useMemo(() => {
-    if (!expenses?.data) return 0;
-    return expenses.data
-      .filter((exp: any) => exp.savingProject || exp.projectId)
-      .reduce((sum, exp) => sum + (exp.realAmount ?? exp.amount), 0);
-  }, [expenses?.data]);
-
-  const handleTableChange = (
-    paginationData: TablePaginationConfig,
-    filtersFromTable: Record<string, FilterValue | null>
-  ) => {
-    const newPagination = {
-      current: paginationData.current ?? 1,
-      pageSize: paginationData.pageSize ?? 10,
-    };
-
-    const newFilters = {
-      categoriesIds: Array.isArray(filtersFromTable.category)
-        ? filtersFromTable.category.map((x) => x.toString())
-        : undefined,
-      month: filtersFromTable.month ? Number(filtersFromTable.month[0]) : undefined,
-      year: filtersFromTable.year ? Number(filtersFromTable.year[0]) : undefined,
-    };
-
-    if (
-      newPagination.current !== pagination.current ||
-      newPagination.pageSize !== pagination.pageSize
-    ) {
-      setPagination(newPagination);
-    }
-    setFilters(newFilters);
-  };
+  // Mes del rango que ha aplicado el backend (por defecto, el mes actual)
+  const usedMonth = expenses?.range ? dayjs(expenses.range.from).month() + 1 : undefined;
 
   const columns = [
     {
@@ -121,15 +106,6 @@ export const ExpensesPage: React.FC = () => {
       dataIndex: ['category', 'name'],
       key: 'category',
       width: 140,
-      filters: categories.map((c) => ({
-        text: (
-          <Tag color={getColorForCategory(c.name)} style={styles.flatTag}>
-            {c.name}
-          </Tag>
-        ),
-        value: c._id!,
-      })),
-      filterMultiple: true,
       render: (name: string) => (
         <Tag color={getColorForCategory(name)} style={styles.flatTag}>
           {name}
@@ -151,28 +127,10 @@ export const ExpensesPage: React.FC = () => {
         ),
     },
     {
-      title: 'Month',
-      key: 'month',
-      width: 100,
-      filters: months,
-      filterMultiple: false,
-      filteredValue: expenses?.usedMonth !== undefined ? [expenses?.usedMonth] : null,
-      render: (_: any, record: any) => new Date(record.transactionDate).getMonth() + 1,
-    },
-    {
-      title: 'Year',
-      key: 'year',
-      width: 100,
-      filters: years,
-      filterMultiple: false,
-      filteredValue: expenses?.usedYear !== undefined ? [expenses?.usedYear] : null,
-      render: (_: any, record: any) => new Date(record.transactionDate).getFullYear(),
-    },
-    {
       title: 'Date',
       key: 'date',
       width: 120,
-      render: (_: any, record: Expense) => {
+      render: (_: unknown, record: Expense) => {
         const dateToShow = record.transactionDate ?? record.auditable?.createdAt;
         return <Text>{new Date(dateToShow!).toLocaleDateString()}</Text>;
       },
@@ -296,13 +254,29 @@ export const ExpensesPage: React.FC = () => {
         </Col>
       </Row>
 
+      <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
+        <MonthFilter value={filters.month} onChange={(month) => setFilter('month', month)} />
+        <CategoryFilter
+          categories={categories}
+          value={filters.category}
+          onChange={(category) => setFilter('category', category)}
+        />
+        <SearchFilter value={filters.q} onChange={(q) => setFilter('q', q)} />
+        <SegmentedFilter
+          ariaLabel="Saving project"
+          options={projectOptions}
+          value={filters.project}
+          onChange={(project) => setFilter('project', project)}
+        />
+      </FilterBar>
+
       {/* Unified Metrics Row */}
       <Row gutter={[16, 16]} style={styles.metricsRow}>
         <Col xs={24} md={8}>
           <Card bordered={false} style={styles.metricsCard}>
             <Statistic
-              title={`Total Month (${expenses ? getMonthNameCapitalized(expenses.usedMonth) : ''})`}
-              value={roundTo2(expenses?.totalAmount)}
+              title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
+              value={roundTo2(expenses?.summary.periodTotal)}
               suffix="€"
               valueStyle={styles.metricPrimaryValue}
             />
@@ -311,8 +285,8 @@ export const ExpensesPage: React.FC = () => {
         <Col xs={24} md={8}>
           <Card bordered={false} style={styles.metricsCard}>
             <Statistic
-              title="Total by Category"
-              value={roundTo2(expenses?.visibleAmount)}
+              title="Filtered Total"
+              value={roundTo2(expenses?.summary.filteredTotal)}
               suffix="€"
               valueStyle={styles.metricSecondaryValue}
             />
@@ -322,7 +296,7 @@ export const ExpensesPage: React.FC = () => {
           <Card bordered={false} style={{ ...styles.metricsCard, ...styles.projectCardAccent }}>
             <Statistic
               title="Saving Projects Allocations"
-              value={roundTo2(totalSavingProjectsAmount)}
+              value={roundTo2(expenses?.summary.projectTotal)}
               suffix="€"
               valueStyle={styles.metricProjectValue}
             />
@@ -336,13 +310,7 @@ export const ExpensesPage: React.FC = () => {
           columns={columns}
           dataSource={expenses?.data}
           loading={loading}
-          pagination={{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: expenses?.total,
-            showSizeChanger: true,
-          }}
-          onChange={handleTableChange}
+          pagination={toAntdPagination(expenses?.meta, page, limit, setPagination)}
           rowKey="_id"
           expandable={{
             expandedRowRender,

@@ -24,6 +24,16 @@ export interface MensualExpense {
   categoryName: string;
 }
 
+/** Totales de `GET /api/expenses`. */
+export interface ExpenseListSummary {
+  /** Gasto real del periodo, sin filtros de categoría/texto/proyecto y sin gastos de proyecto. */
+  periodTotal: number;
+  /** Gasto real que cumple los filtros, sin gastos de proyecto. */
+  filteredTotal: number;
+  /** Importe de los gastos de proyecto que cumplen los filtros. */
+  projectTotal: number;
+}
+
 export interface ExpensesSummary {
   expenses: Expense[];
   totalAmount: number;
