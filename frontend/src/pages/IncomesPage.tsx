@@ -1,5 +1,19 @@
 import React, { useState } from 'react';
-import { Button, Table, Space, Modal, message, Tag, Card, Row, Col, Typography, Alert } from 'antd';
+import dayjs from 'dayjs';
+import {
+  Button,
+  Table,
+  Space,
+  Modal,
+  message,
+  Tag,
+  Card,
+  Row,
+  Col,
+  Typography,
+  Alert,
+  Statistic,
+} from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons';
 import type { Income } from '../models/income';
 import { useDeleteIncome } from '../hooks/useIncomeMutations';
@@ -7,17 +21,52 @@ import { useIncomes } from '../hooks/useIncomes';
 import { useCategories } from '../hooks/useCategories.ts';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { IncomeForm } from '../components/forms/IncomeForm.tsx';
-import { formatAmount } from '../utils/numberUtils';
+import { formatAmount, roundTo2 } from '../utils/numberUtils';
+import type { FilteredIncomeParams, IncomeLinkedFilter } from '../models/filteredIncomeParams.ts';
+import {
+  enumField,
+  monthField,
+  multiField,
+  textField,
+  useUrlFilters,
+} from '../hooks/useUrlFilters.ts';
+import { toAntdPagination } from '../utils/tablePagination.ts';
+import { getMonthNameCapitalized } from '../utils/dateUtils.ts';
+import {
+  CategoryFilter,
+  FilterBar,
+  MonthFilter,
+  SearchFilter,
+  SegmentedFilter,
+} from '../components/filters';
 
 const { Title, Text } = Typography;
+
+const incomeFilterSchema = {
+  month: monthField(),
+  category: multiField(),
+  q: textField(),
+  linked: enumField(['all', 'only', 'exclude'] as const, 'all'),
+};
+
+const linkedOptions: { label: string; value: IncomeLinkedFilter }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Linked to expense', value: 'only' },
+  { label: 'Not linked', value: 'exclude' },
+];
 
 export const IncomesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingIncome, setEditingIncome] = useState<Income | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const { incomes, loading, error } = useIncomes(refreshKey);
+  const { filters, page, limit, apiParams, hasActiveFilters, setFilter, setPagination, clear } =
+    useUrlFilters(incomeFilterSchema);
+  const { incomes, loading, error } = useIncomes(apiParams as FilteredIncomeParams, refreshKey);
   const { deleteIncome, loading: deleting } = useDeleteIncome();
   const { categories } = useCategories();
+
+  // Mes del rango que ha aplicado el backend (por defecto, el mes actual)
+  const usedMonth = incomes?.range ? dayjs(incomes.range.from).month() + 1 : undefined;
 
   const columns = [
     {
@@ -41,15 +90,6 @@ export const IncomesPage: React.FC = () => {
       dataIndex: ['category', 'name'],
       key: 'category',
       width: 160,
-      filters: categories.map((c) => ({
-        text: (
-          <Tag color={getColorForCategory(c.name)} style={styles.flatTag}>
-            {c.name}
-          </Tag>
-        ),
-        value: c._id!,
-      })),
-      filterMultiple: false,
       render: (name: string) => (
         <Tag color={getColorForCategory(name)} style={styles.flatTag}>
           {name}
@@ -60,7 +100,7 @@ export const IncomesPage: React.FC = () => {
       title: 'Date',
       key: 'date',
       width: 130,
-      render: (_: any, record: Income) => {
+      render: (_: unknown, record: Income) => {
         const dateToShow = record.transactionDate ?? record.auditable?.createdAt;
         return <Text style={styles.dateText}>{new Date(dateToShow!).toLocaleDateString()}</Text>;
       },
@@ -147,14 +187,53 @@ export const IncomesPage: React.FC = () => {
         </Col>
       </Row>
 
+      <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
+        <MonthFilter value={filters.month} onChange={(month) => setFilter('month', month)} />
+        <CategoryFilter
+          categories={categories}
+          value={filters.category}
+          onChange={(category) => setFilter('category', category)}
+        />
+        <SearchFilter value={filters.q} onChange={(q) => setFilter('q', q)} />
+        <SegmentedFilter
+          ariaLabel="Linked to expense"
+          options={linkedOptions}
+          value={filters.linked}
+          onChange={(linked) => setFilter('linked', linked)}
+        />
+      </FilterBar>
+
+      <Row gutter={[16, 16]} style={styles.metricsRow}>
+        <Col xs={24} md={12}>
+          <Card bordered={false} style={styles.metricsCard}>
+            <Statistic
+              title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
+              value={roundTo2(incomes?.summary.periodTotal)}
+              suffix="€"
+              valueStyle={styles.metricPrimaryValue}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} md={12}>
+          <Card bordered={false} style={styles.metricsCard}>
+            <Statistic
+              title="Filtered Total"
+              value={roundTo2(incomes?.summary.filteredTotal)}
+              suffix="€"
+              valueStyle={styles.metricSecondaryValue}
+            />
+          </Card>
+        </Col>
+      </Row>
+
       {/* Income List Table */}
       <Card bordered={false} style={styles.tableCard}>
         <Table<Income>
           columns={columns}
-          dataSource={incomes}
+          dataSource={incomes?.data}
           loading={loading}
           rowKey="_id"
-          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          pagination={toAntdPagination(incomes?.meta, page, limit, setPagination)}
         />
       </Card>
 
@@ -218,6 +297,21 @@ const styles = {
   },
   editButton: {
     color: '#1890ff',
+  },
+  metricsRow: {
+    marginBottom: '16px',
+  },
+  metricsCard: {
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.01), 0 4px 8px rgba(0, 0, 0, 0.02)',
+    borderRadius: '8px',
+  },
+  metricPrimaryValue: {
+    color: '#1f1f1f',
+    fontWeight: 700,
+  },
+  metricSecondaryValue: {
+    color: '#595959',
+    fontWeight: 600,
   },
   errorAlert: {
     marginBottom: '16px',

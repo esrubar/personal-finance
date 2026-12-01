@@ -13,6 +13,14 @@ export interface Income {
   linkedExpenseId?: string;
 }
 
+/** Totales de `GET /api/incomes`. */
+export interface IncomeListSummary {
+  /** Total ingresado en el periodo, sin filtros de categoría/texto/vinculación. */
+  periodTotal: number;
+  /** Total de los ingresos que cumplen los filtros. */
+  filteredTotal: number;
+}
+
 export interface MinimalIncome {
   _id: string;
   amount: number;

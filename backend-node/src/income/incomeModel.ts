@@ -19,5 +19,8 @@ const IncomeSchema = new mongoose.Schema({
   },
 });
 
+// Consultas de listado: por usuario y fecha, opcionalmente por categoría
+IncomeSchema.index({ 'auditable.createdBy': 1, transactionDate: -1, category: 1 });
+
 export const IncomeModel: Model<Income> =
   mongoose.models.Income ?? mongoose.model<Income>('Income', IncomeSchema);

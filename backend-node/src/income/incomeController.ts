@@ -15,8 +15,8 @@ export const createMany = async (req: any, res: Response) => {
 
 export const getAll = async (req: any, res: Response) => {
   const user = req.user;
-  const income = await incomeService.getIncomes(user.name);
-  res.json(income);
+  const list = await incomeService.getIncomes(req.query, user.name);
+  res.json(list);
 };
 
 export const getById = async (req: any, res: Response) => {

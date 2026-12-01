@@ -1,21 +1,15 @@
 import { useState, useEffect } from 'react';
 import * as incomeDataSource from '../data/incomeDataSource';
 import type { Income } from '../models/income';
+import type { FilteredIncomeParams } from '../models/filteredIncomeParams.ts';
+import { usePaginatedList } from './usePaginatedList.ts';
 
-export function useIncomes(refreshKey?: number) {
-  const [incomes, setIncomes] = useState<Income[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    incomeDataSource
-      .getIncomes()
-      .then(setIncomes)
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [refreshKey]);
-
+export function useIncomes(params: FilteredIncomeParams, refreshKey?: number) {
+  const {
+    data: incomes,
+    loading,
+    error,
+  } = usePaginatedList(incomeDataSource.getIncomes, params, refreshKey);
   return { incomes, loading, error };
 }
 
