@@ -17,6 +17,7 @@ import importTransactionRoutes from './importTransaction/importTransactionRoutes
 import savingEntryRoutes from './savingEntry/savingEntryRoutes';
 import overviewRoutes from './overview/overviewRoutes';
 import monthlyPlanRoutes from './monthlyPlan/monthlyPlanRoutes';
+import { errorMiddleware } from './utils/list/httpError';
 
 config();
 
@@ -122,5 +123,8 @@ app.use('/api/import-transactions', importTransactionRoutes);
 app.use('/api/saving-entries', savingEntryRoutes);
 app.use('/api/resume', overviewRoutes);
 app.use('/api/monthlyPlan', monthlyPlanRoutes);
+
+// Siempre el último: convierte los errores en respuestas JSON
+app.use(errorMiddleware);
 
 export default app;
