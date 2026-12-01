@@ -15,12 +15,12 @@ export const mapToPaginatedExpense = (expense: any): PaginatedExpense => ({
     linkedExpenseId: income.linkedExpenseId?.toString(),
   })),
   category: {
-    id: expense.category._id,
+    _id: expense.category._id,
     name: expense.category.name,
   },
   savingProject: expense.projectId
     ? {
-        id: expense.projectId._id,
+        _id: expense.projectId._id,
         name: expense.projectId.name,
         amount: expense.projectId.amount,
       }

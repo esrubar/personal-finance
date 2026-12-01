@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../app';
 import { ExpenseModel } from './expenseModel';
-import { OTHER_USER, USER, authCookie, createCategory, createExpenseDoc } from '../../test/helpers';
+import {
+  OTHER_USER,
+  USER,
+  authCookie,
+  createCategory,
+  createExpenseDoc,
+  createSavingProject,
+} from '../../test/helpers';
 
 describe('/api/expenses', () => {
   it('exige autenticación', async () => {
@@ -60,6 +67,35 @@ describe('/api/expenses', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/no-es-un-id/);
+  });
+
+  it('editar un gasto con los datos del listado conserva categoría y proyecto', async () => {
+    const category = await createCategory();
+    const project = await createSavingProject();
+    const expense = await createExpenseDoc({
+      amount: 10,
+      category: category._id,
+      projectId: project._id,
+    });
+    const list = await request(app).get('/api/expenses').set('Cookie', authCookie(USER));
+    const listed = list.body.data[0];
+
+    // Lo mismo que envía ExpenseForm: el gasto del listado más los campos del formulario
+    const res = await request(app)
+      .put(`/api/expenses/${expense._id}`)
+      .set('Cookie', authCookie(USER))
+      .send({
+        ...listed,
+        description: 'Editado',
+        category: { _id: listed.category._id, name: '' },
+        projectId: listed.savingProject._id,
+      });
+
+    expect(res.status).toBe(200);
+    const stored = await ExpenseModel.findById(expense._id);
+    expect(stored?.description).toBe('Editado');
+    expect(stored?.category.toString()).toBe(category._id.toString());
+    expect(stored?.projectId?.toString()).toBe(project._id.toString());
   });
 
   it('PUT actualiza el gasto', async () => {

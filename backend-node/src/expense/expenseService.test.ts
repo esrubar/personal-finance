@@ -168,6 +168,21 @@ describe('getFilteredExpenses', () => {
       await createExpenseDoc({ amount: 500, category: category._id, projectId: project._id });
     };
 
+    it('devuelve categoría y proyecto con _id, como los espera el formulario de edición', async () => {
+      const category = await createCategory();
+      const project = await createSavingProject();
+      await createExpenseDoc({ amount: 500, category: category._id, projectId: project._id });
+
+      const [expense] = (await getFilteredExpenses({}, USER)).data;
+
+      expect(expense.category).toEqual({ _id: category._id, name: 'Comida' });
+      expect(expense.savingProject).toEqual({
+        _id: project._id,
+        name: 'Vacaciones',
+        amount: project.amount,
+      });
+    });
+
     it('project=all: los lista pero no cuentan como gasto real', async () => {
       await setup();
 
