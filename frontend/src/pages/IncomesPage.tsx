@@ -19,6 +19,7 @@ import type { Income } from '../models/income';
 import { useDeleteIncome } from '../hooks/useIncomeMutations';
 import { useIncomes } from '../hooks/useIncomes';
 import { useCategories } from '../hooks/useCategories.ts';
+import { categoriesForType } from '../models/category.ts';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { IncomeForm } from '../components/forms/IncomeForm.tsx';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
@@ -190,7 +191,7 @@ export const IncomesPage: React.FC = () => {
       <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
         <MonthFilter value={filters.month} onChange={(month) => setFilter('month', month)} />
         <CategoryFilter
-          categories={categories}
+          categories={categoriesForType(categories, 'income')}
           value={filters.category}
           onChange={(category) => setFilter('category', category)}
         />
