@@ -43,7 +43,11 @@ describe('IncomesPage', () => {
     mockedUseIncomes.mockReset();
     mockedUseIncomes.mockReturnValue({ incomes: response, loading: false, error: null });
     vi.mocked(useCategories).mockReturnValue({
-      categories: [{ _id: 'c1', name: 'Reembolsos', isEnabled: true }],
+      categories: [
+        { _id: 'c1', name: 'Reembolsos', type: 'income', isEnabled: true },
+        { _id: 'c2', name: 'Comida', type: 'expense', isEnabled: true },
+        { _id: 'c3', name: 'Viajes', isEnabled: true },
+      ],
       loading: false,
       error: null,
     } as unknown as ReturnType<typeof useCategories>);
@@ -76,6 +80,18 @@ describe('IncomesPage', () => {
     expect(screen.getByText('Bizum cena')).toBeInTheDocument();
     expect(screen.getByText('Total Month (Febrero)')).toBeInTheDocument();
     expect(screen.getByText('2,015')).toBeInTheDocument();
+  });
+
+  it('el filtro de categorías solo ofrece categorías de ingreso y las que no tienen tipo', () => {
+    renderPage();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Categories' }));
+
+    // Las opciones visibles del desplegable (el listbox accesible de antd solo expone ids)
+    const options = [...document.querySelectorAll('.ant-select-item-option-content')].map(
+      (o) => o.textContent
+    );
+    expect(options).toEqual(['Reembolsos', 'Viajes']);
   });
 
   it('cambiar la vinculación actualiza la URL', () => {

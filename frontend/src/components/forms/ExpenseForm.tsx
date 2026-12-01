@@ -5,7 +5,7 @@ import type { Expense } from '../../models/expense';
 import { useCreateExpense, useUpdateExpense } from '../../hooks/useExpenseMutations';
 import { useCategories } from '../../hooks/useCategories';
 import { useSavingProjects } from '../../hooks/useSavingProjects'; // Importamos el hook de proyectos
-import type { Category } from '../../models/category';
+import { categoriesForType, type Category } from '../../models/category';
 
 interface ExpenseFormProps {
   initialData?: Expense;
@@ -109,10 +109,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
           placeholder="Select or search category..."
           optionFilterProp="label"
           size="large"
-          options={categories.map((cat: Category) => ({
-            value: cat._id,
-            label: cat.name,
-          }))}
+          options={categoriesForType(categories, 'expense', initialData?.category?._id).map(
+            (cat: Category) => ({
+              value: cat._id,
+              label: cat.name,
+            })
+          )}
         />
       </Form.Item>
 

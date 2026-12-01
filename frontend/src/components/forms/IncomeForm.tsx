@@ -5,7 +5,7 @@ import type { Income } from '../../models/income.ts';
 import { useCreateIncome, useUpdateIncome } from '../../hooks/useIncomeMutations.ts';
 import { useCategories } from '../../hooks/useCategories.ts';
 import { useExpensesByDescription } from '../../hooks/useExpenses.ts'; // Tu hook de búsqueda
-import type { Category } from '../../models/category';
+import { categoriesForType, type Category } from '../../models/category';
 import { formatAmount } from '../../utils/numberUtils';
 
 interface IncomeFormProps {
@@ -115,10 +115,12 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
           placeholder="Select or search category..."
           optionFilterProp="label"
           size="large"
-          options={categories.map((cat: Category) => ({
-            value: cat._id,
-            label: cat.name,
-          }))}
+          options={categoriesForType(categories, 'income', initialData?.category?._id).map(
+            (cat: Category) => ({
+              value: cat._id,
+              label: cat.name,
+            })
+          )}
         />
       </Form.Item>
 

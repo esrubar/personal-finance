@@ -20,6 +20,7 @@ import { useDeleteExpense } from '../hooks/useExpenseMutations';
 import type { Expense } from '../models/expense';
 import { getColorForCategory } from '../utils/getCategoryColors';
 import { useCategories } from '../hooks/useCategories.ts';
+import { categoriesForType } from '../models/category.ts';
 import type {
   ExpenseProjectFilter,
   FilteredExpenseParams,
@@ -257,7 +258,7 @@ export const ExpensesPage: React.FC = () => {
       <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
         <MonthFilter value={filters.month} onChange={(month) => setFilter('month', month)} />
         <CategoryFilter
-          categories={categories}
+          categories={categoriesForType(categories, 'expense')}
           value={filters.category}
           onChange={(category) => setFilter('category', category)}
         />
