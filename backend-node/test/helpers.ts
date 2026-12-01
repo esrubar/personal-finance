@@ -53,6 +53,8 @@ export const createIncomeDoc = (data: {
   amount: number;
   category: Types.ObjectId;
   linkedExpenseId?: Types.ObjectId;
+  transactionDate?: Date;
+  description?: string;
   userName?: string;
 }) => {
   const { userName = USER, ...rest } = data;

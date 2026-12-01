@@ -5,6 +5,11 @@ import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeGroupedByLinkedExpense } from './income';
 import mongoose, { Types } from 'mongoose';
 import { isObjectId } from '../utils/objectIdValidator';
+import { CategoryModel } from '../category/categoryModel';
+import { oneOf, parseListQuery } from '../utils/list/listQuery';
+import { buildListMatch } from '../utils/list/listMatch';
+import { paginatedAggregate } from '../utils/list/paginatedAggregate';
+import { ListResponse } from '../utils/list/listResponse';
 
 export const createIncome = async (data: any, userName: string) => {
   const incomeData = {
@@ -103,12 +108,68 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
   }
 };
 
-export const getIncomes = async (userName: string) => {
-  return IncomeModel.find({
-    'auditable.createdBy': userName,
-  })
-    .populate('category', 'name')
-    .sort({ transactionDate: -1 });
+const linkedFilter = oneOf(['all', 'only', 'exclude'] as const, 'all');
+
+const linkedConditions = {
+  all: [],
+  only: [{ linkedExpenseId: { $ne: null } }],
+  exclude: [{ $or: [{ linkedExpenseId: { $exists: false } }, { linkedExpenseId: null }] }],
+};
+
+export type IncomeListSummary = {
+  /** Total ingresado en el periodo, sin filtros de categoría/texto/vinculación. */
+  periodTotal: number;
+  /** Total de los ingresos que cumplen los filtros. */
+  filteredTotal: number;
+};
+
+/**
+ * Listado paginado de ingresos con filtros (`page`, `limit`, `from`, `to`, `category`, `q`,
+ * `linked=all|only|exclude`: vinculados o no a un gasto). Lanza `HttpError(400)` si la query no
+ * es válida.
+ */
+export const getIncomes = async (
+  rawQuery: Record<string, unknown>,
+  userName: string,
+): Promise<ListResponse<unknown, IncomeListSummary>> => {
+  const query = parseListQuery(rawQuery, { linked: linkedFilter });
+
+  const [list, [period]] = await Promise.all([
+    paginatedAggregate<unknown, 'filteredTotal'>(IncomeModel, {
+      match: buildListMatch(query, {
+        userName,
+        extraConditions: linkedConditions[query.linked],
+      }),
+      dataPipeline: [
+        {
+          $lookup: {
+            from: CategoryModel.collection.name,
+            localField: 'category',
+            foreignField: '_id',
+            as: 'category',
+            pipeline: [{ $project: { name: 1 } }],
+          },
+        },
+        { $unwind: '$category' },
+      ],
+      sort: { transactionDate: -1 },
+      summary: { filteredTotal: { $sum: '$amount' } },
+      page: query.page,
+      limit: query.limit,
+      skip: query.skip,
+    }),
+    IncomeModel.aggregate<{ total: number }>([
+      { $match: buildListMatch({ range: query.range, categories: [] }, { userName }) },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]),
+  ]);
+
+  return {
+    data: list.data,
+    meta: list.meta,
+    summary: { periodTotal: period?.total ?? 0, ...list.summary },
+    range: query.range.label,
+  };
 };
 
 export const getIncomesByLinkedExpense = async (

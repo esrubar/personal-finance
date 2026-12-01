@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createIncomes, deleteIncome } from './incomeService';
+import { createIncomes, deleteIncome, getIncomes } from './incomeService';
 import { IncomeModel } from './incomeModel';
 import { ExpenseModel } from '../expense/expenseModel';
 import {
@@ -49,7 +49,9 @@ describe('createIncomes', () => {
     const category = await createCategory();
 
     await createIncomes(
-      [{ amount: 5, category: { _id: category._id.toString() }, linkedExpenseId: 'no-existe' }] as any,
+      [
+        { amount: 5, category: { _id: category._id.toString() }, linkedExpenseId: 'no-existe' },
+      ] as any,
       USER,
     );
 
@@ -81,5 +83,68 @@ describe('deleteIncome', () => {
 
     await expect(deleteIncome(income._id.toString(), OTHER_USER)).rejects.toThrow('permission');
     expect(await IncomeModel.countDocuments()).toBe(1);
+  });
+});
+
+describe('getIncomes', () => {
+  it('devuelve solo los ingresos del usuario del mes actual, con su categoría', async () => {
+    const category = await createCategory('Nómina');
+    await createIncomeDoc({ amount: 2000, category: category._id, description: 'Nómina' });
+    await createIncomeDoc({ amount: 999, category: category._id, userName: OTHER_USER });
+    await createIncomeDoc({
+      amount: 50,
+      category: category._id,
+      transactionDate: new Date(2020, 0, 1, 12),
+    });
+
+    const result = await getIncomes({}, USER);
+
+    expect(result.data).toEqual([
+      expect.objectContaining({
+        amount: 2000,
+        category: expect.objectContaining({ name: 'Nómina' }),
+      }),
+    ]);
+    expect(result.meta).toEqual({ page: 1, limit: 10, total: 1, totalPages: 1 });
+    expect(result.summary).toEqual({ periodTotal: 2000, filteredTotal: 2000 });
+  });
+
+  it('filtra por categoría y texto sin cambiar el total del periodo', async () => {
+    const salary = await createCategory('Nómina');
+    const refunds = await createCategory('Reembolsos');
+    await createIncomeDoc({ amount: 2000, category: salary._id, description: 'Nómina' });
+    await createIncomeDoc({ amount: 15, category: refunds._id, description: 'Bizum cena' });
+    await createIncomeDoc({ amount: 10, category: refunds._id, description: 'Devolución' });
+
+    const result = await getIncomes({ category: refunds._id.toString(), q: 'bizum' }, USER);
+
+    expect(result.data.map((i: any) => i.description)).toEqual(['Bizum cena']);
+    expect(result.summary).toEqual({ periodTotal: 2025, filteredTotal: 15 });
+  });
+
+  it('filtra por vinculación a un gasto', async () => {
+    const category = await createCategory();
+    const expense = await createExpenseDoc({ amount: 60, category: category._id });
+    await createIncomeDoc({ amount: 20, category: category._id, linkedExpenseId: expense._id });
+    await createIncomeDoc({ amount: 100, category: category._id });
+
+    const only = await getIncomes({ linked: 'only' }, USER);
+    const exclude = await getIncomes({ linked: 'exclude' }, USER);
+
+    expect(only.data.map((i: any) => i.amount)).toEqual([20]);
+    expect(exclude.data.map((i: any) => i.amount)).toEqual([100]);
+  });
+
+  it('pagina y rechaza parámetros no válidos', async () => {
+    const category = await createCategory();
+    for (let i = 1; i <= 3; i++) {
+      await createIncomeDoc({ amount: i, category: category._id });
+    }
+
+    const result = await getIncomes({ page: '2', limit: '2' }, USER);
+
+    expect(result.data).toHaveLength(1);
+    expect(result.meta.totalPages).toBe(2);
+    await expect(getIncomes({ linked: 'x' }, USER)).rejects.toMatchObject({ status: 400 });
   });
 });
