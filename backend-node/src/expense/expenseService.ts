@@ -9,6 +9,7 @@ import { ListRange, oneOf, parseListQuery } from '../utils/list/listQuery';
 import { buildListMatch } from '../utils/list/listMatch';
 import { paginatedAggregate } from '../utils/list/paginatedAggregate';
 import { ListResponse } from '../utils/list/listResponse';
+import { getMonthRange } from '../utils/dateUtils';
 import { excludeProjectExpenses } from '../utils/queryHelper';
 import { CategoryModel } from '../category/categoryModel';
 import { IncomeModel } from '../income/incomeModel';
@@ -287,13 +288,7 @@ export async function getMensualExpenses(
   selectedYear: number,
   userName: string,
 ): Promise<MensualExpenseDTO[]> {
-  const now = new Date();
-
-  const year = selectedYear || now.getFullYear();
-  const month = selectedMonth - 1 || now.getMonth();
-
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0, 23, 59, 59, 999);
+  const { firstDay, lastDay } = getMonthRange(selectedYear, selectedMonth);
   return ExpenseModel.aggregate([
     // 1. Filtra los gastos creados por "system" y en el rango de fechas indicado
     {

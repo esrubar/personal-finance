@@ -31,9 +31,12 @@ describe('getMonthRange', () => {
     expect(firstDay.getFullYear()).toBe(2025);
   });
 
-  // BUG: `selectedMonth - 1 || now.getMonth()` convierte enero (0) en el mes actual.
-  // Quitar `.fails` cuando se corrija.
-  it.fails('devuelve enero cuando se pide el mes 1', () => {
+  it('usa el mes actual si no se indica', () => {
+    expect(getMonthRange(2024, 0).firstDay).toEqual(new Date(2024, 5, 1));
+    expect(getMonthRange(2024, NaN).firstDay).toEqual(new Date(2024, 5, 1));
+  });
+
+  it('devuelve enero cuando se pide el mes 1', () => {
     const { firstDay } = getMonthRange(2024, 1);
 
     expect(firstDay).toEqual(new Date(2024, 0, 1));
