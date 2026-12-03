@@ -5,14 +5,17 @@ import { getMonthRange } from '../utils/dateUtils';
 import { LastMonthSavingDto } from './monthlyPlanDto';
 
 export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
-  let year = overviewParams.month == 1 ? overviewParams.year - 1 : overviewParams.year;
+  // El mes anterior a enero es diciembre del año anterior
+  const isJanuary = overviewParams.month === 1;
+  const year = isJanuary ? overviewParams.year - 1 : overviewParams.year;
+  const month = isJanuary ? 12 : overviewParams.month - 1;
 
-  const { firstDay, lastDay } = getMonthRange(year, overviewParams.month - 1);
+  const { firstDay, lastDay } = getMonthRange(year, month);
 
   const budgets = await CategoryBudgetModel.find({
     'auditable.createdBy': overviewParams.userName,
-    month: overviewParams.month - 1,
-    year: year,
+    month,
+    year,
   })
     .select('_id categoryId budgetAmount')
     .lean();

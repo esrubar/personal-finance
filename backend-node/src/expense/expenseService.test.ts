@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Types } from 'mongoose';
 import {
   createExpenses,
@@ -322,5 +322,23 @@ describe('totales del mes', () => {
       { categoryId: category._id, categoryName: 'Comida', totalAmount: 70 },
     ]);
     expect(await getTotalAmountForMonth(2025, 5)).toBe(70);
+  });
+});
+
+describe('getMensualExpenses en enero', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('devuelve los gastos de enero y no los del mes actual', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 15));
+    const category = (await createCategory())._id;
+    await createExpenseDoc({ amount: 10, category, transactionDate: new Date(2026, 0, 20) });
+    await createExpenseDoc({ amount: 99, category, transactionDate: new Date(2026, 5, 10) });
+
+    const result = await getMensualExpenses(1, 2026, USER);
+
+    expect(result).toMatchObject([{ categoryName: 'Comida', totalAmount: 10 }]);
   });
 });
