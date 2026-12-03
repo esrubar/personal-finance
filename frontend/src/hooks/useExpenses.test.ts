@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import { useExpenses } from './useExpenses';
+import { useExpenses, useExpensesByDescription } from './useExpenses';
 import * as expenseDataSource from '../data/expenseDataSource';
 import type { FilteredExpenseParams } from '../models/filteredExpenseParams';
 
@@ -54,5 +54,24 @@ describe('useExpenses', () => {
 
     await waitFor(() => expect(result.current.expenses).toEqual(page(20)));
     expect(getExpenses).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useExpensesByDescription', () => {
+  const search = vi.mocked(expenseDataSource.getExpensesByDescription);
+
+  it('no pide nada con el texto vacío y busca al escribir', async () => {
+    search.mockResolvedValue([]);
+
+    const { result, rerender } = renderHook(({ text }) => useExpensesByDescription(text), {
+      initialProps: { text: '' },
+    });
+    expect(search).not.toHaveBeenCalled();
+    expect(result.current).toEqual({ expenses: null, loading: false, error: null });
+
+    rerender({ text: 'luz' });
+
+    await waitFor(() => expect(result.current.expenses).toEqual([]));
+    expect(search).toHaveBeenCalledWith('luz');
   });
 });
