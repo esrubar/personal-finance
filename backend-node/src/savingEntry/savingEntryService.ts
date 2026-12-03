@@ -1,7 +1,7 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { adjustProjectBalance } from '../savingProject/projectBalance';
-import { HttpError } from '../utils/list/httpError';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { SavingEntryModel } from './savingEntryModel';
 
 /** Suma una aportación al saldo de su proyecto; falla si el proyecto no es válido. */
@@ -12,16 +12,16 @@ const creditProject = async (
   session: ClientSession,
 ) => {
   if (!(await adjustProjectBalance(projectId, amount, userName, session))) {
-    throw new HttpError(400, 'El proyecto de ahorro no existe');
+    throw new BadRequestError('El proyecto de ahorro no existe');
   }
 };
 
 /** Busca una aportación dentro de la transacción y comprueba que sea del usuario. */
 const findOwnSavingEntry = async (id: string, userName: string, session: ClientSession) => {
   const entry = await SavingEntryModel.findById(id).session(session);
-  if (!entry) throw new HttpError(404, 'La aportación no existe');
+  if (!entry) throw new NotFoundError('La aportación no existe');
   if (entry.auditable.createdBy !== userName) {
-    throw new HttpError(403, 'No tienes permiso para modificar esta aportación');
+    throw new ForbiddenError('No tienes permiso para acceder a esta aportación');
   }
   return entry;
 };

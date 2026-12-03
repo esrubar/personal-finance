@@ -1,0 +1,25 @@
+import { HttpError } from '../utils/list/httpError';
+
+/** Los datos que envía el cliente no son válidos (400). */
+export class BadRequestError extends HttpError {
+  constructor(message: string) {
+    super(400, message);
+    this.name = 'BadRequestError';
+  }
+}
+
+/** La entidad existe, pero el usuario no tiene permiso sobre ella (403). */
+export class ForbiddenError extends HttpError {
+  constructor(message: string) {
+    super(403, message);
+    this.name = 'ForbiddenError';
+  }
+}
+
+/** La entidad que se pide no existe (404). */
+export class NotFoundError extends HttpError {
+  constructor(message: string) {
+    super(404, message);
+    this.name = 'NotFoundError';
+  }
+}

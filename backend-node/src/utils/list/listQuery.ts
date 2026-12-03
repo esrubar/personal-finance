@@ -1,6 +1,6 @@
 import dayjs, { Dayjs } from 'dayjs';
 import { Types } from 'mongoose';
-import { HttpError } from './httpError';
+import { BadRequestError } from '../../errors/errors';
 import { isObjectId } from '../objectIdValidator';
 
 export const DEFAULT_LIMIT = 10;
@@ -39,7 +39,7 @@ export type ParsedListQuery<E extends Record<string, ExtraParser<unknown>>> = Li
 const single = (raw: unknown, name: string): string | undefined => {
   if (raw === undefined || raw === '') return undefined;
   if (typeof raw !== 'string') {
-    throw new HttpError(400, `El parámetro "${name}" solo admite un valor`);
+    throw new BadRequestError(`El parámetro "${name}" solo admite un valor`);
   }
   return raw;
 };
@@ -48,7 +48,7 @@ const parsePositiveInt = (raw: unknown, name: string, fallback: number): number 
   const value = single(raw, name);
   if (value === undefined) return fallback;
   if (!/^\d+$/.test(value) || Number(value) < 1) {
-    throw new HttpError(400, `El parámetro "${name}" debe ser un entero mayor que 0`);
+    throw new BadRequestError(`El parámetro "${name}" debe ser un entero mayor que 0`);
   }
   return Number(value);
 };
@@ -60,7 +60,7 @@ const parseDate = (raw: unknown, name: string): Dayjs | undefined => {
   const date = dayjs(value);
   // El formato de vuelta descarta fechas imposibles que dayjs desborda (p. ej. 2026-02-30)
   if (!ISO_DATE.test(value) || !date.isValid() || date.format(DATE_FORMAT) !== value) {
-    throw new HttpError(400, `El parámetro "${name}" debe ser una fecha con formato AAAA-MM-DD`);
+    throw new BadRequestError(`El parámetro "${name}" debe ser una fecha con formato AAAA-MM-DD`);
   }
   return date;
 };
@@ -74,7 +74,7 @@ const parseRange = (rawFrom: unknown, rawTo: unknown): ListRange => {
   const end = parseDate(rawTo, 'to') ?? start.endOf('month').startOf('day');
 
   if (end.isBefore(start)) {
-    throw new HttpError(400, 'La fecha "to" no puede ser anterior a "from"');
+    throw new BadRequestError('La fecha "to" no puede ser anterior a "from"');
   }
 
   return {
@@ -90,7 +90,7 @@ const parseCategories = (raw: unknown): Types.ObjectId[] => {
   const values = Array.isArray(raw) ? raw : [raw];
   return values.map((value) => {
     if (typeof value !== 'string' || !isObjectId(value.trim())) {
-      throw new HttpError(400, `La categoría "${String(value)}" no es un identificador válido`);
+      throw new BadRequestError(`La categoría "${String(value)}" no es un identificador válido`);
     }
     return new Types.ObjectId(value.trim());
   });
@@ -100,7 +100,7 @@ const parseSearch = (raw: unknown): string | undefined => {
   const value = single(raw, 'q')?.trim();
   if (!value) return undefined;
   if (value.length > MAX_SEARCH_LENGTH) {
-    throw new HttpError(400, `La búsqueda no puede superar ${MAX_SEARCH_LENGTH} caracteres`);
+    throw new BadRequestError(`La búsqueda no puede superar ${MAX_SEARCH_LENGTH} caracteres`);
   }
   return value;
 };
@@ -112,14 +112,14 @@ export const oneOf =
     const value = single(raw, name);
     if (value === undefined) return fallback;
     if (!values.includes(value)) {
-      throw new HttpError(400, `El parámetro "${name}" debe ser uno de: ${values.join(', ')}`);
+      throw new BadRequestError(`El parámetro "${name}" debe ser uno de: ${values.join(', ')}`);
     }
     return value as V[number];
   };
 
 /**
  * Lee y valida los parámetros comunes de un listado (`page`, `limit`, `from`, `to`, `category`,
- * `q`) más los filtros propios del recurso (`extras`). Lanza `HttpError(400)` si algo no es válido.
+ * `q`) más los filtros propios del recurso (`extras`). Lanza `BadRequestError` si algo no es válido.
  * `limit` se limita a `MAX_LIMIT`.
  */
 export const parseListQuery = <E extends Record<string, ExtraParser<unknown>> = {}>(
