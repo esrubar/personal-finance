@@ -67,7 +67,7 @@ export const MonthlyPlanPage = () => {
       await Promise.all(promises);
       message.success(`Plan finalized for ${month}/${year}!`);
     } catch (err) {
-      message.error('Error saving plan');
+      message.error(err instanceof Error ? err.message : 'Error saving plan');
     } finally {
       setIsSaving(false);
     }
