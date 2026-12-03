@@ -70,6 +70,25 @@ Stop:
 docker rm -f pf-mongo                              # wipe local data
 ```
 
+## Prod data in the local database
+
+`pull-prod.sh` copies the production database (Atlas) into `personal-finance-dev` in the
+`pf-mongo` container. It only reads prod, and **replaces** the local collections. The user runs it
+in their own terminal, because the URI carries a password: never ask for it or read it from `.env`.
+
+```bash
+PF_PROD_URI='mongodb+srv://<read-only user>:<password>@<cluster host>' PF_PROD_DB='<prod db>' \
+  .claude/skills/run-personal-finance/pull-prod.sh
+```
+
+- Needs `pf-mongo` to exist (run `start.sh` once), an Atlas user with the `read` role on the prod
+  database, and the current IP allowed in Atlas under Network Access.
+- It ends by printing the document count of each local collection.
+- Users are copied too, so log in with the prod app credentials. `devuser` disappears: run
+  `seed.sh` to recreate it, or set `PF_USER`/`PF_PASS`.
+- The container then holds real personal data. Wipe it with `docker rm -f -v pf-mongo`: without
+  `-v` the data volume stays on disk.
+
 ## Run (human path)
 
 `yarn dev` at the root starts both packages with `concurrently` and blocks. It does **not**
