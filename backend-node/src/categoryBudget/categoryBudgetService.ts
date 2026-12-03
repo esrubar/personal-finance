@@ -29,7 +29,7 @@ export const getAll = async (userName: string): Promise<CategoryBudgetDTO[]> => 
   return categoryBudgets.map((x) => {
     const category = categories.find((c) => c._id.toString() === x.categoryId);
     return {
-      id: x._id.toString(),
+      _id: x._id.toString(),
       categoryId: x.categoryId.toString(),
       month: x.month,
       year: x.year,

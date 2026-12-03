@@ -13,7 +13,7 @@ export const OTHER_USER = 'bob';
 /** Devuelve el valor de la cabecera Cookie con un JWT válido para el usuario indicado. */
 export const authCookie = (name = USER, role: UserRole = UserRole.USER) => {
   const token = jwt.sign(
-    { id: new Types.ObjectId().toString(), name, role },
+    { _id: new Types.ObjectId().toString(), name, role },
     process.env.JWT_SECRET!,
   );
   return `access_token=${token}`;

@@ -87,7 +87,7 @@ export const getSavingProjectWithEntries = async (
   savingEntries.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return {
-    id: savingProject._id,
+    _id: savingProject._id,
     amount: savingProject.amount,
     goal: savingProject.goal,
     name: savingProject.name,

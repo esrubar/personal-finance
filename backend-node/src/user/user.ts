@@ -26,7 +26,7 @@ export interface UserAuthProjection {
 }
 
 export interface MinimalUser {
-  id: string;
+  _id: string;
   name: string;
   role: UserRole;
 }

@@ -8,7 +8,7 @@ export interface User {
 }
 
 export interface MinimalUser {
-  id: string;
+  _id: string;
   name: string;
   role: 'admin' | 'user';
 }
