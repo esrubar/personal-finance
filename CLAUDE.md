@@ -26,6 +26,10 @@ yarn --cwd frontend lint        # eslint
 yarn --cwd frontend format      # prettier
 ```
 
+Para trabajar en local con una copia de los datos de prod (MongoDB en Docker), usar
+`.claude/skills/run-personal-finance/pull-prod.sh`; las instrucciones están en el `SKILL.md` de esa
+carpeta. Reemplaza los datos locales y solo lee de prod.
+
 ## Tests
 
 Vitest en ambos paquetes. Para verificar cambios: `yarn --cwd backend-node test` +
