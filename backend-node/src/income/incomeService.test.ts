@@ -81,7 +81,9 @@ describe('deleteIncome', () => {
     const category = await createCategory();
     const income = await createIncomeDoc({ amount: 30, category: category._id });
 
-    await expect(deleteIncome(income._id.toString(), OTHER_USER)).rejects.toThrow('permission');
+    await expect(deleteIncome(income._id.toString(), OTHER_USER)).rejects.toMatchObject({
+      status: 403,
+    });
     expect(await IncomeModel.countDocuments()).toBe(1);
   });
 });
