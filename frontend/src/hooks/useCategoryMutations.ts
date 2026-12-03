@@ -1,65 +1,17 @@
-import { useState } from 'react';
 import * as categoryDataSource from '../data/categoryDataSource';
-import type { Category } from '../models/category';
+import { useMutation } from './useMutation';
 
 export function useCreateCategory() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const createCategory = async (category: Category) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await categoryDataSource.createCategory(category);
-      return result;
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { mutate: createCategory, loading, error } = useMutation(categoryDataSource.createCategory);
   return { createCategory, loading, error };
 }
 
 export function useUpdateCategory() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const updateCategory = async (id: string, category: Category) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await categoryDataSource.updateCategory(id, category);
-      return result;
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { mutate: updateCategory, loading, error } = useMutation(categoryDataSource.updateCategory);
   return { updateCategory, loading, error };
 }
 
 export function useDeleteCategory() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const deleteCategory = async (id: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      await categoryDataSource.deleteCategory(id);
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { mutate: deleteCategory, loading, error } = useMutation(categoryDataSource.deleteCategory);
   return { deleteCategory, loading, error };
 }
