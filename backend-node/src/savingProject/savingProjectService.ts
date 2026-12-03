@@ -1,13 +1,14 @@
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { SavingProjectModel } from './savingsProjectModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectWithEntries } from './savingProject';
 import { ExpenseModel } from '../expense/expenseModel';
 import { SavingEntryDto } from '../savingEntry/savingEntry';
+import { HttpError } from '../utils/list/httpError';
 
 export const createSavingProject = async (data: any, userName: string) => {
   const savingProjectData = {
-    ...data,
+    ...omitAuditable(data),
     auditable: createAuditable(userName),
   };
   return await SavingProjectModel.create(savingProjectData);
@@ -32,31 +33,31 @@ export const getSavingProjectById = async (id: string, userName: string) => {
   return savingProject;
 };
 
-export const updateSavingProject = async (id: string, data: any, userName: string) => {
+/** Busca un proyecto de ahorro y comprueba que sea del usuario. */
+const findOwnSavingProject = async (id: string, userName: string) => {
   const savingProject = await SavingProjectModel.findById(id);
-
-  if (!savingProject) {
-    throw new Error(`Saving project with id ${id} not found`);
+  if (!savingProject) throw new HttpError(404, 'El proyecto de ahorro no existe');
+  if (savingProject.auditable.createdBy !== userName) {
+    throw new HttpError(403, 'No tienes permiso para modificar este proyecto de ahorro');
   }
+  return savingProject;
+};
 
-  Object.assign(savingProject, data);
+export const updateSavingProject = async (id: string, data: any, userName: string) => {
+  const savingProject = await findOwnSavingProject(id, userName);
 
-  const updateFields = updateAuditable(savingProject.auditable, userName);
-  savingProject.auditable.updatedAt = updateFields.updatedAt;
-  savingProject.auditable.updatedBy = updateFields.updatedBy;
+  // Campos de control: no se aceptan del cliente
+  const { _id, auditable, ...changes } = data;
+  Object.assign(savingProject, changes);
+  Object.assign(savingProject.auditable, updateAuditable(savingProject.auditable, userName));
 
   await savingProject.save();
   return savingProject;
 };
 
 export const deleteSavingProject = async (id: string, userName: string) => {
-  const savingProject = await SavingProjectModel.findByIdAndDelete(id);
-  if (!savingProject) {
-    throw Error(`Saving project with id ${id} not found`);
-  }
-  if (savingProject.auditable.createdBy != userName) {
-    throw new Error('You dont have permission to delete this saving project');
-  }
+  const savingProject = await findOwnSavingProject(id, userName);
+  await savingProject.deleteOne();
 };
 
 export const getSavingProjectWithEntries = async (

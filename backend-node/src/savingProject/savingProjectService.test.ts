@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { getSavingProjectWithEntries } from './savingProjectService';
+import { Types } from 'mongoose';
+import {
+  deleteSavingProject,
+  getSavingProjectWithEntries,
+  updateSavingProject,
+} from './savingProjectService';
+import { SavingProjectModel } from './savingsProjectModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { createAuditable } from '../auditable/auditableService';
-import { USER, createCategory, createExpenseDoc, createSavingProject } from '../../test/helpers';
+import {
+  OTHER_USER,
+  USER,
+  createCategory,
+  createExpenseDoc,
+  createSavingProject,
+} from '../../test/helpers';
+
+const findProject = (id: Types.ObjectId) => SavingProjectModel.findById(id).lean();
 
 describe('getSavingProjectWithEntries', () => {
   it('incluye la categoría y el _id en las líneas de gasto, pero no en las aportaciones', async () => {
@@ -36,5 +50,108 @@ describe('getSavingProjectWithEntries', () => {
 
     expect(contributionLine._id?.toString()).toBe(contribution._id.toString());
     expect(contributionLine.category).toBeUndefined();
+  });
+});
+
+describe('updateSavingProject', () => {
+  it('actualiza un proyecto propio', async () => {
+    const project = await createSavingProject(1000);
+
+    const updated = await updateSavingProject(
+      project._id.toString(),
+      { name: 'Coche', goal: 5000, status: 'paused' },
+      USER,
+    );
+
+    expect(updated.name).toBe('Coche');
+    expect(await findProject(project._id)).toMatchObject({
+      name: 'Coche',
+      goal: 5000,
+      status: 'paused',
+      amount: 1000,
+    });
+  });
+
+  it('rechaza un proyecto de otro usuario y no lo modifica', async () => {
+    const project = await createSavingProject(1000, OTHER_USER);
+    const before = await findProject(project._id);
+
+    await expect(
+      updateSavingProject(project._id.toString(), { name: 'Robado', amount: 0 }, USER),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect(await findProject(project._id)).toEqual(before);
+  });
+
+  it('responde 404 si el proyecto no existe', async () => {
+    await expect(
+      updateSavingProject(new Types.ObjectId().toString(), { name: 'Nada' }, USER),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('ignora el auditable que envía el cliente', async () => {
+    const project = await createSavingProject(1000);
+
+    await updateSavingProject(
+      project._id.toString(),
+      {
+        name: 'Coche',
+        auditable: {
+          createdBy: OTHER_USER,
+          updatedBy: OTHER_USER,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+        },
+        'auditable.createdBy': OTHER_USER,
+      },
+      USER,
+    );
+
+    const saved = await findProject(project._id);
+    expect(saved?.name).toBe('Coche');
+    expect(saved?.auditable).toMatchObject({
+      createdBy: USER,
+      updatedBy: USER,
+      createdAt: project.auditable.createdAt,
+    });
+  });
+
+  it('ignora el _id que envía el cliente', async () => {
+    const project = await createSavingProject(1000);
+
+    await updateSavingProject(
+      project._id.toString(),
+      { _id: new Types.ObjectId().toString(), name: 'Coche' },
+      USER,
+    );
+
+    expect((await findProject(project._id))?.name).toBe('Coche');
+  });
+});
+
+describe('deleteSavingProject', () => {
+  it('borra un proyecto propio', async () => {
+    const project = await createSavingProject();
+
+    await deleteSavingProject(project._id.toString(), USER);
+
+    expect(await findProject(project._id)).toBeNull();
+  });
+
+  it('rechaza un proyecto de otro usuario y no lo borra', async () => {
+    const project = await createSavingProject(1000, OTHER_USER);
+    const before = await findProject(project._id);
+
+    // Los datos se comprueban primero: no basta con que falle, tiene que fallar antes de borrar
+    const error = await deleteSavingProject(project._id.toString(), USER).catch((e) => e);
+
+    expect(await findProject(project._id)).toEqual(before);
+    expect(error).toMatchObject({ status: 403 });
+  });
+
+  it('responde 404 si el proyecto no existe', async () => {
+    await expect(deleteSavingProject(new Types.ObjectId().toString(), USER)).rejects.toMatchObject({
+      status: 404,
+    });
   });
 });

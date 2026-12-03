@@ -1,11 +1,11 @@
-import { createAuditable } from '../auditable/auditableService';
+import { createAuditable, omitAuditable } from '../auditable/auditableService';
 import { CategoryBudgetDTO } from './categoryBudgetDTO';
 import { CategoryModel } from '../category/categoryModel';
 import { CategoryBudgetModel } from './categoryBudgetModel';
 
 export const create = async (data: any, userName: string) => {
   const categoryBudgetData = {
-    ...data,
+    ...omitAuditable(data),
     auditable: createAuditable(userName),
   };
   return await CategoryBudgetModel.create(categoryBudgetData);

@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { ExpenseModel } from './expenseModel';
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
 import { mapToPaginatedExpense } from './expenseMapper';
 import { SavingProjectModel } from '../savingProject/savingsProjectModel';
@@ -43,7 +43,14 @@ export const createExpense = async (data: any, userName: string) =>
   mongoose.connection.transaction(async (session) => {
     const projectId = readProjectId(data) ?? null;
     const [expense] = await ExpenseModel.create(
-      [{ ...data, projectId, realAmount: data.amount, auditable: createAuditable(userName) }],
+      [
+        {
+          ...omitAuditable(data),
+          projectId,
+          realAmount: data.amount,
+          auditable: createAuditable(userName),
+        },
+      ],
       { session },
     );
 
@@ -51,6 +58,10 @@ export const createExpense = async (data: any, userName: string) =>
     return expense;
   });
 
+/**
+ * Crea varios gastos y resta de su saldo los que van a un proyecto de ahorro. Si algún proyecto no
+ * existe o es de otro usuario no se guarda ninguno.
+ */
 export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
   const session = await mongoose.startSession();
 
@@ -58,8 +69,6 @@ export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
     let insertedExpenses;
 
     await session.withTransaction(async () => {
-      const projectUpdates: any[] = [];
-
       const expenses = body.map((expense: any, index: number) => {
         if (!expense.category || !expense.category._id || expense.category._id === '') {
           throw new Error(
@@ -70,32 +79,21 @@ export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
         const { _id, ...cleanExpense } = expense;
         const hasValidId = _id && _id !== '';
 
-        const projectId = expense.savingProject?._id;
-
-        if (projectId) {
-          projectUpdates.push({
-            updateOne: {
-              filter: { _id: projectId },
-              update: {
-                $inc: { amount: -expense.amount },
-              },
-            },
-          });
-        }
-
         return {
           ...(hasValidId ? { _id } : {}),
-          ...cleanExpense,
-          projectId: projectId || null,
+          ...omitAuditable(cleanExpense),
+          projectId: expense.savingProject?._id || null,
           realAmount: expense.amount,
           auditable: createAuditable(userName),
         };
       });
 
-      insertedExpenses = await ExpenseModel.insertMany(expenses, { session });
+      const inserted = await ExpenseModel.insertMany(expenses, { session });
+      insertedExpenses = inserted;
 
-      if (projectUpdates.length > 0) {
-        await SavingProjectModel.bulkWrite(projectUpdates, { session });
+      // En serie: comparten sesión
+      for (const { projectId, realAmount } of inserted) {
+        if (projectId) await chargeProject(projectId, realAmount, userName, session);
       }
     });
 
