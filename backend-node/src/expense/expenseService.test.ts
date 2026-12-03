@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
-import { createExpenses, getFilteredExpenses } from './expenseService';
+import {
+  createExpenses,
+  getFilteredExpenses,
+  getMensualExpenses,
+  getTotalAmountForMonth,
+} from './expenseService';
 import { ExpenseModel } from './expenseModel';
 import { SavingProjectModel } from '../savingProject/savingsProjectModel';
 import {
@@ -195,6 +200,21 @@ describe('getFilteredExpenses', () => {
       expect(result.summary).toEqual({ periodTotal: 40, filteredTotal: 40, projectTotal: 500 });
     });
 
+    it('projectTotal resta los ingresos vinculados', async () => {
+      const category = await createCategory();
+      const project = await createSavingProject();
+      const expense = await createExpenseDoc({
+        amount: 100,
+        category: category._id,
+        projectId: project._id,
+      });
+      await createIncomeDoc({ amount: 50, category: category._id, linkedExpenseId: expense._id });
+
+      const result = await getFilteredExpenses({}, USER);
+
+      expect(result.summary).toEqual({ periodTotal: 0, filteredTotal: 0, projectTotal: 50 });
+    });
+
     it('project=only: solo los de proyecto', async () => {
       await setup();
 
@@ -218,5 +238,26 @@ describe('getFilteredExpenses', () => {
     await expect(getFilteredExpenses({ project: 'todos' }, USER)).rejects.toMatchObject({
       status: 400,
     });
+  });
+});
+
+describe('totales del mes', () => {
+  it('suman realAmount, no el importe original', async () => {
+    const category = await createCategory();
+    const date = new Date(2025, 4, 15, 12);
+    const expense = await createExpenseDoc({
+      amount: 100,
+      category: category._id,
+      transactionDate: date,
+    });
+    await ExpenseModel.updateOne({ _id: expense._id }, { realAmount: 50 });
+    await createExpenseDoc({ amount: 20, category: category._id, transactionDate: date });
+
+    const byCategory = await getMensualExpenses(5, 2025, USER);
+
+    expect(byCategory).toEqual([
+      { categoryId: category._id, categoryName: 'Comida', totalAmount: 70 },
+    ]);
+    expect(await getTotalAmountForMonth(2025, 5)).toBe(70);
   });
 });

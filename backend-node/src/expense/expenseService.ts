@@ -127,7 +127,7 @@ export type ExpenseListSummary = {
   periodTotal: number;
   /** Gasto real que cumple los filtros, sin gastos de proyecto. */
   filteredTotal: number;
-  /** Importe de los gastos de proyecto que cumplen los filtros. */
+  /** Gasto real de los gastos de proyecto que cumplen los filtros. */
   projectTotal: number;
 };
 
@@ -157,7 +157,7 @@ export const getFilteredExpenses = async (
       sort: { transactionDate: -1 },
       summary: {
         filteredTotal: { $sum: { $cond: [isProjectExpense, 0, '$realAmount'] } },
-        projectTotal: { $sum: { $cond: [isProjectExpense, '$amount', 0] } },
+        projectTotal: { $sum: { $cond: [isProjectExpense, '$realAmount', 0] } },
       },
       page: query.page,
       limit: query.limit,
@@ -260,7 +260,7 @@ export async function getMensualExpenses(
       $group: {
         _id: '$category._id',
         categoryName: { $first: '$category.name' },
-        totalAmount: { $sum: '$amount' },
+        totalAmount: { $sum: '$realAmount' },
       },
     },
     // 5. Da formato al resultado final
@@ -297,7 +297,7 @@ export const getTotalAmountForMonth = async (year: number, month: number) => {
 
   const totalAmountResult = await ExpenseModel.aggregate([
     { $match: fullQuery },
-    { $group: { _id: null, totalAmount: { $sum: '$amount' } } },
+    { $group: { _id: null, totalAmount: { $sum: '$realAmount' } } },
   ]);
 
   return +(totalAmountResult[0]?.totalAmount ?? 0).toFixed(2);
