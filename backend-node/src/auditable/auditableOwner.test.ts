@@ -10,7 +10,7 @@ import { ExpenseModel } from '../expense/expenseModel';
 import { createIncome, createIncomes, updateIncome } from '../income/incomeService';
 import { IncomeModel } from '../income/incomeModel';
 import { createSavingProject } from '../savingProject/savingProjectService';
-import { SavingProjectModel } from '../savingProject/savingsProjectModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import { OTHER_USER, USER, createIncomeDoc } from '../../test/helpers';
 
 /** Intento del cliente de poner los datos a nombre de otro usuario. */

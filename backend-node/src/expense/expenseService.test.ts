@@ -8,7 +8,7 @@ import {
 } from './expenseService';
 import { ExpenseModel } from './expenseModel';
 import { createAuditable } from '../auditable/auditableService';
-import { SavingProjectModel } from '../savingProject/savingsProjectModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import {
   OTHER_USER,
   USER,

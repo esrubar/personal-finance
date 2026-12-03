@@ -4,7 +4,7 @@ import { createAuditable } from '../src/auditable/auditableService';
 import { CategoryModel } from '../src/category/categoryModel';
 import { ExpenseModel } from '../src/expense/expenseModel';
 import { IncomeModel } from '../src/income/incomeModel';
-import { SavingProjectModel } from '../src/savingProject/savingsProjectModel';
+import { SavingProjectModel } from '../src/savingProject/savingProjectModel';
 import { UserRole } from '../src/user/user';
 
 export const USER = 'alice';

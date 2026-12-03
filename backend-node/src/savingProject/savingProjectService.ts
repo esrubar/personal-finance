@@ -1,5 +1,5 @@
 import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
-import { SavingProjectModel } from './savingsProjectModel';
+import { SavingProjectModel } from './savingProjectModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectWithEntries } from './savingProject';
 import { ExpenseModel } from '../expense/expenseModel';

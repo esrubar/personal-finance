@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Types } from 'mongoose';
 import { MAX_LIMIT, oneOf, parseListQuery } from './listQuery';
-import { HttpError } from './httpError';
+import { HttpError } from '../../errors/httpError';
 
 const expectBadRequest = (fn: () => unknown, message: RegExp) => {
   try {

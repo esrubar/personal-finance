@@ -2,7 +2,7 @@ import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { OverviewParams } from '../overview/overview';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { getMonthRange } from '../utils/dateUtils';
-import { LastMonthSavingDto } from './monthlyPlanDto';
+import { LastMonthSavingDto } from './monthlyPlanDTO';
 
 export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
   // El mes anterior a enero es diciembre del año anterior

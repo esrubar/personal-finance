@@ -4,7 +4,7 @@ import { createIncome, createIncomes, deleteIncome, updateIncome } from './incom
 import { IncomeModel } from './incomeModel';
 import { createExpense } from '../expense/expenseService';
 import { ExpenseModel } from '../expense/expenseModel';
-import { SavingProjectModel } from '../savingProject/savingsProjectModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import { getSavingProjectWithEntries } from '../savingProject/savingProjectService';
 import {
   OTHER_USER,
