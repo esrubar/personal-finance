@@ -1,86 +1,22 @@
-import { useState } from 'react';
 import * as incomeDataSource from '../data/incomeDataSource';
-import type { Income } from '../models/income';
+import { useMutation } from './useMutation';
 
 export function useCreateIncome() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const createIncome = async (income: Income) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await incomeDataSource.createIncome(income);
-      return result;
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { mutate: createIncome, loading, error } = useMutation(incomeDataSource.createIncome);
   return { createIncome, loading, error };
 }
 
 export function useCreateIncomes() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const createIncomes = async (incomes: Income[]) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await incomeDataSource.createIncomes(incomes);
-      return result;
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { mutate: createIncomes, loading, error } = useMutation(incomeDataSource.createIncomes);
   return { createIncomes, loading, error };
 }
 
 export function useUpdateIncome() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const updateIncome = async (id: string, income: Income) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await incomeDataSource.updateIncome(id, income);
-      return result;
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { mutate: updateIncome, loading, error } = useMutation(incomeDataSource.updateIncome);
   return { updateIncome, loading, error };
 }
 
 export function useDeleteIncome() {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const deleteIncome = async (id: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      await incomeDataSource.deleteIncome(id);
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { mutate: deleteIncome, loading, error } = useMutation(incomeDataSource.deleteIncome);
   return { deleteIncome, loading, error };
 }
