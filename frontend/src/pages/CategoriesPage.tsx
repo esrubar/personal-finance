@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Table,
   Tag,
@@ -19,10 +19,60 @@ import { useNavigate } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
 import { useCategories } from '../hooks/useCategories';
 import { useDeleteCategory } from '../hooks/useCategoryMutations';
+import { categoriesForType } from '../models/category';
 import type { Category } from '../models/category';
 import CategoryForm from '../components/forms/CategoryForm';
+import { enumField, textField, useUrlFilters } from '../hooks/useUrlFilters.ts';
+import type { FilterValues } from '../hooks/useUrlFilters.ts';
+import { toAntdPagination } from '../utils/tablePagination.ts';
+import { matchesText } from '../utils/textSearch.ts';
+import { FilterBar, SearchFilter, SegmentedFilter } from '../components/filters';
 
 const { Title, Text } = Typography;
+
+const categoryFilterSchema = {
+  q: textField(),
+  type: enumField(['all', 'income', 'expense'] as const, 'all'),
+  calculable: enumField(['all', 'yes', 'no'] as const, 'all'),
+  status: enumField(['all', 'enabled', 'disabled'] as const, 'all'),
+};
+
+type CategoryFilters = FilterValues<typeof categoryFilterSchema>;
+
+const typeOptions: { label: string; value: CategoryFilters['type'] }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Income', value: 'income' },
+  { label: 'Expense', value: 'expense' },
+];
+
+const calculableOptions: { label: string; value: CategoryFilters['calculable'] }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Calculable', value: 'yes' },
+  { label: 'Not calculable', value: 'no' },
+];
+
+const statusOptions: { label: string; value: CategoryFilters['status'] }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Enabled', value: 'enabled' },
+  { label: 'Disabled', value: 'disabled' },
+];
+
+/**
+ * Filtra en el navegador: la lista es corta y se carga entera porque la usan otras pantallas.
+ * Las desactivadas van al final; dentro de cada grupo se mantiene el orden de la API (por nombre).
+ */
+const filterCategories = (
+  categories: Category[],
+  { q, type, calculable, status }: CategoryFilters
+) =>
+  (type === 'all' ? categories : categoriesForType(categories, type))
+    .filter(
+      (c) =>
+        matchesText(c.name, q) &&
+        (calculable === 'all' || Boolean(c.isCalculable) === (calculable === 'yes')) &&
+        (status === 'all' || (c.isEnabled !== false) === (status === 'enabled'))
+    )
+    .sort((a, b) => Number(a.isEnabled === false) - Number(b.isEnabled === false));
 
 export const CategoriesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -31,6 +81,12 @@ export const CategoriesPage: React.FC = () => {
 
   const { categories, loading, error } = useCategories(refreshKey);
   const { deleteCategory } = useDeleteCategory();
+  const { filters, page, limit, hasActiveFilters, setFilter, setPagination, clear } =
+    useUrlFilters(categoryFilterSchema);
+  const filteredCategories = useMemo(
+    () => filterCategories(categories, filters),
+    [categories, filters]
+  );
   const navigate = useNavigate();
 
   const handleOpenCreate = () => {
@@ -80,7 +136,9 @@ export const CategoriesPage: React.FC = () => {
       dataIndex: 'type',
       key: 'type',
       width: 140,
-      render: (type: string, record) => {
+      render: (type: string | undefined, record) => {
+        // Las categorías antiguas pueden no tener tipo
+        if (!type) return <Text type="secondary">—</Text>;
         const tagColor =
           record.isEnabled === false
             ? 'default'
@@ -174,20 +232,57 @@ export const CategoriesPage: React.FC = () => {
           </Space>
         </Col>
         <Col xs={24} lg={6} style={styles.headerActionCol}>
-          <Button type="primary" icon={<PlusOutlined />} size="large" onClick={handleOpenCreate} block>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            size="large"
+            onClick={handleOpenCreate}
+            block
+          >
             New Category
           </Button>
         </Col>
       </Row>
 
+      <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
+        <SearchFilter
+          placeholder="Search name"
+          value={filters.q}
+          onChange={(q) => setFilter('q', q)}
+        />
+        <SegmentedFilter
+          ariaLabel="Type"
+          options={typeOptions}
+          value={filters.type}
+          onChange={(type) => setFilter('type', type)}
+        />
+        <SegmentedFilter
+          ariaLabel="Calculable"
+          options={calculableOptions}
+          value={filters.calculable}
+          onChange={(calculable) => setFilter('calculable', calculable)}
+        />
+        <SegmentedFilter
+          ariaLabel="Status"
+          options={statusOptions}
+          value={filters.status}
+          onChange={(status) => setFilter('status', status)}
+        />
+      </FilterBar>
+
       {/* Main Content Table Wrapper */}
       <Card bordered={false} style={styles.tableCard}>
         <Table
-          dataSource={categories}
+          dataSource={filteredCategories}
           columns={columns}
           rowKey="_id"
           loading={loading}
-          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          pagination={toAntdPagination(
+            { total: filteredCategories.length },
+            page,
+            limit,
+            setPagination
+          )}
           onRow={(record) => ({
             onClick: () => navigate(`/category-entries/${record._id}`),
             style: {
