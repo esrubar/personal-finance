@@ -11,6 +11,8 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.ts',
     css: false,
+    // Buscar por rol en páginas completas de antd es lento en jsdom: en CI hay tests de más de 5 s
+    testTimeout: 15_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
