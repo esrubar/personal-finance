@@ -93,7 +93,7 @@ export const CategoryEntriesPage: React.FC = () => {
       <Button
         type="link"
         icon={<ArrowLeftOutlined />}
-        onClick={() => navigate('/categories')}
+        onClick={() => navigate(-1)}
         style={styles.backButton}
       >
         Back to Categories
