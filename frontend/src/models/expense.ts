@@ -30,7 +30,7 @@ export interface ExpenseListSummary {
   periodTotal: number;
   /** Gasto real que cumple los filtros, sin gastos de proyecto. */
   filteredTotal: number;
-  /** Importe de los gastos de proyecto que cumplen los filtros. */
+  /** Gasto real de los gastos de proyecto que cumplen los filtros. */
   projectTotal: number;
 }
 
