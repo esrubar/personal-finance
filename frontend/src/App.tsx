@@ -11,10 +11,10 @@ import { MonthlyPlanPage } from './pages/MonthlyPlanPage';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { PrivateRoute } from './components/PrivateRoute.tsx';
 import { PublicRoute } from './components/PublicRoute.tsx';
-import { MainLayout } from './pages/MainLayout.tsx';
+import { MainLayout } from './components/MainLayout.tsx';
 import { SavingProjectsPage } from './pages/SavingProjectsPage.tsx';
 import { SavingEntryPage } from './pages/SavingEntryPage.tsx';
-import { CategoryEntriesPage } from './pages/CategoriesEntriesPage.tsx';
+import { CategoryEntriesPage } from './pages/CategoryEntriesPage.tsx';
 
 const App: React.FC = () => {
   return (

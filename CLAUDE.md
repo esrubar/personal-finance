@@ -104,7 +104,9 @@ Puntos clave:
 - Los efectos colaterales entre entidades (p. ej. un gasto que descuenta de un proyecto de ahorro)
   se hacen en el service con transacciones de Mongoose (`session.withTransaction`), **no** con
   hooks de Mongoose.
-- Paginación y filtros compartidos en `utils/paginateWithFilters.ts` y `utils/queryHelper.ts`.
+- Paginación y filtros de listados compartidos en `utils/list/`; otros filtros en
+  `utils/queryHelper.ts`.
+- Errores con código HTTP (`NotFoundError`, `ForbiddenError`...) y `errorMiddleware` en `errors/`.
 
 ## Arquitectura del frontend (`frontend/src`)
 
@@ -113,8 +115,9 @@ Puntos clave:
 - `hooks/use*.ts` — hooks de lectura (`{ data, loading, error }` con `refreshKey` para recargar) y
   `use*Mutations.ts` para escrituras.
 - `models/` — tipos TypeScript que reflejan los DTOs del backend.
-- `pages/` — páginas (rutas en `routes.tsx`, `PrivateRoute`/`PublicRoute` según sesión).
-- `components/` — componentes reutilizables; formularios en `components/forms/`.
+- `pages/` — páginas (rutas en `App.tsx`, `PrivateRoute`/`PublicRoute` según sesión).
+- `components/` — componentes reutilizables y `MainLayout`; formularios en `components/forms/` y
+  filtros en `components/filters/`.
 - UI con Ant Design (`antd`) y gráficos con `@ant-design/charts`.
 
 ## Convenciones
