@@ -148,9 +148,7 @@ describe('/api/expenses', () => {
     expect(await ExpenseModel.countDocuments()).toBe(1);
   });
 
-  // BUG: getExpenseById no hace `return` del gasto, la respuesta llega vacía.
-  // Quitar `.fails` cuando se corrija.
-  it.fails('GET /:id devuelve el gasto', async () => {
+  it('GET /:id devuelve el gasto', async () => {
     const category = await createCategory();
     const expense = await createExpenseDoc({ amount: 10, category: category._id });
 
@@ -159,5 +157,17 @@ describe('/api/expenses', () => {
       .set('Cookie', authCookie(USER));
 
     expect(res.body).toMatchObject({ amount: 10 });
+  });
+
+  it('GET /:id no devuelve gastos de otro usuario', async () => {
+    const category = await createCategory();
+    const expense = await createExpenseDoc({ amount: 10, category: category._id });
+
+    const res = await request(app)
+      .get(`/api/expenses/${expense._id}`)
+      .set('Cookie', authCookie(OTHER_USER));
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.body).not.toHaveProperty('amount');
   });
 });
