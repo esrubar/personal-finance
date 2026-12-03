@@ -18,21 +18,3 @@ export function useUsers(refreshKey?: number) {
 
   return { users, loading, error };
 }
-
-export function useUser(id: string) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    if (!id) return;
-    setLoading(true);
-    userDataSource
-      .getUser(id)
-      .then(setUser)
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  return { user, loading, error };
-}
