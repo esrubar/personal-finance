@@ -4,6 +4,7 @@ import {
   Button,
   message,
   Modal,
+  Popconfirm,
   Space,
   Statistic,
   Table,
@@ -152,12 +153,10 @@ export const ExpensesPage: React.FC = () => {
             }}
             style={styles.editButton}
           />
-          <Button
-            type="text"
-            danger
-            loading={deleting}
-            icon={<DeleteOutlined />}
-            onClick={async () => {
+          <Popconfirm
+            title="Delete expense?"
+            description="This action cannot be undone."
+            onConfirm={async () => {
               try {
                 await deleteExpense(record._id!);
                 message.success('Expense deleted successfully');
@@ -166,7 +165,12 @@ export const ExpensesPage: React.FC = () => {
                 message.error(err instanceof Error ? err.message : 'Error deleting expense');
               }
             }}
-          />
+            okText="Yes"
+            cancelText="No"
+            placement="topRight"
+          >
+            <Button type="text" danger loading={deleting} icon={<DeleteOutlined />} />
+          </Popconfirm>
         </Space>
       ),
     },
