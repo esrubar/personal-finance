@@ -1,5 +1,5 @@
 export interface CategoryBudgetDTO {
-  id: string;
+  _id: string;
   categoryId: string;
   month: number;
   year: number;

@@ -1,6 +1,5 @@
 import { Types } from 'mongoose';
-import { SavingEntry, SavingEntryDto } from '../savingEntry/savingEntry';
-import { SavingProjectExpense } from '../expense/expenseDTO';
+import { SavingEntryDto } from '../savingEntry/savingEntry';
 
 export interface SavingProject {
   amount: number;
@@ -15,7 +14,7 @@ export interface SavingProject {
   };
 }
 export interface MinimalSavingProject {
-  id: Types.ObjectId | string;
+  _id: Types.ObjectId | string;
   amount: number;
   goal?: number;
   name: string;

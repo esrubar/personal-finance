@@ -2,7 +2,7 @@ import { CategoryDTO } from '../category/categoryDTO';
 import { AuditableDTO } from '../auditable/auditableDTO';
 
 export interface IncomeDTO {
-  id?: string;
+  _id?: string;
   amount: number;
   category: CategoryDTO;
   auditable?: AuditableDTO;

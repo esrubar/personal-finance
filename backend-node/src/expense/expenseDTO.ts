@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 import { MinimalIncome } from '../income/income';
 
 export interface ExpenseDTO {
-  id?: string;
+  _id?: string;
   amount: number;
   category: CategoryDTO;
   auditable?: AuditableDTO;
@@ -30,12 +30,4 @@ export interface MensualExpenseDTO {
   categoryId: string;
   totalAmount: number;
   CategoryName: string;
-}
-
-export interface SavingProjectExpense {
-  id: Types.ObjectId | string;
-  projectId: Types.ObjectId;
-  realAmount: number;
-  transactionDate: Date;
-  description?: string;
 }

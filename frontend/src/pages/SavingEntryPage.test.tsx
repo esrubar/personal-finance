@@ -6,14 +6,14 @@ import type { SavingProjectWithEntries } from '../models/savingProject.ts';
 
 vi.mock('../hooks/useSavingProjects.ts');
 
-const minimalProject = { _id: 'p1', name: 'Vacaciones', amount: 180 };
-
 const project: SavingProjectWithEntries = {
-  ...minimalProject,
+  _id: 'p1',
+  name: 'Vacaciones',
+  amount: 180,
   savingEntries: [
     {
       _id: 'e1',
-      projectId: minimalProject,
+      projectId: 'p1',
       amount: -120,
       date: new Date('2026-02-01'),
       note: 'Hotel',
@@ -21,7 +21,7 @@ const project: SavingProjectWithEntries = {
     },
     {
       _id: 'e2',
-      projectId: minimalProject,
+      projectId: 'p1',
       amount: 300,
       date: new Date('2026-01-01'),
       note: 'Aportación',

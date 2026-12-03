@@ -1,5 +1,5 @@
 export interface LastMonthSavingDto {
-  id?: string;
+  _id?: string;
   categoryId?: string;
   projectId?: string;
   amount?: number;

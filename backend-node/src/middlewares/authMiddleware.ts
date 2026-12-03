@@ -6,7 +6,7 @@ import { UserRole } from '../user/user.js';
 
 // Interfaz para extender el payload si guardas datos personalizados (ej. 'role')
 export interface CustomJwtPayload extends JwtPayload {
-  id: string;
+  _id: string;
   role: UserRole;
 }
 

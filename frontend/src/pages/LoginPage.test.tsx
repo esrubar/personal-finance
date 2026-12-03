@@ -36,7 +36,7 @@ describe('LoginPage', () => {
   });
 
   it('inicia sesión y navega al overview', async () => {
-    login.mockResolvedValue({ id: '1', name: 'alice', role: 'user' });
+    login.mockResolvedValue({ _id: '1', name: 'alice', role: 'user' });
     renderLogin();
 
     await userEvent.type(screen.getByPlaceholderText('Username'), 'alice');

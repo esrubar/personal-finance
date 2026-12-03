@@ -33,7 +33,7 @@ export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
   ]);
 
   const formattedBudgets: LastMonthSavingDto[] = budgets.map((b) => ({
-    id: b._id.toString(),
+    _id: b._id.toString(),
     categoryId: b.categoryId.toString(),
     amount: b.budgetAmount,
   }));

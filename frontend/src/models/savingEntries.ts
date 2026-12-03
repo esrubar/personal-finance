@@ -1,9 +1,8 @@
 import type { MinimalCategory } from './category.ts';
-import type { MinimalSavingProject } from './savingProject.ts';
 
 export interface SavingEntry {
   _id?: string;
-  projectId: MinimalSavingProject;
+  projectId: string;
   amount: number;
   date: Date;
   note?: string;
@@ -11,7 +10,7 @@ export interface SavingEntry {
 
 export interface SavingEntryDto {
   _id?: string;
-  projectId: MinimalSavingProject;
+  projectId: string;
   amount: number;
   date: Date;
   note?: string;

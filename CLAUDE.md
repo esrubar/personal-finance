@@ -122,6 +122,9 @@ Puntos clave:
 - Prettier: comillas simples, punto y coma, 2 espacios, `printWidth` 100.
 - Al añadir un campo a una entidad, actualizar a la vez: modelo/DTO del backend y
   `frontend/src/models/` correspondiente.
+- El identificador de una entidad se llama siempre `_id`, en las respuestas y peticiones de la API, en
+  los DTOs y en `frontend/src/models/` (no `id`). Las referencias a otra entidad llevan su nombre
+  (`categoryId`, `projectId`); `id` queda para parámetros de rutas y de funciones.
 - Mensajes de error de cara al usuario y comentarios en español; nombres de código en inglés.
 - Commits cortos en inglés en imperativo (`Fix ...`, `Add ...`, `Update ...`).
 - Ramas: `feature/...`, `chore/...`; `develop` es la rama de integración y `main` la de producción.
