@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import * as expenseDataSource from '../data/expenseDataSource';
-import type { Expense, MensualExpense } from '../models/expense';
+import type { Expense } from '../models/expense';
 import type { FilteredExpenseParams } from '../models/filteredExpenseParams.ts';
 import { usePaginatedList } from './usePaginatedList.ts';
 
@@ -29,23 +29,6 @@ export function useExpense(id: string) {
   }, [id]);
 
   return { expense, loading, error };
-}
-
-export function useMensualExpenses(month: number, year: number, refreshKey?: number) {
-  const [expenses, setExpenses] = useState<MensualExpense[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    expenseDataSource
-      .getMensualExpenses(month, year)
-      .then(setExpenses)
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [month, year, refreshKey]);
-
-  return { expenses, loading, error };
 }
 
 export function useExpensesByDescription(description: string) {
