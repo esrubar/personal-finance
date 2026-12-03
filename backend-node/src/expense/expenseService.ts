@@ -4,7 +4,7 @@ import { createAuditable, updateAuditable } from '../auditable/auditableService'
 import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
 import { mapToPaginatedExpense } from './expenseMapper';
 import { SavingProjectModel } from '../savingProject/savingsProjectModel';
-import mongoose, { PipelineStage } from 'mongoose';
+import mongoose, { ClientSession, PipelineStage, Types } from 'mongoose';
 import { ListRange, oneOf, parseListQuery } from '../utils/list/listQuery';
 import { buildListMatch } from '../utils/list/listMatch';
 import { paginatedAggregate } from '../utils/list/paginatedAggregate';
@@ -12,15 +12,43 @@ import { ListResponse } from '../utils/list/listResponse';
 import { excludeProjectExpenses } from '../utils/queryHelper';
 import { CategoryModel } from '../category/categoryModel';
 import { IncomeModel } from '../income/incomeModel';
+import { HttpError } from '../utils/list/httpError';
+import { adjustProjectBalance, roundToCents } from '../savingProject/projectBalance';
 
-export const createExpense = async (data: any, userName: string) => {
-  const expenseData = {
-    ...data,
-    realAmount: data.amount,
-    auditable: createAuditable(userName),
-  };
-  return await ExpenseModel.create(expenseData);
+/**
+ * Proyecto de ahorro que llega en el cuerpo de la petición (`projectId` o `savingProject._id`):
+ * `undefined` si no se menciona (no cambia) y `null` si se quita.
+ */
+const readProjectId = (data: any): string | null | undefined => {
+  if (data.projectId !== undefined) return data.projectId || null;
+  if (data.savingProject !== undefined) return data.savingProject?._id || null;
+  return undefined;
 };
+
+/** Resta un gasto del saldo del proyecto al que se asigna; falla si el proyecto no es válido. */
+const chargeProject = async (
+  projectId: Types.ObjectId | string,
+  realAmount: number,
+  userName: string,
+  session: ClientSession,
+) => {
+  if (!(await adjustProjectBalance(projectId, -realAmount, userName, session))) {
+    throw new HttpError(400, 'El proyecto de ahorro no existe');
+  }
+};
+
+/** Crea un gasto y, si va a un proyecto de ahorro, lo resta de su saldo. */
+export const createExpense = async (data: any, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const projectId = readProjectId(data) ?? null;
+    const [expense] = await ExpenseModel.create(
+      [{ ...data, projectId, realAmount: data.amount, auditable: createAuditable(userName) }],
+      { session },
+    );
+
+    if (projectId) await chargeProject(projectId, expense.realAmount, userName, session);
+    return expense;
+  });
 
 export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
   const session = await mongoose.startSession();
@@ -195,31 +223,68 @@ export const getExpenseById = async (id: string, userName: string) => {
     throw new Error('User is not allow to see the expense.');
 };
 
-export const updateExpense = async (id: string, data: any, userName: string) => {
-  const expense = await ExpenseModel.findById(id);
-
-  if (!expense) {
-    throw new Error(`Expense with id ${id} not found`);
+/** Busca un gasto dentro de la transacción y comprueba que sea del usuario. */
+const findOwnExpense = async (id: string, userName: string, session: ClientSession) => {
+  const expense = await ExpenseModel.findById(id).session(session);
+  if (!expense) throw new HttpError(404, 'El gasto no existe');
+  if (expense.auditable.createdBy !== userName) {
+    throw new HttpError(403, 'No tienes permiso para modificar este gasto');
   }
-
-  Object.assign(expense, data);
-
-  const updateFields = updateAuditable(expense.auditable, userName);
-  expense.auditable.updatedAt = updateFields.updatedAt;
-  expense.auditable.updatedBy = updateFields.updatedBy;
-
-  await expense.save();
   return expense;
 };
 
+/**
+ * Actualiza un gasto. `realAmount` se recalcula aquí (importe menos ingresos vinculados) y el
+ * saldo del proyecto se corrige: se devuelve lo que restaba el gasto y se resta el valor nuevo.
+ */
+export const updateExpense = async (id: string, data: any, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const expense = await findOwnExpense(id, userName, session);
+    const oldProjectId = expense.projectId;
+    const oldRealAmount = expense.realAmount;
+
+    // Campos calculados o de control: no se aceptan del cliente
+    const { _id, realAmount, auditable, incomes, savingProject, projectId, ...changes } = data;
+    Object.assign(expense, changes);
+
+    const newProjectId = readProjectId(data);
+    if (newProjectId !== undefined) expense.set('projectId', newProjectId);
+
+    const [linked] = await IncomeModel.aggregate<{ total: number }>([
+      { $match: { linkedExpenseId: expense._id } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]).session(session);
+    expense.realAmount = roundToCents(expense.amount - (linked?.total ?? 0));
+
+    Object.assign(expense.auditable, updateAuditable(expense.auditable, userName));
+    await expense.save({ session });
+
+    const sameProject = oldProjectId?.toString() === expense.projectId?.toString();
+    if (sameProject) {
+      const delta = oldRealAmount - expense.realAmount;
+      // Si el proyecto ya se borró no hay saldo que ajustar, pero el gasto se puede editar
+      if (oldProjectId && delta !== 0) {
+        await adjustProjectBalance(oldProjectId, delta, userName, session);
+      }
+    } else {
+      if (oldProjectId) await adjustProjectBalance(oldProjectId, oldRealAmount, userName, session);
+      if (expense.projectId) {
+        await chargeProject(expense.projectId, expense.realAmount, userName, session);
+      }
+    }
+    return expense;
+  });
+
+/** Borra un gasto y devuelve a su proyecto de ahorro lo que restaba. */
 export const deleteExpense = async (id: string, userName: string) => {
-  const expense = await ExpenseModel.findByIdAndDelete(id);
-  if (!expense) {
-    throw Error(`Expense with id ${id} not found`);
-  }
-  if (expense.auditable.createdBy != userName) {
-    throw new Error('You dont have permission to delete this expense');
-  }
+  await mongoose.connection.transaction(async (session) => {
+    const expense = await findOwnExpense(id, userName, session);
+    await expense.deleteOne({ session });
+
+    if (expense.projectId) {
+      await adjustProjectBalance(expense.projectId, expense.realAmount, userName, session);
+    }
+  });
 };
 
 export async function getMensualExpenses(

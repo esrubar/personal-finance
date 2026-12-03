@@ -123,14 +123,28 @@ describe('/api/expenses', () => {
     expect(await ExpenseModel.countDocuments()).toBe(0);
   });
 
-  // BUG: deleteExpense borra primero y comprueba el propietario después.
-  // Quitar `.fails` cuando se corrija.
-  it.fails('DELETE no permite borrar gastos de otro usuario', async () => {
+  it('PUT no permite editar gastos de otro usuario', async () => {
     const category = await createCategory();
     const expense = await createExpenseDoc({ amount: 10, category: category._id });
 
-    await request(app).delete(`/api/expenses/${expense._id}`).set('Cookie', authCookie(OTHER_USER));
+    const res = await request(app)
+      .put(`/api/expenses/${expense._id}`)
+      .set('Cookie', authCookie(OTHER_USER))
+      .send({ amount: 1 });
 
+    expect(res.status).toBe(403);
+    expect((await ExpenseModel.findById(expense._id))?.amount).toBe(10);
+  });
+
+  it('DELETE no permite borrar gastos de otro usuario', async () => {
+    const category = await createCategory();
+    const expense = await createExpenseDoc({ amount: 10, category: category._id });
+
+    const res = await request(app)
+      .delete(`/api/expenses/${expense._id}`)
+      .set('Cookie', authCookie(OTHER_USER));
+
+    expect(res.status).toBe(403);
     expect(await ExpenseModel.countDocuments()).toBe(1);
   });
 
