@@ -13,7 +13,8 @@ import { excludeProjectExpenses } from '../utils/queryHelper';
 import { CategoryModel } from '../category/categoryModel';
 import { IncomeModel } from '../income/incomeModel';
 import { HttpError } from '../utils/list/httpError';
-import { adjustProjectBalance, roundToCents } from '../savingProject/projectBalance';
+import { adjustProjectBalance } from '../savingProject/projectBalance';
+import { calculateRealAmount } from './expenseBalance';
 
 /**
  * Proyecto de ahorro que llega en el cuerpo de la petición (`projectId` o `savingProject._id`):
@@ -250,11 +251,7 @@ export const updateExpense = async (id: string, data: any, userName: string) =>
     const newProjectId = readProjectId(data);
     if (newProjectId !== undefined) expense.set('projectId', newProjectId);
 
-    const [linked] = await IncomeModel.aggregate<{ total: number }>([
-      { $match: { linkedExpenseId: expense._id } },
-      { $group: { _id: null, total: { $sum: '$amount' } } },
-    ]).session(session);
-    expense.realAmount = roundToCents(expense.amount - (linked?.total ?? 0));
+    expense.realAmount = await calculateRealAmount(expense, session);
 
     Object.assign(expense.auditable, updateAuditable(expense.auditable, userName));
     await expense.save({ session });

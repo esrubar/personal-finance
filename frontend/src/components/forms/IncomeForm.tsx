@@ -48,7 +48,8 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
         ...values,
         transactionDate: values.transactionDate ? values.transactionDate.toDate() : undefined,
         category: { _id: values.categoryId, name: '' },
-        linkedExpenseId: values.linkedExpenseId || undefined,
+        // null quita el vínculo; undefined no se enviaría en el JSON y el ingreso lo conservaría
+        linkedExpenseId: values.linkedExpenseId || null,
       };
 
       if (initialData && initialData._id) {

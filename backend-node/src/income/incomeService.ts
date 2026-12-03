@@ -3,21 +3,54 @@ import { IncomeModel } from './incomeModel';
 import { IncomeDTO } from './incomeDTO';
 import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeGroupedByLinkedExpense } from './income';
-import mongoose, { Types } from 'mongoose';
+import mongoose, { ClientSession, Types } from 'mongoose';
 import { isObjectId } from '../utils/objectIdValidator';
 import { CategoryModel } from '../category/categoryModel';
 import { oneOf, parseListQuery } from '../utils/list/listQuery';
 import { buildListMatch } from '../utils/list/listMatch';
 import { paginatedAggregate } from '../utils/list/paginatedAggregate';
 import { ListResponse } from '../utils/list/listResponse';
+import { HttpError } from '../utils/list/httpError';
+import { syncExpenseBalance } from '../expense/expenseBalance';
 
-export const createIncome = async (data: any, userName: string) => {
-  const incomeData = {
-    ...data,
-    auditable: createAuditable(userName),
-  };
-  return await IncomeModel.create(incomeData);
+/** Aplica al gasto (y a su proyecto) un ingreso recién vinculado; falla si el gasto no es válido. */
+const syncLinkedExpense = async (
+  expenseId: Types.ObjectId | string,
+  userName: string,
+  session: ClientSession,
+) => {
+  if (!(await syncExpenseBalance(expenseId, userName, session))) {
+    throw new HttpError(400, 'El gasto vinculado no existe');
+  }
 };
+
+/** Busca un ingreso dentro de la transacción y comprueba que sea del usuario. */
+const findOwnIncome = async (id: string, userName: string, session: ClientSession) => {
+  const income = await IncomeModel.findById(id).session(session);
+  if (!income) throw new HttpError(404, 'El ingreso no existe');
+  if (income.auditable.createdBy !== userName) {
+    throw new HttpError(403, 'No tienes permiso para modificar este ingreso');
+  }
+  return income;
+};
+
+/** Crea un ingreso y, si está vinculado a un gasto, ajusta el gasto y su proyecto de ahorro. */
+export const createIncome = async (data: any, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const [income] = await IncomeModel.create(
+      [
+        {
+          ...data,
+          linkedExpenseId: data.linkedExpenseId || null,
+          auditable: createAuditable(userName),
+        },
+      ],
+      { session },
+    );
+
+    if (income.linkedExpenseId) await syncLinkedExpense(income.linkedExpenseId, userName, session);
+    return income;
+  });
 
 export const createIncomes = async (data: IncomeDTO[], userName: string) => {
   // 1. Iniciar la sesión
@@ -43,6 +76,7 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       });
 
       const expensesFound = await ExpenseModel.find({
+        'auditable.createdBy': userName,
         $or: [{ tempId: { $in: Array.from(uuidSet) } }, { _id: { $in: objectIds } }],
       })
         .select('_id tempId realAmount')
@@ -79,20 +113,10 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       // 3. Insertar ingresos dentro de la sesión
       insertedIncomes = await IncomeModel.insertMany(incomes, { session });
 
-      // 4. Preparar y ejecutar el bulkWrite para actualizar los balances
-      const expenseUpdates = incomes
-        .filter((inc) => inc.linkedExpenseId)
-        .map((inc) => ({
-          updateOne: {
-            filter: { _id: inc.linkedExpenseId },
-            update: {
-              $inc: { realAmount: -inc.amount },
-            },
-          },
-        }));
-
-      if (expenseUpdates.length > 0) {
-        await ExpenseModel.bulkWrite(expenseUpdates, { session });
+      // 4. Ajustar cada gasto vinculado y el saldo de su proyecto (en serie: comparten sesión)
+      const linkedIds = new Set(incomes.map((inc) => inc.linkedExpenseId).filter(Boolean));
+      for (const expenseId of linkedIds) {
+        await syncExpenseBalance(expenseId, userName, session);
       }
     });
 
@@ -216,123 +240,41 @@ export const getIncomesById = async (id: string, userName: string) => {
   return income;
 };
 
-export const updateIncome = async (id: string, data: any, userName: string) => {
-  const session = await mongoose.startSession();
+/**
+ * Actualiza un ingreso y ajusta el gasto vinculado y su proyecto; si cambia de gasto, los dos.
+ * `linkedExpenseId`: si no se envía no cambia; `null` quita el vínculo.
+ */
+export const updateIncome = async (id: string, data: any, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const income = await findOwnIncome(id, userName, session);
+    const oldExpenseId = income.linkedExpenseId?.toString();
 
-  try {
-    let updatedIncome;
+    const { _id, auditable, linkedExpenseId, ...changes } = data;
+    income.set(changes);
+    if (linkedExpenseId !== undefined) income.set('linkedExpenseId', linkedExpenseId || null);
+    Object.assign(income.auditable, updateAuditable(income.auditable, userName));
+    await income.save({ session });
 
-    await session.withTransaction(async () => {
-      // 1. Obtener el ingreso actual (antes de actualizar)
-      const oldIncome = await IncomeModel.findById(id).session(session);
-      if (!oldIncome) throw new Error(`Income with id ${id} not found`);
+    const newExpenseId = income.linkedExpenseId?.toString();
+    // El gasto anterior puede haberse borrado: en ese caso no hay nada que ajustar
+    if (oldExpenseId) await syncExpenseBalance(oldExpenseId, userName, session);
+    if (newExpenseId && newExpenseId !== oldExpenseId) {
+      await syncLinkedExpense(newExpenseId, userName, session);
+    }
+    return income;
+  });
 
-      if (oldIncome.auditable.createdBy !== userName) {
-        throw new Error('You dont have permission to update this income');
-      }
+/** Borra un ingreso; su gasto vinculado recupera el importe y el saldo del proyecto se ajusta. */
+export const deleteIncome = async (id: string, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const income = await findOwnIncome(id, userName, session);
+    await income.deleteOne({ session });
 
-      // 2. Preparar los nuevos datos
-      const incomeData = {
-        ...data,
-        auditable: {
-          ...oldIncome.auditable,
-          updatedAt: new Date(),
-          updatedBy: userName,
-        },
-      };
-
-      // 3. Lógica de recalculo de balances
-      const oldExpenseId = oldIncome.linkedExpenseId?.toString();
-      const newExpenseId = data.linkedExpenseId?.toString();
-
-      // CASO A: El vínculo del gasto no ha cambiado (o sigue siendo null)
-      if (oldExpenseId === newExpenseId) {
-        if (oldExpenseId && oldIncome.amount !== data.amount) {
-          // Solo ha cambiado el monto: ajustamos la diferencia
-          const diff = data.amount - oldIncome.amount;
-          await ExpenseModel.findByIdAndUpdate(
-            oldExpenseId,
-            { $inc: { realAmount: -diff } }, // Si el nuevo monto es mayor, restamos la diferencia
-            { session },
-          );
-        }
-      }
-      // CASO B: El vínculo ha cambiado o se ha movido
-      else {
-        // 1. Revertir el monto en el gasto antiguo (si existía)
-        if (oldExpenseId) {
-          await ExpenseModel.findByIdAndUpdate(
-            oldExpenseId,
-            { $inc: { realAmount: oldIncome.amount } },
-            { session },
-          );
-        }
-        // 2. Aplicar el monto en el nuevo gasto (si existe)
-        if (newExpenseId) {
-          await ExpenseModel.findByIdAndUpdate(
-            newExpenseId,
-            { $inc: { realAmount: -data.amount } },
-            { session },
-          );
-        }
-      }
-
-      // 4. Actualizar finalmente el ingreso
-      updatedIncome = await IncomeModel.findByIdAndUpdate(id, incomeData, {
-        new: true,
-        session,
-      });
-    });
-
-    return updatedIncome;
-  } catch (error) {
-    console.error('Error actualizando ingreso:', error);
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-};
-
-export const deleteIncome = async (id: string, userName: string) => {
-  const session = await mongoose.startSession();
-
-  try {
-    let deletedIncome;
-
-    await session.withTransaction(async () => {
-      // 1. Buscamos el ingreso primero para validar permisos y obtener datos
-      // Importante: No usamos findByIdAndDelete aún para poder validar
-      const income = await IncomeModel.findById(id).session(session);
-
-      if (!income) {
-        throw new Error(`Income with id ${id} not found`);
-      }
-
-      if (income.auditable.createdBy !== userName) {
-        throw new Error('You dont have permission to delete this income');
-      }
-
-      // 2. Si tiene un gasto vinculado, le devolvemos el dinero al balance
-      if (income.linkedExpenseId) {
-        await ExpenseModel.findByIdAndUpdate(
-          income.linkedExpenseId,
-          { $inc: { realAmount: income.amount } }, // Sumamos de vuelta
-          { session },
-        );
-      }
-
-      // 3. Ahora sí, eliminamos el ingreso
-      deletedIncome = await IncomeModel.findByIdAndDelete(id, { session });
-    });
-
-    return deletedIncome;
-  } catch (error) {
-    console.error('Error eliminando ingreso:', error);
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-};
+    if (income.linkedExpenseId) {
+      await syncExpenseBalance(income.linkedExpenseId, userName, session);
+    }
+    return income;
+  });
 
 interface ExpenseDoc {
   _id: Types.ObjectId;
