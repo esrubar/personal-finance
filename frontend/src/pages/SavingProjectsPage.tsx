@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Table,
   Progress,
@@ -22,8 +22,39 @@ import { useDeleteSavingProject } from '../hooks/useSavingProjectMutations';
 import type { SavingProject } from '../models/savingProject';
 import SavingProjectForm from '../components/forms/SavingProjectForm';
 import { formatAmount } from '../utils/numberUtils';
+import { enumField, textField, useUrlFilters } from '../hooks/useUrlFilters.ts';
+import type { FilterValues } from '../hooks/useUrlFilters.ts';
+import { toAntdPagination } from '../utils/tablePagination.ts';
+import { matchesText } from '../utils/textSearch.ts';
+import { FilterBar, SearchFilter, SegmentedFilter } from '../components/filters';
 
 const { Text, Title } = Typography;
+
+const projectFilterSchema = {
+  q: textField(),
+  status: enumField(['all', 'active', 'completed', 'paused'] as const, 'all'),
+};
+
+type ProjectFilters = FilterValues<typeof projectFilterSchema>;
+
+const statusOptions: { label: string; value: ProjectFilters['status'] }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Active', value: 'active' },
+  { label: 'Completed', value: 'completed' },
+  { label: 'Paused', value: 'paused' },
+];
+
+/** Orden de la tabla: los activos primero y los completados al final. */
+const statusOrder: Record<SavingProject['status'], number> = { active: 0, paused: 1, completed: 2 };
+
+/**
+ * Filtra en el navegador: la lista es corta y se carga entera porque la usan otras pantallas.
+ * Se ordena por estado; dentro de cada uno se mantiene el orden de la API (por nombre).
+ */
+const filterProjects = (projects: SavingProject[], { q, status }: ProjectFilters) =>
+  projects
+    .filter((p) => matchesText(p.name, q) && (status === 'all' || p.status === status))
+    .sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
 export const SavingProjectsPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -32,6 +63,12 @@ export const SavingProjectsPage: React.FC = () => {
 
   const { savingProjects, loading, error } = useSavingProjects(refreshKey);
   const { deleteSavingProject } = useDeleteSavingProject();
+  const { filters, page, limit, hasActiveFilters, setFilter, setPagination, clear } =
+    useUrlFilters(projectFilterSchema);
+  const filteredProjects = useMemo(
+    () => filterProjects(savingProjects, filters),
+    [savingProjects, filters]
+  );
   const navigate = useNavigate();
 
   // --- Handlers ---
@@ -205,17 +242,36 @@ export const SavingProjectsPage: React.FC = () => {
         </Col>
       </Row>
 
+      <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
+        <SearchFilter
+          placeholder="Search name"
+          value={filters.q}
+          onChange={(q) => setFilter('q', q)}
+        />
+        <SegmentedFilter
+          ariaLabel="Status"
+          options={statusOptions}
+          value={filters.status}
+          onChange={(status) => setFilter('status', status)}
+        />
+      </FilterBar>
+
       {/* Main Table Content Card Container */}
       <Card bordered={false} style={styles.tableCard}>
         <Table
-          dataSource={savingProjects}
+          dataSource={filteredProjects}
           columns={columns}
           rowKey="_id"
           loading={loading}
-          pagination={{ pageSize: 8, hideOnSinglePage: true }}
+          pagination={toAntdPagination(
+            { total: filteredProjects.length },
+            page,
+            limit,
+            setPagination
+          )}
           onRow={(record) => ({
             onClick: () => navigate(`/entries/${record._id}`),
-            style: styles.clickableRow,
+            style: record.status === 'active' ? styles.clickableRow : styles.inactiveRow,
           })}
         />
       </Card>
@@ -297,6 +353,11 @@ const styles = {
   },
   clickableRow: {
     cursor: 'pointer',
+  },
+  inactiveRow: {
+    cursor: 'pointer',
+    backgroundColor: '#fafafa',
+    opacity: 0.6,
   },
   modalTitle: {
     fontSize: '16px',
