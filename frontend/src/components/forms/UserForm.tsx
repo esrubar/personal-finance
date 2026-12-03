@@ -33,7 +33,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onSuccess }) =>
         message.success('User updated successfully');
       } else {
         // Registration logic
-        await register(values as User);
+        await register(values);
         message.success('User created successfully');
       }
 
