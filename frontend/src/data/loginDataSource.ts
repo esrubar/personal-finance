@@ -17,11 +17,12 @@ export const protectedEndpoint = async () => {
   return data;
 };
 
-export const getMe = async () => {
-  const { data } = await axios.get('/api/auth/me', {
+/** Usuario de la sesión abierta. Falla si no hay sesión. */
+export const getMe = async (): Promise<MinimalUser> => {
+  const { data } = await axios.get<{ authenticated: boolean; user: MinimalUser }>('/api/auth/me', {
     withCredentials: true,
   });
-  return data;
+  return data.user;
 };
 
 export const logout = async () => {
