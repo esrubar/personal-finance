@@ -81,7 +81,7 @@ export const TransactionTable: React.FC<Props> = ({
             value={value ?? undefined}
             onChange={(val) => onChange(val ?? null, record, 'amount')}
             formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-            addonAfter="€"
+            suffix="€"
           />
           <Select
             showSearch
@@ -270,6 +270,7 @@ export const TransactionTable: React.FC<Props> = ({
 const styles = {
   controlWrapper: {
     width: '100%',
+    minWidth: '112px',
   },
   inputExpense: {
     width: '100%',

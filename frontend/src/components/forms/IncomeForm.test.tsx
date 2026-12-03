@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { message } from 'antd';
 import { IncomeForm } from './IncomeForm';
 import { useCreateIncome, useUpdateIncome } from '../../hooks/useIncomeMutations';
 import { useCategories } from '../../hooks/useCategories';
@@ -39,6 +40,7 @@ const submit = () => userEvent.click(screen.getByRole('button', { name: /update 
 
 describe('IncomeForm', () => {
   beforeEach(() => {
+    vi.spyOn(message, 'success').mockReturnValue(undefined as never);
     updateIncome.mockReset().mockResolvedValue({});
     vi.mocked(useCreateIncome).mockReturnValue({
       createIncome: vi.fn(),
@@ -91,7 +93,7 @@ describe('IncomeForm', () => {
   it('envía null al quitar el gasto vinculado', async () => {
     const { container } = render(<IncomeForm initialData={existingIncome} />);
 
-    fireEvent.mouseDown(container.querySelector('.ant-select-clear')!);
+    fireEvent.click(container.querySelector('.ant-select-clear')!);
     await submit();
 
     await waitFor(() => expect(updateIncome).toHaveBeenCalledTimes(1));

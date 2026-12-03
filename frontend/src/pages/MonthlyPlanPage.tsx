@@ -147,7 +147,7 @@ export const MonthlyPlanPage = () => {
           style={{ width: '100%' }}
           min={0}
           size="large"
-          addonAfter="€"
+          suffix="€"
           value={val || undefined}
           onChange={(v) => updateItem(record.key, 'amount', v || 0)}
         />
@@ -188,8 +188,8 @@ export const MonthlyPlanPage = () => {
                 addonBefore="Salary"
                 value={salary}
                 onChange={(v) => setSalary(v || 0)}
-                addonAfter="€"
-                style={{ minWidth: 180 }}
+                suffix="€"
+                style={{ minWidth: 155 }}
               />
               <InputNumber
                 addonBefore="Month"

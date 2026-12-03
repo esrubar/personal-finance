@@ -57,7 +57,8 @@ Frontend:
 
 - Config en `frontend/vitest.config.ts` (separada de `vite.config.ts` porque vitest trae su
   propio vite y sus tipos chocan); entorno `jsdom`, `globals: true`.
-- `src/test/setup.ts` carga los matchers de `jest-dom` y simula `matchMedia` para Ant Design.
+- `src/test/setup.ts` carga los matchers de `jest-dom` y simula `matchMedia` y `ResizeObserver`
+  para Ant Design.
 - Se mockea la capa `data/` (para hooks) o los hooks (para componentes/páginas) con `vi.mock`;
   no se hacen peticiones HTTP reales. `message.*` de antd se comprueba con `vi.spyOn`.
 

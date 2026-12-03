@@ -68,8 +68,8 @@ svg {
   }
 
   .ant-card,
-  .ant-modal-content,
-  .ant-drawer-content {
+  .ant-modal-container,
+  .ant-drawer-section {
     border-radius: 12px !important;
   }
 }

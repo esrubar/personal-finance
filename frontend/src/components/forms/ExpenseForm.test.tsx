@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { message } from 'antd';
 import { ExpenseForm } from './ExpenseForm';
 import { useCreateExpense, useUpdateExpense } from '../../hooks/useExpenseMutations';
 import { useCategories } from '../../hooks/useCategories';
@@ -23,6 +24,7 @@ const existingExpense: Expense = {
 
 describe('ExpenseForm', () => {
   beforeEach(() => {
+    vi.spyOn(message, 'success').mockReturnValue(undefined as never);
     createExpense.mockReset().mockResolvedValue({});
     updateExpense.mockReset().mockResolvedValue({});
     vi.mocked(useCreateExpense).mockReturnValue({ createExpense, loading: false, error: null });

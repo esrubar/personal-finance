@@ -78,7 +78,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
           placeholder="0.00"
           min={0}
           precision={2}
-          addonAfter="€"
+          suffix="€"
           size="large"
         />
       </Form.Item>
