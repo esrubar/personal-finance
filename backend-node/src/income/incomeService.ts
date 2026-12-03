@@ -10,7 +10,7 @@ import { oneOf, parseListQuery } from '../utils/list/listQuery';
 import { buildListMatch } from '../utils/list/listMatch';
 import { paginatedAggregate } from '../utils/list/paginatedAggregate';
 import { ListResponse } from '../utils/list/listResponse';
-import { HttpError } from '../utils/list/httpError';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { syncExpenseBalance } from '../expense/expenseBalance';
 
 /** Aplica al gasto (y a su proyecto) un ingreso recién vinculado; falla si el gasto no es válido. */
@@ -20,16 +20,20 @@ const syncLinkedExpense = async (
   session: ClientSession,
 ) => {
   if (!(await syncExpenseBalance(expenseId, userName, session))) {
-    throw new HttpError(400, 'El gasto vinculado no existe');
+    throw new BadRequestError('El gasto vinculado no existe');
   }
 };
 
-/** Busca un ingreso dentro de la transacción y comprueba que sea del usuario. */
-const findOwnIncome = async (id: string, userName: string, session: ClientSession) => {
+/** Busca un ingreso (dentro de la transacción, si la hay) y comprueba que sea del usuario. */
+const findOwnIncome = async (
+  id: string,
+  userName: string,
+  session: ClientSession | null = null,
+) => {
   const income = await IncomeModel.findById(id).session(session);
-  if (!income) throw new HttpError(404, 'El ingreso no existe');
+  if (!income) throw new NotFoundError('El ingreso no existe');
   if (income.auditable.createdBy !== userName) {
-    throw new HttpError(403, 'No tienes permiso para modificar este ingreso');
+    throw new ForbiddenError('No tienes permiso para acceder a este ingreso');
   }
   return income;
 };
@@ -93,7 +97,9 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       // --- Mapeo de ingresos ---
       const incomes = data.map((income: any, index: number) => {
         if (!income.category || !income.category._id || income.category._id === '') {
-          throw new Error(`El gasto en la posición ${index} tiene un category._id vacío.`);
+          throw new BadRequestError(
+            `El ingreso en la posición ${index} tiene un category._id vacío.`,
+          );
         }
 
         const { _id, ...cleanIncome } = income;
@@ -149,7 +155,7 @@ export type IncomeListSummary = {
 
 /**
  * Listado paginado de ingresos con filtros (`page`, `limit`, `from`, `to`, `category`, `q`,
- * `linked=all|only|exclude`: vinculados o no a un gasto). Lanza `HttpError(400)` si la query no
+ * `linked=all|only|exclude`: vinculados o no a un gasto). Lanza `BadRequestError` si la query no
  * es válida.
  */
 export const getIncomes = async (
@@ -229,16 +235,7 @@ export const getIncomesByLinkedExpense = async (
   ]);
 };
 
-export const getIncomesById = async (id: string, userName: string) => {
-  const income = await IncomeModel.findById(id);
-  if (!income) {
-    throw Error(`Income with id ${id} not found`);
-  }
-  if (income.auditable.createdBy != userName) {
-    throw new Error('You dont have permission to use this income');
-  }
-  return income;
-};
+export const getIncomesById = async (id: string, userName: string) => findOwnIncome(id, userName);
 
 /**
  * Actualiza un ingreso y ajusta el gasto vinculado y su proyecto; si cambia de gasto, los dos.

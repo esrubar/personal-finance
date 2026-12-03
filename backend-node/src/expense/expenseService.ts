@@ -12,7 +12,7 @@ import { ListResponse } from '../utils/list/listResponse';
 import { excludeProjectExpenses } from '../utils/queryHelper';
 import { CategoryModel } from '../category/categoryModel';
 import { IncomeModel } from '../income/incomeModel';
-import { HttpError } from '../utils/list/httpError';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { adjustProjectBalance } from '../savingProject/projectBalance';
 import { calculateRealAmount } from './expenseBalance';
 
@@ -34,7 +34,7 @@ const chargeProject = async (
   session: ClientSession,
 ) => {
   if (!(await adjustProjectBalance(projectId, -realAmount, userName, session))) {
-    throw new HttpError(400, 'El proyecto de ahorro no existe');
+    throw new BadRequestError('El proyecto de ahorro no existe');
   }
 };
 
@@ -71,7 +71,7 @@ export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
     await session.withTransaction(async () => {
       const expenses = body.map((expense: any, index: number) => {
         if (!expense.category || !expense.category._id || expense.category._id === '') {
-          throw new Error(
+          throw new BadRequestError(
             `El gasto en la posición ${index} tiene un category._id vacío o inválido.`,
           );
         }
@@ -160,7 +160,7 @@ export type ExpenseListSummary = {
 
 /**
  * Listado paginado de gastos con filtros (`page`, `limit`, `from`, `to`, `category`, `q`,
- * `project=all|only|exclude`). Lanza `HttpError(400)` si la query no es válida.
+ * `project=all|only|exclude`). Lanza `BadRequestError` si la query no es válida.
  */
 export const getFilteredExpenses = async (
   rawQuery: Record<string, unknown>,
@@ -216,22 +216,21 @@ const getPeriodTotal = async (range: ListRange, userName: string): Promise<numbe
   return result?.total ?? 0;
 };
 
-export const getExpenseById = async (id: string, userName: string) => {
-  const expense = await ExpenseModel.findById(id);
-  if (expense?.auditable.createdBy !== userName)
-    throw new Error('User is not allow to see the expense.');
-  return expense;
-};
-
-/** Busca un gasto dentro de la transacción y comprueba que sea del usuario. */
-const findOwnExpense = async (id: string, userName: string, session: ClientSession) => {
+/** Busca un gasto (dentro de la transacción, si la hay) y comprueba que sea del usuario. */
+const findOwnExpense = async (
+  id: string,
+  userName: string,
+  session: ClientSession | null = null,
+) => {
   const expense = await ExpenseModel.findById(id).session(session);
-  if (!expense) throw new HttpError(404, 'El gasto no existe');
+  if (!expense) throw new NotFoundError('El gasto no existe');
   if (expense.auditable.createdBy !== userName) {
-    throw new HttpError(403, 'No tienes permiso para modificar este gasto');
+    throw new ForbiddenError('No tienes permiso para acceder a este gasto');
   }
   return expense;
 };
+
+export const getExpenseById = async (id: string, userName: string) => findOwnExpense(id, userName);
 
 /**
  * Actualiza un gasto. `realAmount` se recalcula aquí (importe menos ingresos vinculados) y el

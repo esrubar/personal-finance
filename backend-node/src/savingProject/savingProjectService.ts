@@ -4,7 +4,7 @@ import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectWithEntries } from './savingProject';
 import { ExpenseModel } from '../expense/expenseModel';
 import { SavingEntryDto } from '../savingEntry/savingEntry';
-import { HttpError } from '../utils/list/httpError';
+import { ForbiddenError, NotFoundError } from '../errors/errors';
 
 export const createSavingProject = async (data: any, userName: string) => {
   const savingProjectData = {
@@ -22,26 +22,18 @@ export const getSavingProjects = async (userName: string) => {
     .lean();
 };
 
-export const getSavingProjectById = async (id: string, userName: string) => {
+/** Busca un proyecto de ahorro y comprueba que sea del usuario. */
+const findOwnSavingProject = async (id: string, userName: string) => {
   const savingProject = await SavingProjectModel.findById(id);
-  if (!savingProject) {
-    throw Error(`Income with id ${id} not found`);
-  }
-  if (savingProject.auditable.createdBy != userName) {
-    throw new Error('You dont have permission to use this income');
+  if (!savingProject) throw new NotFoundError('El proyecto de ahorro no existe');
+  if (savingProject.auditable.createdBy !== userName) {
+    throw new ForbiddenError('No tienes permiso para acceder a este proyecto de ahorro');
   }
   return savingProject;
 };
 
-/** Busca un proyecto de ahorro y comprueba que sea del usuario. */
-const findOwnSavingProject = async (id: string, userName: string) => {
-  const savingProject = await SavingProjectModel.findById(id);
-  if (!savingProject) throw new HttpError(404, 'El proyecto de ahorro no existe');
-  if (savingProject.auditable.createdBy !== userName) {
-    throw new HttpError(403, 'No tienes permiso para modificar este proyecto de ahorro');
-  }
-  return savingProject;
-};
+export const getSavingProjectById = async (id: string, userName: string) =>
+  findOwnSavingProject(id, userName);
 
 export const updateSavingProject = async (id: string, data: any, userName: string) => {
   const savingProject = await findOwnSavingProject(id, userName);
@@ -64,16 +56,7 @@ export const getSavingProjectWithEntries = async (
   id: string,
   userName: string,
 ): Promise<SavingProjectWithEntries> => {
-  const savingProject = await SavingProjectModel.findOne({
-    _id: id,
-    'auditable.createdBy': userName,
-  });
-  if (!savingProject) {
-    throw Error(`There are no saving project with id ${id}`);
-  }
-  if (savingProject.auditable.createdBy != userName) {
-    throw new Error('You dont have permission to use this income');
-  }
+  const savingProject = await findOwnSavingProject(id, userName);
 
   const savingEntries: SavingEntryDto[] = await SavingEntryModel.find({
     'auditable.createdBy': userName,

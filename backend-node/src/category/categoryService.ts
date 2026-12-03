@@ -1,7 +1,7 @@
 import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { CategoryModel } from './categoryModel';
 import { CategoryDocument } from './category';
-import { HttpError } from '../utils/list/httpError';
+import { ForbiddenError, NotFoundError } from '../errors/errors';
 
 export const createCategory = async (data: any, userName: string): Promise<CategoryDocument> => {
   const categoryData = {
@@ -24,26 +24,18 @@ export const getEnabledCategories = async (userName: string): Promise<CategoryDo
   }).sort({ name: 1 });
 };
 
-export const getCategoryById = async (id: string, userName: string): Promise<CategoryDocument> => {
+/** Busca una categoría y comprueba que sea del usuario. */
+const findOwnCategory = async (id: string, userName: string) => {
   const category = await CategoryModel.findById(id);
-  if (!category) {
-    throw Error(`Category with id ${id} not found`);
-  }
-  if (category.auditable.createdBy != userName) {
-    throw new Error('You dont have permission to use this category');
+  if (!category) throw new NotFoundError('La categoría no existe');
+  if (category.auditable.createdBy !== userName) {
+    throw new ForbiddenError('No tienes permiso para acceder a esta categoría');
   }
   return category;
 };
 
-/** Busca una categoría y comprueba que sea del usuario. */
-const findOwnCategory = async (id: string, userName: string) => {
-  const category = await CategoryModel.findById(id);
-  if (!category) throw new HttpError(404, 'La categoría no existe');
-  if (category.auditable.createdBy !== userName) {
-    throw new HttpError(403, 'No tienes permiso para modificar esta categoría');
-  }
-  return category;
-};
+export const getCategoryById = async (id: string, userName: string): Promise<CategoryDocument> =>
+  findOwnCategory(id, userName);
 
 export const updateCategory = async (id: string, data: any, userName: string) => {
   const category = await findOwnCategory(id, userName);
