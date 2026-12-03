@@ -1,13 +1,35 @@
-import React, { useEffect, useState } from 'react';
-import { Button, Table, Space, Modal, message, Card, Row, Col, Typography, Alert } from 'antd';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Button, Table, Space, Modal, message, Card, Row, Col, Typography, Alert, Tag } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { useUsers } from '../hooks/useUsers';
 import { useDeleteUser } from '../hooks/useUserMutations';
 import type { User } from '../models/user';
 import * as loginDataSource from '../data/loginDataSource.ts';
 import { UserForm } from '../components/forms/UserForm.tsx';
+import { enumField, textField, useUrlFilters } from '../hooks/useUrlFilters.ts';
+import type { FilterValues } from '../hooks/useUrlFilters.ts';
+import { toAntdPagination } from '../utils/tablePagination.ts';
+import { matchesText } from '../utils/textSearch.ts';
+import { FilterBar, SearchFilter, SegmentedFilter } from '../components/filters';
 
 const { Title, Text } = Typography;
+
+const userFilterSchema = {
+  q: textField(),
+  role: enumField(['all', 'admin', 'user'] as const, 'all'),
+};
+
+type UserFilters = FilterValues<typeof userFilterSchema>;
+
+const roleOptions: { label: string; value: UserFilters['role'] }[] = [
+  { label: 'All', value: 'all' },
+  { label: 'Admin', value: 'admin' },
+  { label: 'User', value: 'user' },
+];
+
+/** Filtra en el navegador: la lista de usuarios es corta y se carga entera. */
+const filterUsers = (users: User[], { q, role }: UserFilters) =>
+  users.filter((u) => matchesText(u.name, q) && (role === 'all' || u.role === role));
 
 export const UsersPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -15,6 +37,9 @@ export const UsersPage: React.FC = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const { users, loading, error } = useUsers(refreshKey);
   const { deleteUser, loading: deleting } = useDeleteUser();
+  const { filters, page, limit, hasActiveFilters, setFilter, setPagination, clear } =
+    useUrlFilters(userFilterSchema);
+  const filteredUsers = useMemo(() => filterUsers(users, filters), [users, filters]);
 
   useEffect(() => {
     loginDataSource.protectedEndpoint().then((r) => console.log(r));
@@ -26,6 +51,17 @@ export const UsersPage: React.FC = () => {
       dataIndex: 'name',
       key: 'name',
       render: (name: string) => <Text style={styles.userName}>{name}</Text>,
+    },
+    {
+      title: 'Role',
+      dataIndex: 'role',
+      key: 'role',
+      width: 140,
+      render: (role: User['role']) => (
+        <Tag color={role === 'admin' ? 'purple' : 'blue'} style={styles.flatTag}>
+          {role.toUpperCase()}
+        </Tag>
+      ),
     },
     {
       title: 'Actions',
@@ -52,6 +88,7 @@ export const UsersPage: React.FC = () => {
               try {
                 await deleteUser(record._id);
                 message.success('User deleted successfully');
+                setRefreshKey((prev) => prev + 1);
               } catch (err) {
                 message.error(err instanceof Error ? err.message : 'Error deleting user');
               }
@@ -102,14 +139,28 @@ export const UsersPage: React.FC = () => {
         </Col>
       </Row>
 
+      <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
+        <SearchFilter
+          placeholder="Search name"
+          value={filters.q}
+          onChange={(q) => setFilter('q', q)}
+        />
+        <SegmentedFilter
+          ariaLabel="Role"
+          options={roleOptions}
+          value={filters.role}
+          onChange={(role) => setFilter('role', role)}
+        />
+      </FilterBar>
+
       {/* User List Table */}
       <Card bordered={false} style={styles.tableCard}>
         <Table
           columns={columns}
-          dataSource={users}
+          dataSource={filteredUsers}
           loading={loading}
           rowKey="_id"
-          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          pagination={toAntdPagination({ total: filteredUsers.length }, page, limit, setPagination)}
         />
       </Card>
 
@@ -158,6 +209,12 @@ const styles = {
   userName: {
     color: '#1f1f1f',
     fontWeight: 500,
+  },
+  flatTag: {
+    margin: 0,
+    fontWeight: 600,
+    fontSize: '11px',
+    borderRadius: '4px',
   },
   editButton: {
     color: '#1890ff',
