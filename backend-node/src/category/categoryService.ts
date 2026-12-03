@@ -1,10 +1,11 @@
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { CategoryModel } from './categoryModel';
 import { CategoryDocument } from './category';
+import { HttpError } from '../utils/list/httpError';
 
 export const createCategory = async (data: any, userName: string): Promise<CategoryDocument> => {
   const categoryData = {
-    ...data,
+    ...omitAuditable(data),
     auditable: createAuditable(userName),
   };
   return await CategoryModel.create(categoryData);
@@ -34,27 +35,29 @@ export const getCategoryById = async (id: string, userName: string): Promise<Cat
   return category;
 };
 
-export const updateCategory = async (id: string, data: any, userName: string) => {
+/** Busca una categoría y comprueba que sea del usuario. */
+const findOwnCategory = async (id: string, userName: string) => {
   const category = await CategoryModel.findById(id);
-  if (!category) {
-    throw new Error(`Category with id ${id} not found`);
+  if (!category) throw new HttpError(404, 'La categoría no existe');
+  if (category.auditable.createdBy !== userName) {
+    throw new HttpError(403, 'No tienes permiso para modificar esta categoría');
   }
+  return category;
+};
 
-  Object.assign(category, data);
-  const updateFields = updateAuditable(category.auditable, userName);
-  category.auditable.updatedAt = updateFields.updatedAt;
-  category.auditable.updatedBy = updateFields.updatedBy;
+export const updateCategory = async (id: string, data: any, userName: string) => {
+  const category = await findOwnCategory(id, userName);
+
+  // Campos de control: no se aceptan del cliente
+  const { _id, auditable, ...changes } = data;
+  Object.assign(category, changes);
+  Object.assign(category.auditable, updateAuditable(category.auditable, userName));
 
   await category.save();
   return category;
 };
 
 export const deleteCategory = async (id: string, userName: string) => {
-  const category = await CategoryModel.findByIdAndDelete(id);
-  if (!category) {
-    throw Error(`Category with id ${id} not found`);
-  }
-  if (category.auditable.createdBy != userName) {
-    throw new Error('You dont have permission to delete this category');
-  }
+  const category = await findOwnCategory(id, userName);
+  await category.deleteOne();
 };

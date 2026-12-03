@@ -1,4 +1,4 @@
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { IncomeModel } from './incomeModel';
 import { IncomeDTO } from './incomeDTO';
 import { ExpenseModel } from '../expense/expenseModel';
@@ -40,7 +40,7 @@ export const createIncome = async (data: any, userName: string) =>
     const [income] = await IncomeModel.create(
       [
         {
-          ...data,
+          ...omitAuditable(data),
           linkedExpenseId: data.linkedExpenseId || null,
           auditable: createAuditable(userName),
         },
@@ -104,7 +104,7 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
 
         return {
           ...(hasValidId ? { _id } : {}),
-          ...cleanIncome,
+          ...omitAuditable(cleanIncome),
           linkedExpenseId: finalExpenseId,
           auditable: createAuditable(userName),
         };
@@ -249,7 +249,7 @@ export const updateIncome = async (id: string, data: any, userName: string) =>
     const income = await findOwnIncome(id, userName, session);
     const oldExpenseId = income.linkedExpenseId?.toString();
 
-    const { _id, auditable, linkedExpenseId, ...changes } = data;
+    const { _id, linkedExpenseId, ...changes } = omitAuditable(data);
     income.set(changes);
     if (linkedExpenseId !== undefined) income.set('linkedExpenseId', linkedExpenseId || null);
     Object.assign(income.auditable, updateAuditable(income.auditable, userName));

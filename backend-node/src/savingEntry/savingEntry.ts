@@ -7,7 +7,10 @@ export interface SavingEntry {
   note?: string;
   date: Date;
   auditable: {
+    createdAt: Date;
+    updatedAt: Date;
     createdBy: string;
+    updatedBy: string;
   };
 }
 

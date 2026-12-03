@@ -1,130 +1,79 @@
-import { createAuditable } from '../auditable/auditableService';
-import { SavingProjectModel } from '../savingProject/savingsProjectModel';
+import mongoose, { ClientSession, Types } from 'mongoose';
+import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
+import { adjustProjectBalance } from '../savingProject/projectBalance';
+import { HttpError } from '../utils/list/httpError';
 import { SavingEntryModel } from './savingEntryModel';
-import mongoose from 'mongoose';
 
-/**
- * Creates a saving entry and increments the total project amount
- * within an atomic transaction.
- */
-export const createSavingEntry = async (data: any, userName: string) => {
-  const session = await mongoose.startSession();
-
-  try {
-    return await session.withTransaction(async () => {
-      const savingEntryData = {
-        ...data,
-        auditable: createAuditable(userName),
-      };
-
-      // 1. Create the entry (passing an array is required when providing a session to .create)
-      const [entry] = await SavingEntryModel.create([savingEntryData], { session });
-
-      // 2. Increment the total amount in the associated project using the imported model
-      await SavingProjectModel.findByIdAndUpdate(
-        entry.projectId,
-        { $inc: { amount: entry.amount } },
-        { session, new: true },
-      );
-
-      return entry;
-    });
-  } catch (error) {
-    console.error('Error creating saving entry:', error);
-    throw error;
-  } finally {
-    // End the session to release connection resources
-    await session.endSession();
+/** Suma una aportación al saldo de su proyecto; falla si el proyecto no es válido. */
+const creditProject = async (
+  projectId: Types.ObjectId,
+  amount: number,
+  userName: string,
+  session: ClientSession,
+) => {
+  if (!(await adjustProjectBalance(projectId, amount, userName, session))) {
+    throw new HttpError(400, 'El proyecto de ahorro no existe');
   }
 };
 
-/**
- * Deletes a saving entry and decrements its amount from the project
- * within an atomic transaction.
- */
-export const deleteSavingEntry = async (entryId: string) => {
-  const session = await mongoose.startSession();
-
-  try {
-    return await session.withTransaction(async () => {
-      // 1. Find and delete the saving entry
-      const deletedEntry = await SavingEntryModel.findByIdAndDelete(entryId, { session });
-
-      if (!deletedEntry) {
-        throw new Error('Saving entry not found.');
-      }
-
-      // 2. Decrement the amount from the associated project using the imported model
-      await SavingProjectModel.findByIdAndUpdate(
-        deletedEntry.projectId,
-        { $inc: { amount: -deletedEntry.amount } },
-        { session },
-      );
-
-      return deletedEntry;
-    });
-  } catch (error) {
-    console.error('Error deleting saving entry:', error);
-    throw error;
-  } finally {
-    await session.endSession();
+/** Busca una aportación dentro de la transacción y comprueba que sea del usuario. */
+const findOwnSavingEntry = async (id: string, userName: string, session: ClientSession) => {
+  const entry = await SavingEntryModel.findById(id).session(session);
+  if (!entry) throw new HttpError(404, 'La aportación no existe');
+  if (entry.auditable.createdBy !== userName) {
+    throw new HttpError(403, 'No tienes permiso para modificar esta aportación');
   }
+  return entry;
 };
 
+/** Crea una aportación y la suma al saldo de su proyecto de ahorro. */
+export const createSavingEntry = async (data: any, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const [entry] = await SavingEntryModel.create(
+      [{ ...omitAuditable(data), auditable: createAuditable(userName) }],
+      { session },
+    );
+
+    await creditProject(entry.projectId, entry.amount, userName, session);
+    return entry;
+  });
+
+/** Borra una aportación y la resta del saldo de su proyecto de ahorro. */
+export const deleteSavingEntry = async (id: string, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const entry = await findOwnSavingEntry(id, userName, session);
+    await entry.deleteOne({ session });
+
+    await adjustProjectBalance(entry.projectId, -entry.amount, userName, session);
+    return entry;
+  });
+
 /**
- * Updates a saving entry and recalculates the associated project's total amount
- * within an atomic transaction.
+ * Actualiza una aportación y corrige el saldo del proyecto con la diferencia; si cambia de
+ * proyecto, resta el importe antiguo del anterior y suma el nuevo al otro.
  */
-export const updateSavingEntry = async (entryId: string, updateData: any, userName: string) => {
-  const session = await mongoose.startSession();
+export const updateSavingEntry = async (id: string, data: any, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const entry = await findOwnSavingEntry(id, userName, session);
+    const oldProjectId = entry.projectId;
+    const oldAmount = entry.amount;
 
-  try {
-    return await session.withTransaction(async () => {
-      // 1. Fetch the existing entry to know its current amount and projectId
-      const oldEntry = await SavingEntryModel.findById(entryId).session(session);
+    // Campos de control: no se aceptan del cliente
+    const { _id, auditable, ...changes } = data;
+    Object.assign(entry, changes);
+    Object.assign(entry.auditable, updateAuditable(entry.auditable, userName));
+    await entry.save({ session });
 
-      if (!oldEntry) {
-        throw new Error('Saving entry not found.');
-      }
-
-      // Prepare update payload with updated auditable metadata if needed
-      const payload = {
-        ...updateData,
-        'auditable.updatedBy': userName,
-        'auditable.updatedAt': new Date(),
-      };
-
-      // 2. Update the saving entry and return the updated document
-      const updatedEntry = await SavingEntryModel.findByIdAndUpdate(
-        entryId,
-        { $set: payload },
-        { session, new: true, runValidators: true },
-      );
-
-      if (!updatedEntry) {
-        throw new Error('Failed to update saving entry.');
-      }
-
-      // 3. If amount was modified, calculate the difference and update the project
-      if (updateData.amount !== undefined && updateData.amount !== oldEntry.amount) {
-        const amountDifference = updatedEntry.amount - oldEntry.amount;
-
-        await SavingProjectModel.findByIdAndUpdate(
-          updatedEntry.projectId,
-          { $inc: { amount: amountDifference } },
-          { session },
-        );
-      }
-
-      return updatedEntry;
-    });
-  } catch (error) {
-    console.error('Error updating saving entry:', error);
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-};
+    if (oldProjectId.equals(entry.projectId)) {
+      const delta = entry.amount - oldAmount;
+      // Si el proyecto ya se borró no hay saldo que ajustar, pero la aportación se puede editar
+      if (delta !== 0) await adjustProjectBalance(oldProjectId, delta, userName, session);
+    } else {
+      await adjustProjectBalance(oldProjectId, -oldAmount, userName, session);
+      await creditProject(entry.projectId, entry.amount, userName, session);
+    }
+    return entry;
+  });
 
 export const getSavingEntries = async (userName: string) => {
   return await SavingEntryModel.find({

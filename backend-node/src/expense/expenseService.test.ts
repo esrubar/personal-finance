@@ -7,6 +7,7 @@ import {
   getTotalAmountForMonth,
 } from './expenseService';
 import { ExpenseModel } from './expenseModel';
+import { createAuditable } from '../auditable/auditableService';
 import { SavingProjectModel } from '../savingProject/savingsProjectModel';
 import {
   OTHER_USER,
@@ -62,9 +63,14 @@ describe('createExpenses', () => {
 
   it('deshace la inserción si falla la actualización del proyecto (transacción)', async () => {
     const category = await createCategory();
-    // Proyecto con un amount no numérico: el $inc fallará después de insertar los gastos
+    // Proyecto propio con un amount no numérico: la suma fallará después de insertar los gastos
     const projectId = new Types.ObjectId();
-    await SavingProjectModel.collection.insertOne({ _id: projectId, name: 'Roto', amount: 'x' });
+    await SavingProjectModel.collection.insertOne({
+      _id: projectId,
+      name: 'Roto',
+      amount: 'x',
+      auditable: createAuditable(USER),
+    });
 
     await expect(
       createExpenses(
@@ -77,9 +83,66 @@ describe('createExpenses', () => {
         ] as any,
         USER,
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ name: expect.stringMatching(/^Mongo/) });
 
     expect(await ExpenseModel.countDocuments()).toBe(0);
+  });
+
+  it('descuenta varios gastos del mismo proyecto sin acumular decimales', async () => {
+    const category = { _id: (await createCategory())._id.toString() };
+    const project = await createSavingProject(1);
+    const savingProject = { _id: project._id.toString() };
+
+    await createExpenses(
+      [
+        { amount: 0.1, category, savingProject },
+        { amount: 0.2, category, savingProject },
+      ] as any,
+      USER,
+    );
+
+    expect((await SavingProjectModel.findById(project._id).lean())?.amount).toBe(0.7);
+  });
+
+  it.each([
+    ['es de otro usuario', async () => (await createSavingProject(500, OTHER_USER))._id],
+    ['no existe', async () => new Types.ObjectId()],
+  ])('no guarda ningún gasto si un proyecto %s', async (_case, getProjectId) => {
+    const category = { _id: (await createCategory())._id.toString() };
+    const own = await createSavingProject(1000);
+    const invalidId = await getProjectId();
+    const before = await SavingProjectModel.find().sort({ _id: 1 }).lean();
+
+    const error = await createExpenses(
+      [
+        { amount: 10, category },
+        { amount: 20, category, savingProject: { _id: own._id.toString() } },
+        { amount: 30, category, savingProject: { _id: invalidId.toString() } },
+      ] as any,
+      USER,
+    ).catch((e) => e);
+
+    expect(await SavingProjectModel.find().sort({ _id: 1 }).lean()).toEqual(before);
+    expect(await ExpenseModel.countDocuments()).toBe(0);
+    expect(error).toMatchObject({ status: 400 });
+  });
+
+  it('ignora el auditable que envía el cliente', async () => {
+    const category = { _id: (await createCategory())._id.toString() };
+
+    await createExpenses(
+      [
+        {
+          amount: 10,
+          category,
+          auditable: { createdBy: OTHER_USER },
+          'auditable.createdBy': OTHER_USER,
+        },
+      ] as any,
+      USER,
+    );
+
+    expect((await ExpenseModel.findOne().lean())?.auditable.createdBy).toBe(USER);
   });
 });
 
