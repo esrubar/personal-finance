@@ -5,7 +5,7 @@ import {
   getSavingProjectWithEntries,
   updateSavingProject,
 } from './savingProjectService';
-import { SavingProjectModel } from './savingsProjectModel';
+import { SavingProjectModel } from './savingProjectModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { createAuditable } from '../auditable/auditableService';
 import {

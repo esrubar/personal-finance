@@ -1,5 +1,5 @@
 import { ClientSession, Types } from 'mongoose';
-import { SavingProjectModel } from './savingsProjectModel';
+import { SavingProjectModel } from './savingProjectModel';
 
 /** Redondea a céntimos, para no acumular decimales de coma flotante en los saldos. */
 export const roundToCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;

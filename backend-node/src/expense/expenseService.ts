@@ -3,7 +3,7 @@ import { ExpenseModel } from './expenseModel';
 import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
 import { mapToPaginatedExpense } from './expenseMapper';
-import { SavingProjectModel } from '../savingProject/savingsProjectModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import mongoose, { ClientSession, PipelineStage, Types } from 'mongoose';
 import { ListRange, oneOf, parseListQuery } from '../utils/list/listQuery';
 import { buildListMatch } from '../utils/list/listMatch';

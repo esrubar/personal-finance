@@ -97,7 +97,7 @@ Puntos clave:
 
 - `app.ts` registra las rutas bajo `/api/...` y también `/login`, `/register`, `/logout`.
 - Autenticación con JWT en la cookie httpOnly `access_token`; `authMiddleware` pone el payload en
-  `req.user` (`id`, `name`, `role`). `rolMiddleware` controla roles.
+  `req.user` (`id`, `name`, `role`). `roleMiddleware` controla roles.
 - Todas las entidades llevan un subdocumento `auditable` (`createdAt`, `updatedAt`, `createdBy`,
   `updatedBy`); usar `createAuditable(userName)` / `getAuditableUpdateFields(userName)` de
   `auditable/auditableService.ts`. Los datos se filtran por el usuario (`user.name`).

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
 import { createExpense, deleteExpense, updateExpense } from './expenseService';
 import { ExpenseModel } from './expenseModel';
-import { SavingProjectModel } from '../savingProject/savingsProjectModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import { getSavingProjectWithEntries } from '../savingProject/savingProjectService';
 import {
   OTHER_USER,

@@ -1,7 +1,7 @@
 // routes/import.routes.ts
 import { Router } from 'express';
 import multer from 'multer';
-import * as importTransactionController from './importTansactionController';
+import * as importTransactionController from './importTransactionController';
 import { authMiddleware } from '../middlewares/authMiddleware';
 
 const router = Router();

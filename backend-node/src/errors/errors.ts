@@ -1,4 +1,4 @@
-import { HttpError } from '../utils/list/httpError';
+import { HttpError } from './httpError';
 
 /** Los datos que envía el cliente no son válidos (400). */
 export class BadRequestError extends HttpError {

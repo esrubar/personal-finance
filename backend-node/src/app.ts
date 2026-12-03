@@ -14,7 +14,7 @@ import importTransactionRoutes from './importTransaction/importTransactionRoutes
 import savingEntryRoutes from './savingEntry/savingEntryRoutes';
 import overviewRoutes from './overview/overviewRoutes';
 import monthlyPlanRoutes from './monthlyPlan/monthlyPlanRoutes';
-import { errorMiddleware } from './utils/list/httpError';
+import { errorMiddleware } from './errors/httpError';
 
 config();
 

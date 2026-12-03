@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { errorMiddleware, HttpError } from './httpError';
-import app from '../../app';
-import { authCookie } from '../../../test/helpers';
+import app from '../app';
+import { authCookie } from '../../test/helpers';
 
 const buildApp = (error: unknown) => {
   const testApp = express();

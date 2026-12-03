@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { BadRequestError, ForbiddenError, NotFoundError } from './errors';
-import { errorMiddleware, HttpError } from '../utils/list/httpError';
+import { errorMiddleware, HttpError } from './httpError';
 
 describe.each([
   { ErrorClass: BadRequestError, name: 'BadRequestError', status: 400 },

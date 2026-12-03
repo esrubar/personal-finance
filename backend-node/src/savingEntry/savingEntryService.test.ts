@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import mongoose, { Types } from 'mongoose';
 import { createSavingEntry, deleteSavingEntry, updateSavingEntry } from './savingEntryService';
 import { SavingEntryModel } from './savingEntryModel';
-import { SavingProjectModel } from '../savingProject/savingsProjectModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import { OTHER_USER, USER, createSavingProject } from '../../test/helpers';
 
 const projectAmount = async (id: Types.ObjectId) =>
