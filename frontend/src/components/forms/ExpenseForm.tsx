@@ -40,8 +40,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
         ...values,
         transactionDate: values.transactionDate ? values.transactionDate.toDate() : undefined,
         category: { _id: values.categoryId, name: '' },
-        // Enviamos el projectId si existe; si no, lo dejamos como undefined o null según tu API
-        projectId: values.projectId || undefined,
+        // null quita el proyecto; undefined no se enviaría en el JSON y el gasto lo conservaría
+        projectId: values.projectId || null,
         savingProject: values.projectId ? { _id: values.projectId, name: '' } : undefined,
       };
 

@@ -73,6 +73,7 @@ describe('ExpenseForm', () => {
       amount: 42.5,
       description: 'Mercadona centro',
       category: { _id: 'cat-1' },
+      projectId: null,
       savingProject: undefined,
     });
     expect(payload.transactionDate).toEqual(existingExpense.transactionDate);
