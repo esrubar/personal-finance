@@ -68,7 +68,7 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
               placeholder="0.00"
               min={0}
               precision={2}
-              addonAfter="€"
+              suffix="€"
               size="large"
             />
           </Form.Item>
@@ -80,7 +80,7 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
               placeholder="e.g., 3000"
               min={0}
               precision={2}
-              addonAfter="€"
+              suffix="€"
               size="large"
             />
           </Form.Item>

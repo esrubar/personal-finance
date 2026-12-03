@@ -21,6 +21,13 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
+// antd 6 observa el tamaño de varios componentes (Popconfirm, Select...) y jsdom no lo implementa
+window.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // Algunos componentes de antd (Select, tablas) miden el DOM con getComputedStyle sobre pseudo-elementos
 const { getComputedStyle } = window;
 window.getComputedStyle = (elt: Element) => getComputedStyle(elt);
