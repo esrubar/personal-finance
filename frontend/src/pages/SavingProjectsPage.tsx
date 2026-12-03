@@ -6,6 +6,7 @@ import {
   Typography,
   Space,
   Modal,
+  message,
   Button,
   Popconfirm,
   Tooltip,
@@ -89,8 +90,13 @@ export const SavingProjectsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    await deleteSavingProject(id);
-    setRefreshKey((prev) => prev + 1);
+    try {
+      await deleteSavingProject(id);
+      message.success('Project deleted successfully');
+      setRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Error deleting project');
+    }
   };
 
   // --- Column Definitions ---

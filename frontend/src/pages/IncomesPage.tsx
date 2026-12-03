@@ -5,6 +5,7 @@ import {
   Table,
   Space,
   Modal,
+  Popconfirm,
   message,
   Tag,
   Card,
@@ -122,12 +123,10 @@ export const IncomesPage: React.FC = () => {
             }}
             style={styles.editButton}
           />
-          <Button
-            type="text"
-            danger
-            loading={deleting}
-            icon={<DeleteOutlined />}
-            onClick={async () => {
+          <Popconfirm
+            title="Delete income?"
+            description="This action cannot be undone."
+            onConfirm={async () => {
               try {
                 await deleteIncome(record._id!);
                 message.success('Income deleted successfully');
@@ -136,7 +135,12 @@ export const IncomesPage: React.FC = () => {
                 message.error(err instanceof Error ? err.message : 'Error deleting income');
               }
             }}
-          />
+            okText="Yes"
+            cancelText="No"
+            placement="topRight"
+          >
+            <Button type="text" danger loading={deleting} icon={<DeleteOutlined />} />
+          </Popconfirm>
         </Space>
       ),
     },

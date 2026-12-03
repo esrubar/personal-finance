@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { message } from 'antd';
 import { SavingProjectsPage } from './SavingProjectsPage';
 import { useSavingProjects } from '../hooks/useSavingProjects';
 import { useDeleteSavingProject } from '../hooks/useSavingProjectMutations';
 import type { SavingProject } from '../models/savingProject';
+import { answerConfirm, clickDelete } from '../test/confirmDelete';
 
 vi.mock('../hooks/useSavingProjects');
 vi.mock('../hooks/useSavingProjectMutations');
@@ -102,5 +104,52 @@ describe('SavingProjectsPage', () => {
     renderPage('/saving-plans?page=2&status=active');
 
     expect(visibleNames()).toEqual(['Plan 11', 'Plan 12']);
+  });
+
+  describe('borrado', () => {
+    const deleteSavingProject = vi.fn();
+
+    beforeEach(() => {
+      deleteSavingProject.mockReset().mockResolvedValue(undefined);
+      vi.mocked(useDeleteSavingProject).mockReturnValue({
+        deleteSavingProject,
+        loading: false,
+        error: null,
+      });
+    });
+
+    it('no borra si no se confirma', async () => {
+      renderPage();
+
+      clickDelete('Coche');
+      expect(await screen.findByText('Delete project?')).toBeInTheDocument();
+      await answerConfirm('No');
+
+      expect(deleteSavingProject).not.toHaveBeenCalled();
+    });
+
+    it('borra al confirmar y vuelve a pedir la lista', async () => {
+      const success = vi.spyOn(message, 'success').mockReturnValue(undefined as never);
+      renderPage();
+
+      clickDelete('Coche');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(useSavingProjects).toHaveBeenLastCalledWith(1));
+      expect(deleteSavingProject).toHaveBeenCalledWith('p2');
+      expect(success).toHaveBeenCalled();
+    });
+
+    it('si falla muestra el error y no vuelve a pedir la lista', async () => {
+      const error = vi.spyOn(message, 'error').mockReturnValue(undefined as never);
+      deleteSavingProject.mockRejectedValue(new Error('Sin permisos'));
+      renderPage();
+
+      clickDelete('Coche');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
+      expect(useSavingProjects).toHaveBeenLastCalledWith(0);
+    });
   });
 });

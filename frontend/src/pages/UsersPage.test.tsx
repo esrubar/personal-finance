@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { message } from 'antd';
 import { UsersPage } from './UsersPage';
 import { useUsers } from '../hooks/useUsers';
 import { useDeleteUser } from '../hooks/useUserMutations';
+import { answerConfirm, clickDelete } from '../test/confirmDelete';
 import type { User } from '../models/user';
 
 vi.mock('../hooks/useUsers');
@@ -32,11 +33,6 @@ const renderPage = (url = '/users') =>
 
 const visibleNames = () =>
   [...document.querySelectorAll('tr.ant-table-row td:first-child')].map((td) => td.textContent);
-
-const clickDelete = (name: string) => {
-  const row = screen.getByText(name).closest('tr') as HTMLElement;
-  fireEvent.click(within(row).getByRole('button', { name: 'delete' }));
-};
 
 describe('UsersPage', () => {
   const deleteUser = vi.fn();
@@ -86,12 +82,23 @@ describe('UsersPage', () => {
     expect(screen.getByTestId('location').textContent).toBe('');
   });
 
+  it('no borra si no se confirma', async () => {
+    renderPage();
+
+    clickDelete('Marta');
+    expect(await screen.findByText('Delete user?')).toBeInTheDocument();
+    await answerConfirm('No');
+
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
   it('al borrar un usuario vuelve a pedir la lista', async () => {
     const success = vi.spyOn(message, 'success').mockReturnValue(undefined as never);
     renderPage();
     expect(useUsers).toHaveBeenLastCalledWith(0);
 
     clickDelete('Marta');
+    await answerConfirm('Yes');
 
     await waitFor(() => expect(useUsers).toHaveBeenLastCalledWith(1));
     expect(deleteUser).toHaveBeenCalledWith('u2');
@@ -104,6 +111,7 @@ describe('UsersPage', () => {
     renderPage();
 
     clickDelete('Marta');
+    await answerConfirm('Yes');
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
     expect(useUsers).toHaveBeenLastCalledWith(0);
