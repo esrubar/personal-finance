@@ -4,9 +4,15 @@ import dayjs from 'dayjs';
 import type { Income } from '../../models/income.ts';
 import { useCreateIncome, useUpdateIncome } from '../../hooks/useIncomeMutations.ts';
 import { useCategories } from '../../hooks/useCategories.ts';
-import { useExpensesByDescription } from '../../hooks/useExpenses.ts'; // Tu hook de búsqueda
+import { useExpense, useExpensesByDescription } from '../../hooks/useExpenses.ts';
 import { categoriesForType, type Category } from '../../models/category';
+import type { Expense } from '../../models/expense';
 import { formatAmount } from '../../utils/numberUtils';
+
+const toExpenseOption = (expense: Expense) => ({
+  value: expense._id,
+  label: `${expense.description} (${formatAmount(expense.amount)} €)`,
+});
 
 interface IncomeFormProps {
   initialData?: Income;
@@ -23,6 +29,22 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
   // El hook reacciona automáticamente cada vez que cambia 'expenseSearchText'
   const { expenses, loading: loadingExpenses } = useExpensesByDescription(expenseSearchText);
 
+  // Gasto ya vinculado: sin su opción, el Select mostraría el id en lugar de la descripción
+  const linkedExpenseId = initialData?.linkedExpenseId;
+  const { expense: linkedExpense, error: linkedExpenseError } = useExpense(linkedExpenseId ?? '');
+
+  const expenseOptions = (expenses || []).map(toExpenseOption);
+  if (linkedExpenseId && !expenseOptions.some((option) => option.value === linkedExpenseId)) {
+    expenseOptions.unshift(
+      linkedExpense
+        ? toExpenseOption(linkedExpense)
+        : {
+            value: linkedExpenseId,
+            label: linkedExpenseError ? 'Expense not available' : 'Loading expense...',
+          }
+    );
+  }
+
   const { createIncome } = useCreateIncome();
   const { updateIncome } = useUpdateIncome();
 
@@ -35,7 +57,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
           ? dayjs(initialData.transactionDate)
           : undefined,
         categoryId: initialData.category?._id,
-        linkedExpenseId: initialData.linkedExpenseId || (initialData as any).linkedExpense?._id,
+        linkedExpenseId: initialData.linkedExpenseId,
       });
     } else {
       form.resetFields();
@@ -136,10 +158,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
           onSearch={(value) => setExpenseSearchText(value)} // Actualiza el string de búsqueda del hook
           filterOption={false} // Desactiva el filtrado local para que mande la query a la API
           notFoundContent={loadingExpenses ? 'Searching expenses...' : 'No expenses found'}
-          options={(expenses || []).map((exp) => ({
-            value: exp._id,
-            label: `${exp.description} (${formatAmount(exp.amount)} €)`,
-          }))}
+          options={expenseOptions}
         />
       </Form.Item>
 

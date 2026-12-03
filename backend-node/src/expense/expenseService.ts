@@ -222,6 +222,7 @@ export const getExpenseById = async (id: string, userName: string) => {
   const expense = await ExpenseModel.findById(id);
   if (expense?.auditable.createdBy !== userName)
     throw new Error('User is not allow to see the expense.');
+  return expense;
 };
 
 /** Busca un gasto dentro de la transacción y comprueba que sea del usuario. */
