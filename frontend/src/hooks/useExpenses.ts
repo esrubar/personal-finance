@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useCallback } from 'react';
 import * as expenseDataSource from '../data/expenseDataSource';
 import type { Expense } from '../models/expense';
 import type { FilteredExpenseParams } from '../models/filteredExpenseParams.ts';
 import { usePaginatedList } from './usePaginatedList.ts';
+import { useQuery } from './useQuery';
 
 export function useExpenses(params: FilteredExpenseParams, refreshKey?: number) {
   const {
@@ -14,55 +15,37 @@ export function useExpenses(params: FilteredExpenseParams, refreshKey?: number) 
 }
 
 export function useExpense(id: string) {
-  const [expense, setExpense] = useState<Expense | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    if (!id) return;
-    setLoading(true);
-    expenseDataSource
-      .getExpense(id)
-      .then(setExpense)
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [id]);
-
+  const fetchExpense = useCallback(() => expenseDataSource.getExpense(id), [id]);
+  const {
+    data: expense,
+    loading,
+    error,
+  } = useQuery<Expense | null>(fetchExpense, { initialData: null, enabled: !!id });
   return { expense, loading, error };
 }
 
 export function useExpensesByDescription(description: string) {
-  const [expenses, setExpenses] = useState<Expense[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    if (!description) return;
-    setLoading(true);
-    expenseDataSource
-      .getExpensesByDescription(description)
-      .then(setExpenses)
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [description]);
-
+  const fetchExpenses = useCallback(
+    () => expenseDataSource.getExpensesByDescription(description),
+    [description]
+  );
+  const {
+    data: expenses,
+    loading,
+    error,
+  } = useQuery<Expense[] | null>(fetchExpenses, { initialData: null, enabled: !!description });
   return { expenses, loading, error };
 }
 
 export function useExpensesByCategory(categoryId: string) {
-  const [expenses, setExpenses] = useState<Expense[] | undefined>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    if (!categoryId) return;
-    setLoading(true);
-    expenseDataSource
-      .getExpensesByCategory(categoryId)
-      .then(setExpenses)
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [categoryId]);
-
+  const fetchExpenses = useCallback(
+    () => expenseDataSource.getExpensesByCategory(categoryId),
+    [categoryId]
+  );
+  const {
+    data: expenses,
+    loading,
+    error,
+  } = useQuery<Expense[] | undefined>(fetchExpenses, { initialData: [], enabled: !!categoryId });
   return { expenses, loading, error };
 }
