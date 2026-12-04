@@ -83,10 +83,10 @@ export const SavingEntryPage = () => {
         Back to Savings Plans
       </Button>
 
-      <Card bordered={false} style={styles.summaryCard}>
+      <Card variant="borderless" style={styles.summaryCard}>
         <Row gutter={[24, 24]} align="middle">
           <Col xs={24} md={12}>
-            <Space direction="vertical" size={4}>
+            <Space orientation="vertical" size={4}>
               <Title level={2} style={styles.title}>
                 {project.name}
               </Title>
@@ -114,7 +114,7 @@ export const SavingEntryPage = () => {
 
           {project.goal && (
             <Col span={24} style={styles.progressWrapper}>
-              <Space direction="vertical" style={styles.fullWidth} size={4}>
+              <Space orientation="vertical" style={styles.fullWidth} size={4}>
                 <div style={styles.progressLabelRow}>
                   <span style={styles.progressLabel}>Plan Progress</span>
                   <span style={styles.progressPercentage}>{percent}%</span>
@@ -135,7 +135,7 @@ export const SavingEntryPage = () => {
         Contribution History
       </Title>
 
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table
           dataSource={project.savingEntries}
           columns={columns}

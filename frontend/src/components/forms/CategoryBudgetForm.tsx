@@ -81,8 +81,7 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
             value: cat._id,
             label: cat.name,
           }))}
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: 'label' }}
         />
       </Form.Item>
 

@@ -11,7 +11,7 @@ interface FilterBarProps {
 
 /** Contenedor de la barra de filtros de una tabla. Las piezas de filtro van como hijos. */
 export const FilterBar: React.FC<FilterBarProps> = ({ children, onClear, hasActiveFilters }) => (
-  <Card bordered={false} style={styles.card} styles={{ body: styles.body }}>
+  <Card variant="borderless" style={styles.card} styles={{ body: styles.body }}>
     <Space wrap size={[12, 12]} style={styles.filters}>
       {children}
     </Space>

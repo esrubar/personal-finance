@@ -233,7 +233,7 @@ export const ExpensesPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          message="Execution Error"
+          title="Execution Error"
           description={error.message}
           type="error"
           showIcon
@@ -245,7 +245,7 @@ export const ExpensesPage: React.FC = () => {
       {/* Header Grid */}
       <Row justify="space-between" align="middle" style={styles.headerRow}>
         <Col>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               Expenses Log
             </Title>
@@ -278,39 +278,39 @@ export const ExpensesPage: React.FC = () => {
       {/* Unified Metrics Row */}
       <Row gutter={[16, 16]} style={styles.metricsRow}>
         <Col xs={24} md={8}>
-          <Card bordered={false} style={styles.metricsCard}>
+          <Card variant="borderless" style={styles.metricsCard}>
             <Statistic
               title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
               value={roundTo2(expenses?.summary.periodTotal)}
               suffix="€"
-              valueStyle={styles.metricPrimaryValue}
+              styles={{ content: styles.metricPrimaryValue }}
             />
           </Card>
         </Col>
         <Col xs={24} md={8}>
-          <Card bordered={false} style={styles.metricsCard}>
+          <Card variant="borderless" style={styles.metricsCard}>
             <Statistic
               title="Filtered Total"
               value={roundTo2(expenses?.summary.filteredTotal)}
               suffix="€"
-              valueStyle={styles.metricSecondaryValue}
+              styles={{ content: styles.metricSecondaryValue }}
             />
           </Card>
         </Col>
         <Col xs={24} md={8}>
-          <Card bordered={false} style={{ ...styles.metricsCard, ...styles.projectCardAccent }}>
+          <Card variant="borderless" style={{ ...styles.metricsCard, ...styles.projectCardAccent }}>
             <Statistic
               title="Saving Projects Allocations"
               value={roundTo2(expenses?.summary.projectTotal)}
               suffix="€"
-              valueStyle={styles.metricProjectValue}
+              styles={{ content: styles.metricProjectValue }}
             />
           </Card>
         </Col>
       </Row>
 
       {/* Main Content Table */}
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table<Expense>
           columns={columns}
           dataSource={expenses?.data}
@@ -329,7 +329,7 @@ export const ExpensesPage: React.FC = () => {
         onCancel={handleCloseModal}
         footer={null}
         title={editingExpense ? 'Edit Expense' : 'Add Expense'}
-        destroyOnClose
+        destroyOnHidden
       >
         <ExpenseForm initialData={editingExpense || undefined} onSuccess={handleCloseModal} />
       </Modal>
