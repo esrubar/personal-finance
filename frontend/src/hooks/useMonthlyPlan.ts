@@ -1,20 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import * as monthlyPlanDataSource from '../data/monthlyPlanDataSource';
 import type { LastMonthlyPlanning } from '../models/monthlyPlan';
+import { useQuery } from './useQuery';
 
 export function usePreviousPlanning(month: number, year: number, refreshKey?: number) {
-  const [previousPlanning, setPreviousPlanning] = useState<LastMonthlyPlanning[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    monthlyPlanDataSource
-      .getPreviousPlanning(year, month)
-      .then(setPreviousPlanning)
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }, [month, year, refreshKey]);
-
+  const fetchPlanning = useCallback(
+    () => monthlyPlanDataSource.getPreviousPlanning(year, month),
+    [month, year]
+  );
+  const {
+    data: previousPlanning,
+    loading,
+    error,
+  } = useQuery<LastMonthlyPlanning[]>(fetchPlanning, { initialData: [], refreshKey });
   return { previousPlanning, loading, error };
 }

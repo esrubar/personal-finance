@@ -67,7 +67,7 @@ export const MonthlyPlanPage = () => {
       await Promise.all(promises);
       message.success(`Plan finalized for ${month}/${year}!`);
     } catch (err) {
-      message.error('Error saving plan');
+      message.error(err instanceof Error ? err.message : 'Error saving plan');
     } finally {
       setIsSaving(false);
     }
@@ -116,26 +116,17 @@ export const MonthlyPlanPage = () => {
       key: 'targetId',
       render: (_: any, record: any) => (
         <Select
-          showSearch
+          showSearch={{ optionFilterProp: 'label' }}
           style={{ width: '100%' }}
           size="large"
           placeholder="Select..."
           value={record.targetId || undefined}
           onChange={(val) => updateItem(record.key, 'targetId', val)}
-          optionFilterProp="children"
-        >
-          {record.type === 'expense'
-            ? categories?.map((c) => (
-                <Select.Option key={c._id} value={c._id}>
-                  {c.name}
-                </Select.Option>
-              ))
-            : savingProjects?.map((p) => (
-                <Select.Option key={p._id} value={p._id}>
-                  {p.name}
-                </Select.Option>
-              ))}
-        </Select>
+          options={(record.type === 'expense' ? categories : savingProjects)?.map((target) => ({
+            value: target._id,
+            label: target.name,
+          }))}
+        />
       ),
     },
     {
@@ -147,7 +138,7 @@ export const MonthlyPlanPage = () => {
           style={{ width: '100%' }}
           min={0}
           size="large"
-          addonAfter="€"
+          suffix="€"
           value={val || undefined}
           onChange={(v) => updateItem(record.key, 'amount', v || 0)}
         />
@@ -182,43 +173,52 @@ export const MonthlyPlanPage = () => {
 
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} lg={16}>
-          <Card bordered={false}>
+          <Card variant="borderless">
             <Space size="middle" wrap style={{ width: '100%' }}>
-              <InputNumber
-                addonBefore="Salary"
-                value={salary}
-                onChange={(v) => setSalary(v || 0)}
-                addonAfter="€"
-                style={{ minWidth: 180 }}
-              />
-              <InputNumber
-                addonBefore="Month"
-                value={month}
-                onChange={(v) => setMonth(v || 1)}
-                style={{ minWidth: 140 }}
-              />
-              <InputNumber
-                addonBefore="Year"
-                value={year}
-                onChange={(v) => setYear(v || 2026)}
-                style={{ minWidth: 150 }}
-              />
+              <Space.Compact>
+                <Space.Addon>Salary</Space.Addon>
+                <InputNumber
+                  aria-label="Salary"
+                  value={salary}
+                  onChange={(v) => setSalary(v || 0)}
+                  suffix="€"
+                  style={{ minWidth: 155 }}
+                />
+              </Space.Compact>
+              <Space.Compact>
+                <Space.Addon>Month</Space.Addon>
+                <InputNumber
+                  aria-label="Month"
+                  value={month}
+                  onChange={(v) => setMonth(v || 1)}
+                  style={{ minWidth: 140 }}
+                />
+              </Space.Compact>
+              <Space.Compact>
+                <Space.Addon>Year</Space.Addon>
+                <InputNumber
+                  aria-label="Year"
+                  value={year}
+                  onChange={(v) => setYear(v || 2026)}
+                  style={{ minWidth: 150 }}
+                />
+              </Space.Compact>
             </Space>
           </Card>
         </Col>
         <Col xs={24} lg={8}>
-          <Card bordered={false}>
+          <Card variant="borderless">
             <Statistic
               title="Available Balance"
               value={roundTo2(availableFunds)}
               suffix="€"
-              valueStyle={{ color: availableFunds < 0 ? '#ff4d4f' : '#52c41a' }}
+              styles={{ content: { color: availableFunds < 0 ? '#ff4d4f' : '#52c41a' } }}
             />
           </Card>
         </Col>
       </Row>
 
-      <Card bordered={false}>
+      <Card variant="borderless">
         <Space size="middle" wrap style={{ marginBottom: 20 }}>
           <Button type="primary" danger onClick={() => addItem('expense')}>
             Add Expense

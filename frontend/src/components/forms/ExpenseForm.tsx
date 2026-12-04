@@ -78,7 +78,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
           placeholder="0.00"
           min={0}
           precision={2}
-          addonAfter="€"
+          suffix="€"
           size="large"
         />
       </Form.Item>
@@ -105,9 +105,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
         rules={[{ required: true, message: 'Please map this to a tracking category' }]}
       >
         <Select
-          showSearch
+          showSearch={{ optionFilterProp: 'label' }}
           placeholder="Select or search category..."
-          optionFilterProp="label"
           size="large"
           options={categoriesForType(categories, 'expense', initialData?.category?._id).map(
             (cat: Category) => ({
@@ -121,10 +120,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
       {/* Nuevo campo opcional para asignar a un Saving Project */}
       <Form.Item name="projectId" label="Link to Saving Project">
         <Select
-          showSearch
+          showSearch={{ optionFilterProp: 'label' }}
           allowClear
           placeholder="Optional: Link to a saving goal..."
-          optionFilterProp="label"
           size="large"
           options={savingProjects.map((project: any) => ({
             value: project._id,

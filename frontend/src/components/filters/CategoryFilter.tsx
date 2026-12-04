@@ -23,7 +23,7 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({ categories, valu
       maxTagCount={2}
       value={value}
       onChange={onChange}
-      optionFilterProp="label"
+      showSearch={{ optionFilterProp: 'label' }}
       options={categories.map((c) => ({ value: c._id, label: c.name }))}
       tagRender={({ value: id, closable, onClose }) => {
         const name = nameById.get(id as string) ?? String(id);

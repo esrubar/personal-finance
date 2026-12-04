@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { message } from 'antd';
 import { IncomesPage } from './IncomesPage';
 import { useIncomes } from '../hooks/useIncomes';
 import { useCategories } from '../hooks/useCategories.ts';
 import { useDeleteIncome } from '../hooks/useIncomeMutations';
+import { answerConfirm, clickDelete } from '../test/confirmDelete';
 
 vi.mock('../hooks/useIncomes');
 vi.mock('../hooks/useCategories.ts');
@@ -100,5 +102,48 @@ describe('IncomesPage', () => {
     fireEvent.click(screen.getByText('Not linked'));
 
     expect(screen.getByTestId('location')).toHaveTextContent('?linked=exclude');
+  });
+
+  describe('borrado', () => {
+    const deleteIncome = vi.fn();
+
+    beforeEach(() => {
+      deleteIncome.mockReset().mockResolvedValue(undefined);
+      vi.mocked(useDeleteIncome).mockReturnValue({ deleteIncome, loading: false, error: null });
+    });
+
+    it('no borra si no se confirma', async () => {
+      renderPage();
+
+      clickDelete('Bizum cena');
+      expect(await screen.findByText('Delete income?')).toBeInTheDocument();
+      await answerConfirm('No');
+
+      expect(deleteIncome).not.toHaveBeenCalled();
+    });
+
+    it('borra al confirmar y vuelve a pedir la lista', async () => {
+      const success = vi.spyOn(message, 'success').mockReturnValue(undefined as never);
+      renderPage();
+
+      clickDelete('Bizum cena');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(mockedUseIncomes).toHaveBeenLastCalledWith(expect.anything(), 1));
+      expect(deleteIncome).toHaveBeenCalledWith('i1');
+      expect(success).toHaveBeenCalled();
+    });
+
+    it('si falla muestra el error y no vuelve a pedir la lista', async () => {
+      const error = vi.spyOn(message, 'error').mockReturnValue(undefined as never);
+      deleteIncome.mockRejectedValue(new Error('Sin permisos'));
+      renderPage();
+
+      clickDelete('Bizum cena');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
+      expect(mockedUseIncomes).toHaveBeenLastCalledWith(expect.anything(), 0);
+    });
   });
 });

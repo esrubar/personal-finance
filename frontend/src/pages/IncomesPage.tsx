@@ -5,6 +5,7 @@ import {
   Table,
   Space,
   Modal,
+  Popconfirm,
   message,
   Tag,
   Card,
@@ -122,12 +123,10 @@ export const IncomesPage: React.FC = () => {
             }}
             style={styles.editButton}
           />
-          <Button
-            type="text"
-            danger
-            loading={deleting}
-            icon={<DeleteOutlined />}
-            onClick={async () => {
+          <Popconfirm
+            title="Delete income?"
+            description="This action cannot be undone."
+            onConfirm={async () => {
               try {
                 await deleteIncome(record._id!);
                 message.success('Income deleted successfully');
@@ -136,7 +135,12 @@ export const IncomesPage: React.FC = () => {
                 message.error(err instanceof Error ? err.message : 'Error deleting income');
               }
             }}
-          />
+            okText="Yes"
+            cancelText="No"
+            placement="topRight"
+          >
+            <Button type="text" danger loading={deleting} icon={<DeleteOutlined />} />
+          </Popconfirm>
         </Space>
       ),
     },
@@ -156,7 +160,7 @@ export const IncomesPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          message="Connection Error"
+          title="Connection Error"
           description={error.message}
           type="error"
           showIcon
@@ -168,7 +172,7 @@ export const IncomesPage: React.FC = () => {
       {/* Dashboard Common Header */}
       <Row justify="space-between" align="middle" gutter={[16, 16]} style={styles.headerRow}>
         <Col xs={24} lg={18}>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               Incomes
             </Title>
@@ -206,29 +210,29 @@ export const IncomesPage: React.FC = () => {
 
       <Row gutter={[16, 16]} style={styles.metricsRow}>
         <Col xs={24} md={12}>
-          <Card bordered={false} style={styles.metricsCard}>
+          <Card variant="borderless" style={styles.metricsCard}>
             <Statistic
               title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
               value={roundTo2(incomes?.summary.periodTotal)}
               suffix="€"
-              valueStyle={styles.metricPrimaryValue}
+              styles={{ content: styles.metricPrimaryValue }}
             />
           </Card>
         </Col>
         <Col xs={24} md={12}>
-          <Card bordered={false} style={styles.metricsCard}>
+          <Card variant="borderless" style={styles.metricsCard}>
             <Statistic
               title="Filtered Total"
               value={roundTo2(incomes?.summary.filteredTotal)}
               suffix="€"
-              valueStyle={styles.metricSecondaryValue}
+              styles={{ content: styles.metricSecondaryValue }}
             />
           </Card>
         </Col>
       </Row>
 
       {/* Income List Table */}
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table<Income>
           columns={columns}
           dataSource={incomes?.data}
@@ -249,7 +253,7 @@ export const IncomesPage: React.FC = () => {
             <span>{editingIncome ? 'Modify Income Details' : 'Register New Income'}</span>
           </Space>
         }
-        destroyOnClose
+        destroyOnHidden
       >
         <IncomeForm
           initialData={editingIncome || undefined}

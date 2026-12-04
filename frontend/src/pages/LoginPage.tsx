@@ -27,7 +27,7 @@ export function LoginPage() {
 
   return (
     <div style={styles.container}>
-      <Card style={styles.card} bordered={false}>
+      <Card style={styles.card} variant="borderless">
         <div style={styles.header}>
           <div style={styles.logoContainer}>
             <WalletOutlined style={styles.logoIcon} />

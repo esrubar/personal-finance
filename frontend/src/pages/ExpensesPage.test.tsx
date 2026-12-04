@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { message } from 'antd';
 import { ExpensesPage } from './ExpensesPage';
 import { useExpenses } from '../hooks/useExpenses';
 import { useCategories } from '../hooks/useCategories.ts';
 import { useDeleteExpense } from '../hooks/useExpenseMutations';
+import { answerConfirm, clickDelete } from '../test/confirmDelete';
 
 vi.mock('../hooks/useExpenses');
 vi.mock('../hooks/useCategories.ts');
@@ -113,5 +115,48 @@ describe('ExpensesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
 
     expect(screen.getByTestId('location')).toBeEmptyDOMElement();
+  });
+
+  describe('borrado', () => {
+    const deleteExpense = vi.fn();
+
+    beforeEach(() => {
+      deleteExpense.mockReset().mockResolvedValue(undefined);
+      vi.mocked(useDeleteExpense).mockReturnValue({ deleteExpense, loading: false, error: null });
+    });
+
+    it('no borra si no se confirma', async () => {
+      renderPage();
+
+      clickDelete('Mercadona');
+      expect(await screen.findByText('Delete expense?')).toBeInTheDocument();
+      await answerConfirm('No');
+
+      expect(deleteExpense).not.toHaveBeenCalled();
+    });
+
+    it('borra al confirmar y vuelve a pedir la lista', async () => {
+      const success = vi.spyOn(message, 'success').mockReturnValue(undefined as never);
+      renderPage();
+
+      clickDelete('Mercadona');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(mockedUseExpenses).toHaveBeenLastCalledWith(expect.anything(), 1));
+      expect(deleteExpense).toHaveBeenCalledWith('e1');
+      expect(success).toHaveBeenCalled();
+    });
+
+    it('si falla muestra el error y no vuelve a pedir la lista', async () => {
+      const error = vi.spyOn(message, 'error').mockReturnValue(undefined as never);
+      deleteExpense.mockRejectedValue(new Error('Sin permisos'));
+      renderPage();
+
+      clickDelete('Mercadona');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
+      expect(mockedUseExpenses).toHaveBeenLastCalledWith(expect.anything(), 0);
+    });
   });
 });

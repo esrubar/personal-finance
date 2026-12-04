@@ -6,6 +6,7 @@ import {
   Typography,
   Space,
   Modal,
+  message,
   Button,
   Popconfirm,
   Tooltip,
@@ -89,8 +90,13 @@ export const SavingProjectsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    await deleteSavingProject(id);
-    setRefreshKey((prev) => prev + 1);
+    try {
+      await deleteSavingProject(id);
+      message.success('Project deleted successfully');
+      setRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Error deleting project');
+    }
   };
 
   // --- Column Definitions ---
@@ -138,7 +144,7 @@ export const SavingProjectsPage: React.FC = () => {
           );
         const percent = Math.round((record.amount / record.goal) * 100);
         return (
-          <Space direction="vertical" style={styles.controlWrapper} size={0}>
+          <Space orientation="vertical" style={styles.controlWrapper} size={0}>
             <Progress
               percent={percent}
               size="small"
@@ -208,7 +214,7 @@ export const SavingProjectsPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          message="Execution Error"
+          title="Execution Error"
           description={error.message}
           type="error"
           showIcon
@@ -220,7 +226,7 @@ export const SavingProjectsPage: React.FC = () => {
       {/* Synchronized Dashboard Header Grid */}
       <Row justify="space-between" align="middle" gutter={[16, 16]} style={styles.headerRow}>
         <Col xs={24} lg={18}>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               Savings Plans
             </Title>
@@ -257,7 +263,7 @@ export const SavingProjectsPage: React.FC = () => {
       </FilterBar>
 
       {/* Main Table Content Card Container */}
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table
           dataSource={filteredProjects}
           columns={columns}
@@ -287,7 +293,7 @@ export const SavingProjectsPage: React.FC = () => {
             <span>{editingProject ? 'Modify Savings Plan' : 'Create Savings Plan'}</span>
           </Space>
         }
-        destroyOnClose
+        destroyOnHidden
       >
         <SavingProjectForm initialData={editingProject || undefined} onSuccess={handleCloseModal} />
       </Modal>

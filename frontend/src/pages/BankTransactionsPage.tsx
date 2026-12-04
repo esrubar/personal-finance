@@ -79,7 +79,7 @@ export const BankTransactionsPage: React.FC = () => {
       {/* Header layout matching the rest of the project */}
       <Row justify="space-between" align="middle" style={styles.headerRow}>
         <Col>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               Import Bank Statement
             </Title>
@@ -91,8 +91,8 @@ export const BankTransactionsPage: React.FC = () => {
       </Row>
 
       {/* File Upload Control Card */}
-      <Card bordered={false} style={styles.actionCard}>
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Card variant="borderless" style={styles.actionCard}>
+        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           <Text strong style={styles.sectionLabel}>
             Select statement file (.xlsx, .csv)
           </Text>
@@ -118,8 +118,8 @@ export const BankTransactionsPage: React.FC = () => {
 
       {/* Review Section: Workspace Table & Final Consolidation */}
       {hasTransactions && (
-        <Space direction="vertical" size={24} style={{ width: '100%' }}>
-          <Card bordered={false} style={styles.tableCard} bodyStyle={{ padding: 0 }}>
+        <Space orientation="vertical" size={24} style={{ width: '100%' }}>
+          <Card variant="borderless" style={styles.tableCard} styles={{ body: { padding: 0 } }}>
             <div style={styles.tableHeaderZone}>
               <Text strong style={styles.tableTitle}>
                 Detected Transactions ({transactions.length})

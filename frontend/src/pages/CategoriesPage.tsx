@@ -210,7 +210,7 @@ export const CategoriesPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          message="Execution Error"
+          title="Execution Error"
           description={error.message}
           type="error"
           showIcon
@@ -222,7 +222,7 @@ export const CategoriesPage: React.FC = () => {
       {/* Synchronized Dashboard Header */}
       <Row justify="space-between" align="middle" gutter={[16, 16]} style={styles.headerRow}>
         <Col xs={24} lg={18}>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               Categories
             </Title>
@@ -271,7 +271,7 @@ export const CategoriesPage: React.FC = () => {
       </FilterBar>
 
       {/* Main Content Table Wrapper */}
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table
           dataSource={filteredCategories}
           columns={columns}
@@ -306,7 +306,7 @@ export const CategoriesPage: React.FC = () => {
             </span>
           </Space>
         }
-        destroyOnClose
+        destroyOnHidden
       >
         <CategoryForm initialData={editingCategory || undefined} onSuccess={handleCloseModal} />
       </Modal>

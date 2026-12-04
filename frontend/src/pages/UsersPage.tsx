@@ -1,5 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Table, Space, Modal, message, Card, Row, Col, Typography, Alert, Tag } from 'antd';
+import {
+  Button,
+  Table,
+  Space,
+  Modal,
+  Popconfirm,
+  message,
+  Card,
+  Row,
+  Col,
+  Typography,
+  Alert,
+  Tag,
+} from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { useUsers } from '../hooks/useUsers';
 import { useDeleteUser } from '../hooks/useUserMutations';
@@ -79,12 +92,10 @@ export const UsersPage: React.FC = () => {
             }}
             style={styles.editButton}
           />
-          <Button
-            type="text"
-            danger
-            loading={deleting}
-            icon={<DeleteOutlined />}
-            onClick={async () => {
+          <Popconfirm
+            title="Delete user?"
+            description="This action cannot be undone."
+            onConfirm={async () => {
               try {
                 await deleteUser(record._id);
                 message.success('User deleted successfully');
@@ -93,7 +104,12 @@ export const UsersPage: React.FC = () => {
                 message.error(err instanceof Error ? err.message : 'Error deleting user');
               }
             }}
-          />
+            okText="Yes"
+            cancelText="No"
+            placement="topRight"
+          >
+            <Button type="text" danger loading={deleting} icon={<DeleteOutlined />} />
+          </Popconfirm>
         </Space>
       ),
     },
@@ -113,7 +129,7 @@ export const UsersPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          message="Connection Error"
+          title="Connection Error"
           description={error.message}
           type="error"
           showIcon
@@ -125,7 +141,7 @@ export const UsersPage: React.FC = () => {
       {/* Dashboard Common Header */}
       <Row justify="space-between" align="middle" style={styles.headerRow}>
         <Col>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               User Management
             </Title>
@@ -154,7 +170,7 @@ export const UsersPage: React.FC = () => {
       </FilterBar>
 
       {/* User List Table */}
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table
           columns={columns}
           dataSource={filteredUsers}
@@ -175,7 +191,7 @@ export const UsersPage: React.FC = () => {
             <span>{editingUser ? 'Modify User Profile' : 'Register New User'}</span>
           </Space>
         }
-        destroyOnClose
+        destroyOnHidden
       >
         <UserForm
           initialData={editingUser || undefined}
