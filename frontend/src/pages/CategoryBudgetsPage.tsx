@@ -53,7 +53,7 @@ export const CategoryBudgetsPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          message="Loading Error"
+          title="Loading Error"
           description={error.message}
           type="error"
           showIcon
@@ -64,7 +64,7 @@ export const CategoryBudgetsPage: React.FC = () => {
 
       <Row justify="space-between" align="middle" gutter={[16, 16]} style={styles.headerRow}>
         <Col xs={24} lg={18}>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               Spending Limits
             </Title>
@@ -84,7 +84,7 @@ export const CategoryBudgetsPage: React.FC = () => {
         </Col>
       </Row>
 
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table
           columns={columns}
           dataSource={categoryBudgets}
@@ -104,7 +104,7 @@ export const CategoryBudgetsPage: React.FC = () => {
             <span>Assign Monthly Budget</span>
           </Space>
         }
-        destroyOnClose
+        destroyOnHidden
       >
         <CategoryBudgetForm initialData={undefined} onSuccess={handleCloseModal} />
       </Modal>

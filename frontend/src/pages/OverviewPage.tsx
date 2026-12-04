@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Row, Col, Card, Statistic, Progress, Typography, Space, List, DatePicker } from 'antd';
+import { Row, Col, Card, Statistic, Progress, Typography, Space, Empty, DatePicker } from 'antd';
 import {
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -36,6 +36,8 @@ export const OverviewPage: React.FC = () => {
   const monthlyRemainder = income - expenses - savings;
   const totalHistoricalSavings = savingProjects.reduce((acc, proj) => acc + (proj.amount || 0), 0);
   const activeSavingProjects = savingProjects.filter((proj) => proj.amount > 0);
+
+  const budgetComparison = overviewData.monthlyComparison.comparison ?? [];
 
   const evolutionConfig = {
     data: (overviewData.evolution ?? []).map((d: { value: number }) => ({
@@ -83,7 +85,7 @@ export const OverviewPage: React.FC = () => {
     <div style={styles.pageContainer}>
       <Row justify="space-between" align="middle" style={styles.headerRow}>
         <Col>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               Financial Dashboard
             </Title>
@@ -91,7 +93,7 @@ export const OverviewPage: React.FC = () => {
           </Space>
         </Col>
         <Col>
-          <Card size="small" bordered={false} style={styles.headerCard}>
+          <Card size="small" variant="borderless" style={styles.headerCard}>
             <Space>
               <CalendarOutlined style={styles.calendarIcon} />
               <Text strong>Period:</Text>
@@ -110,46 +112,46 @@ export const OverviewPage: React.FC = () => {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false} hoverable>
+          <Card variant="borderless" hoverable>
             <Statistic
               title="Monthly Income"
               value={roundTo2(income)}
               prefix={<ArrowUpOutlined />}
               suffix="€"
-              valueStyle={styles.incomeValue}
+              styles={{ content: styles.incomeValue }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false} hoverable>
+          <Card variant="borderless" hoverable>
             <Statistic
               title="Total Expenses"
               value={roundTo2(expenses)}
               prefix={<ArrowDownOutlined />}
               suffix="€"
-              valueStyle={styles.expensesValue}
+              styles={{ content: styles.expensesValue }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false} hoverable>
+          <Card variant="borderless" hoverable>
             <Statistic
               title="Savings This Month"
               value={roundTo2(savings)}
               prefix={<RocketOutlined />}
               suffix="€"
-              valueStyle={styles.savingsValue}
+              styles={{ content: styles.savingsValue }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false} hoverable>
+          <Card variant="borderless" hoverable>
             <Statistic
               title="Free Remainder"
               value={roundTo2(monthlyRemainder)}
               prefix={<DollarOutlined />}
               suffix="€"
-              valueStyle={{ color: monthlyRemainder >= 0 ? '#722ed1' : '#f5222d' }}
+              styles={{ content: { color: monthlyRemainder >= 0 ? '#722ed1' : '#f5222d' } }}
             />
           </Card>
         </Col>
@@ -157,12 +159,12 @@ export const OverviewPage: React.FC = () => {
 
       <Row gutter={[16, 16]} style={styles.chartsRow}>
         <Col xs={24} lg={16}>
-          <Card title="Monthly Balance (Evolution)" bordered={false}>
+          <Card title="Monthly Balance (Evolution)" variant="borderless">
             <Column {...evolutionConfig} height={300} />
           </Card>
         </Col>
         <Col xs={24} lg={8}>
-          <Card title="Expenses by Category" bordered={false}>
+          <Card title="Expenses by Category" variant="borderless">
             <Pie {...categoryConfig} height={300} />
           </Card>
         </Col>
@@ -172,7 +174,7 @@ export const OverviewPage: React.FC = () => {
         <Col xs={24} md={12}>
           <Card
             title="Budget Control (Actual vs Planned)"
-            bordered={false}
+            variant="borderless"
             style={styles.fullHeight}
           >
             <div style={styles.efficiencyBanner}>
@@ -195,40 +197,41 @@ export const OverviewPage: React.FC = () => {
               </Text>
             </div>
 
-            <List
-              itemLayout="horizontal"
-              dataSource={overviewData.monthlyComparison.comparison || []}
-              renderItem={(item: any) => {
+            {budgetComparison.length === 0 && (
+              <div style={styles.emptyList}>
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              </div>
+            )}
+            <ul style={styles.list}>
+              {budgetComparison.map((item: any, index) => {
                 const categoryName = item.categoryName || item.category;
                 const actual = roundTo2(item.spentAmount);
                 const planned = item.budgetAmount || item.planned || 1;
                 const percent = Math.round((actual / planned) * 100);
 
                 return (
-                  <List.Item>
-                    <div style={styles.fullWidth}>
-                      <div style={styles.categoryRow}>
-                        <Text strong>{categoryName}</Text>
-                        <Text>
-                          {formatAmount(actual)}€ /{' '}
-                          <Text type="secondary">{formatAmount(planned)}€</Text>
-                        </Text>
-                      </div>
-                      <Progress
-                        percent={percent}
-                        size="small"
-                        strokeColor={actual > planned ? '#ff4d4f' : '#1890ff'}
-                      />
+                  <li key={index} style={index > 0 ? styles.separatedListItem : styles.listItem}>
+                    <div style={styles.categoryRow}>
+                      <Text strong>{categoryName}</Text>
+                      <Text>
+                        {formatAmount(actual)}€ /{' '}
+                        <Text type="secondary">{formatAmount(planned)}€</Text>
+                      </Text>
                     </div>
-                  </List.Item>
+                    <Progress
+                      percent={percent}
+                      size="small"
+                      strokeColor={actual > planned ? '#ff4d4f' : '#1890ff'}
+                    />
+                  </li>
                 );
-              }}
-            />
+              })}
+            </ul>
           </Card>
         </Col>
 
         <Col xs={24} md={12}>
-          <Card title="Savings Funds & Projects" bordered={false} style={styles.fullHeight}>
+          <Card title="Savings Funds & Projects" variant="borderless" style={styles.fullHeight}>
             <div style={styles.historicalSavingsBanner}>
               <Statistic
                 title={
@@ -239,7 +242,7 @@ export const OverviewPage: React.FC = () => {
                 value={roundTo2(totalHistoricalSavings)}
                 prefix={<WalletOutlined style={styles.walletIcon} />}
                 suffix="€"
-                valueStyle={styles.historicalSavingsValue}
+                styles={{ content: styles.historicalSavingsValue }}
               />
             </div>
 
@@ -247,50 +250,49 @@ export const OverviewPage: React.FC = () => {
               Active Savings Buckets
             </Text>
 
-            <List
-              dataSource={activeSavingProjects}
-              locale={{ emptyText: 'No active savings projects with positive balance' }}
-              renderItem={(proj) => {
+            {activeSavingProjects.length === 0 && (
+              <div style={styles.emptyList}>No active savings projects with positive balance</div>
+            )}
+            <ul style={styles.list}>
+              {activeSavingProjects.map((proj, index) => {
                 const hasGoal = !!proj.goal;
                 const percent = hasGoal ? Math.round((proj.amount / proj.goal!) * 100) : 0;
 
                 return (
-                  <List.Item style={styles.listItem}>
-                    <div style={styles.fullWidth}>
-                      <div style={{ ...styles.projectRow, marginBottom: hasGoal ? 6 : 0 }}>
-                        <Space size={8}>
-                          <SafetyOutlined style={{ color: hasGoal ? '#52c41a' : '#1890ff' }} />
-                          <Text strong>{proj.name}</Text>
-                          {!hasGoal && (
-                            <Text type="secondary" style={styles.freeBadge}>
-                              No goal set
-                            </Text>
-                          )}
-                        </Space>
-                        <Text strong style={styles.projectAmount}>
-                          {formatAmount(proj.amount)}€
+                  <li key={proj._id} style={index > 0 ? styles.separatedListItem : styles.listItem}>
+                    <div style={{ ...styles.projectRow, marginBottom: hasGoal ? 6 : 0 }}>
+                      <Space size={8}>
+                        <SafetyOutlined style={{ color: hasGoal ? '#52c41a' : '#1890ff' }} />
+                        <Text strong>{proj.name}</Text>
+                        {!hasGoal && (
+                          <Text type="secondary" style={styles.freeBadge}>
+                            No goal set
+                          </Text>
+                        )}
+                      </Space>
+                      <Text strong style={styles.projectAmount}>
+                        {formatAmount(proj.amount)}€
+                      </Text>
+                    </div>
+
+                    {hasGoal && (
+                      <div style={styles.goalProgressRow}>
+                        <Progress
+                          percent={percent}
+                          strokeColor="#52c41a"
+                          size="small"
+                          showInfo={false}
+                          style={styles.progressFlex}
+                        />
+                        <Text type="secondary" style={styles.goalText}>
+                          {percent}% of {formatAmount(proj.goal)}€
                         </Text>
                       </div>
-
-                      {hasGoal && (
-                        <div style={styles.goalProgressRow}>
-                          <Progress
-                            percent={percent}
-                            strokeColor="#52c41a"
-                            size="small"
-                            showInfo={false}
-                            style={styles.progressFlex}
-                          />
-                          <Text type="secondary" style={styles.goalText}>
-                            {percent}% of {formatAmount(proj.goal)}€
-                          </Text>
-                        </div>
-                      )}
-                    </div>
-                  </List.Item>
+                    )}
+                  </li>
                 );
-              }}
-            />
+              })}
+            </ul>
           </Card>
         </Col>
       </Row>
@@ -333,9 +335,6 @@ const styles = {
   },
   fullHeight: {
     height: '100%',
-  },
-  fullWidth: {
-    width: '100%',
   },
   efficiencyBanner: {
     background: '#fffbe6',
@@ -380,8 +379,22 @@ const styles = {
     display: 'block',
     marginBottom: 8,
   },
+  list: {
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+  },
   listItem: {
     padding: '12px 0',
+  },
+  separatedListItem: {
+    padding: '12px 0',
+    borderTop: '1px solid rgba(5, 5, 5, 0.06)',
+  },
+  emptyList: {
+    padding: 16,
+    textAlign: 'center' as const,
+    color: 'rgba(0, 0, 0, 0.25)',
   },
   projectRow: {
     display: 'flex',

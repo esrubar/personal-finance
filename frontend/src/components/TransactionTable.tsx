@@ -18,7 +18,6 @@ import type { Category } from '../models/category';
 import { ListModal } from './ListModal.tsx';
 import type { SavingProject } from '../models/savingProject.ts';
 
-const { Option } = Select;
 const { Paragraph, Text } = Typography;
 
 interface Props {
@@ -75,7 +74,7 @@ export const TransactionTable: React.FC<Props> = ({
       key: 'amount',
       width: 160,
       render: (value, record) => (
-        <Space direction="vertical" size={4} style={styles.controlWrapper}>
+        <Space orientation="vertical" size={4} style={styles.controlWrapper}>
           <InputNumber
             style={record.type === 'expense' ? styles.inputExpense : styles.inputIncome}
             value={value ?? undefined}
@@ -84,26 +83,34 @@ export const TransactionTable: React.FC<Props> = ({
             suffix="€"
           />
           <Select
-            showSearch
+            showSearch={{ optionFilterProp: 'searchText' }}
             value={record.type ?? undefined}
             variant="borderless"
             onChange={(val) => onChange(val, record, 'type')}
             style={styles.typeSelect}
             allowClear
             placeholder="Type"
-            optionFilterProp="label"
-          >
-            <Option value="expense" label="Expense">
-              <Tag color="volcano" style={styles.flatTag}>
-                EXPENSE
-              </Tag>
-            </Option>
-            <Option value="income" label="Income">
-              <Tag color="green" style={styles.flatTag}>
-                INCOME
-              </Tag>
-            </Option>
-          </Select>
+            options={[
+              {
+                value: 'expense',
+                searchText: 'Expense', // La etiqueta no es texto: se busca por este campo
+                label: (
+                  <Tag color="volcano" style={styles.flatTag}>
+                    EXPENSE
+                  </Tag>
+                ),
+              },
+              {
+                value: 'income',
+                searchText: 'Income',
+                label: (
+                  <Tag color="green" style={styles.flatTag}>
+                    INCOME
+                  </Tag>
+                ),
+              },
+            ]}
+          />
         </Space>
       ),
     },
@@ -112,7 +119,7 @@ export const TransactionTable: React.FC<Props> = ({
       dataIndex: 'description',
       key: 'description',
       render: (value, record) => (
-        <Space direction="vertical" size={2} style={styles.controlWrapper}>
+        <Space orientation="vertical" size={2} style={styles.controlWrapper}>
           <Paragraph
             editable={{ onChange: (e) => onChange(e, record, 'description') }}
             style={styles.editableParagraph}
@@ -137,20 +144,14 @@ export const TransactionTable: React.FC<Props> = ({
       width: 180,
       render: (value, record) => (
         <Select
-          showSearch
+          showSearch={{ optionFilterProp: 'label' }}
           value={value ?? undefined}
           onChange={(val) => onChange(val, record, 'categoryId')}
           style={styles.selectField}
           allowClear
           placeholder="Select category"
-          optionFilterProp="children"
-        >
-          {categories.map((cat) => (
-            <Option key={cat._id} value={cat._id}>
-              {cat.name}
-            </Option>
-          ))}
-        </Select>
+          options={categories.map((cat) => ({ value: cat._id, label: cat.name }))}
+        />
       ),
     },
     {
@@ -168,20 +169,14 @@ export const TransactionTable: React.FC<Props> = ({
 
         return (
           <Select
-            showSearch
+            showSearch={{ optionFilterProp: 'label' }}
             value={value ?? undefined}
             onChange={(val) => onChange(val, record, 'projectId')}
             style={styles.selectField}
             allowClear
             placeholder="Link saving goal"
-            optionFilterProp="children"
-          >
-            {savingProjects.map((project) => (
-              <Option key={project._id} value={project._id}>
-                {project.name}
-              </Option>
-            ))}
-          </Select>
+            options={savingProjects.map((project) => ({ value: project._id, label: project.name }))}
+          />
         );
       },
     },
@@ -200,13 +195,12 @@ export const TransactionTable: React.FC<Props> = ({
 
         return (
           <Select
-            showSearch
+            showSearch={{ optionFilterProp: 'label' }}
             placeholder="Link to expense"
             value={record.linkedExpenseId ?? undefined}
             onChange={(val) => onChange(val, record, 'linkedExpenseId')}
             allowClear
             style={styles.selectField}
-            optionFilterProp="label"
             popupRender={(menu) => (
               <>
                 {menu}

@@ -134,9 +134,8 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
         rules={[{ required: true, message: 'Please map this to a tracking category' }]}
       >
         <Select
-          showSearch
+          showSearch={{ optionFilterProp: 'label' }}
           placeholder="Select or search category..."
-          optionFilterProp="label"
           size="large"
           options={categoriesForType(categories, 'income', initialData?.category?._id).map(
             (cat: Category) => ({
@@ -150,13 +149,14 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
       {/* Selector de Gasto Vinculado con búsqueda asíncrona */}
       <Form.Item name="linkedExpenseId" label="Link to Existing Expense">
         <Select
-          showSearch
+          showSearch={{
+            onSearch: setExpenseSearchText, // Actualiza el string de búsqueda del hook
+            filterOption: false, // Desactiva el filtrado local para que mande la query a la API
+          }}
           allowClear
           placeholder="Type to search and link an expense..."
           size="large"
           loading={loadingExpenses}
-          onSearch={(value) => setExpenseSearchText(value)} // Actualiza el string de búsqueda del hook
-          filterOption={false} // Desactiva el filtrado local para que mande la query a la API
           notFoundContent={loadingExpenses ? 'Searching expenses...' : 'No expenses found'}
           options={expenseOptions}
         />

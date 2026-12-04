@@ -69,13 +69,12 @@ export const MainLayout = () => {
       selectedKeys={[location.pathname.replace('/', '') || 'overview']}
       style={{ background: 'transparent' }}
       onClick={() => setMobileMenuOpen(false)}
-    >
-      {menuItems.map((item) => (
-        <Menu.Item key={item.key} icon={item.icon}>
-          <Link to={item.to}>{item.label}</Link>
-        </Menu.Item>
-      ))}
-    </Menu>
+      items={menuItems.map(({ key, icon, label, to }) => ({
+        key,
+        icon,
+        label: <Link to={to}>{label}</Link>,
+      }))}
+    />
   );
 
   return (
@@ -137,8 +136,8 @@ export const MainLayout = () => {
           closable={false}
           onClose={() => setMobileMenuOpen(false)}
           open={mobileMenuOpen}
-          bodyStyle={{ padding: 0, background: '#001529' }}
-          width={260}
+          styles={{ body: { padding: 0, background: '#001529' } }}
+          size={260}
         >
           <div style={styles.logoContainer}>
             <WalletOutlined style={{ fontSize: '24px', color: '#1890ff' }} />

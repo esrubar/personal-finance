@@ -108,20 +108,20 @@ export const CategoryEntriesPage: React.FC = () => {
           <Text type="secondary">Detailed breakdown of all transactions in this category</Text>
         </Col>
         <Col>
-          <Card bordered={false} style={styles.summaryCard}>
+          <Card variant="borderless" style={styles.summaryCard}>
             <Statistic
               title="Total Spent"
               value={roundTo2(totalAmount)}
               prefix={<WalletOutlined style={{ color: '#ff4d4f' }} />}
               suffix="€"
-              valueStyle={styles.totalValue}
+              styles={{ content: styles.totalValue }}
             />
           </Card>
         </Col>
       </Row>
 
       {/* Gráfico de Evolución Mensual */}
-      <Card title="Monthly Expenses Evolution" bordered={false} style={styles.chartCard}>
+      <Card title="Monthly Expenses Evolution" variant="borderless" style={styles.chartCard}>
         {/*
           Renderizado condicional crítico:
           No intentamos montar el componente <Column /> hasta que loading sea false 
@@ -141,7 +141,7 @@ export const CategoryEntriesPage: React.FC = () => {
       </Card>
 
       {/* Tabla de transacciones */}
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table
           dataSource={expenses}
           columns={columns}

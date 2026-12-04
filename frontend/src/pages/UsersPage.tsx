@@ -129,7 +129,7 @@ export const UsersPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          message="Connection Error"
+          title="Connection Error"
           description={error.message}
           type="error"
           showIcon
@@ -141,7 +141,7 @@ export const UsersPage: React.FC = () => {
       {/* Dashboard Common Header */}
       <Row justify="space-between" align="middle" style={styles.headerRow}>
         <Col>
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
               User Management
             </Title>
@@ -170,7 +170,7 @@ export const UsersPage: React.FC = () => {
       </FilterBar>
 
       {/* User List Table */}
-      <Card bordered={false} style={styles.tableCard}>
+      <Card variant="borderless" style={styles.tableCard}>
         <Table
           columns={columns}
           dataSource={filteredUsers}
@@ -191,7 +191,7 @@ export const UsersPage: React.FC = () => {
             <span>{editingUser ? 'Modify User Profile' : 'Register New User'}</span>
           </Space>
         }
-        destroyOnClose
+        destroyOnHidden
       >
         <UserForm
           initialData={editingUser || undefined}
