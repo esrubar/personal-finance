@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -19,57 +20,85 @@ import dayjs from 'dayjs';
 
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
-import { useCreateCategoryBudget } from '../hooks/useCategoryBudgetMutations';
-import { useCreateSavingEntry } from '../hooks/useSavingEntriesMutation.ts';
-import { usePreviousPlanning } from '../hooks/useMonthlyPlan.ts';
+import { useMonthPlan, usePreviousPlanning, useSaveMonthPlan } from '../hooks/useMonthlyPlan.ts';
+import { useMensualStats } from '../hooks/useOverview.ts';
+import type { MonthPlanLine } from '../models/monthlyPlan';
 import { roundTo2 } from '../utils/numberUtils';
 
 const { Title } = Typography;
 
+type PlanItemType = 'expense' | 'saving';
+
+/** Fila del formulario: un presupuesto (`expense`) o una aportación (`saving`). */
+interface PlanItem {
+  key: string;
+  type: PlanItemType;
+  targetId: string;
+  amount: number;
+}
+
+/** Convierte las líneas de un plan guardado en filas del formulario. */
+const toPlanItems = (lines: MonthPlanLine[]): PlanItem[] =>
+  lines.map((line) => ({
+    key: crypto.randomUUID(),
+    type: line.categoryId ? 'expense' : 'saving',
+    targetId: line.categoryId || line.projectId || '',
+    amount: line.amount || 0,
+  }));
+
 export const MonthlyPlanPage = () => {
-  const [salary, setSalary] = useState<number>(2000);
   const [month, setMonth] = useState<number>(dayjs().month() + 1);
   const [year, setYear] = useState<number>(dayjs().year());
-  const [planItems, setPlanItems] = useState<any[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
+  const [planItems, setPlanItems] = useState<PlanItem[]>([]);
+  const [planRefreshKey, setPlanRefreshKey] = useState(0);
+  // Importe base del plan escrito a mano, solo para el mes en que se escribió
+  const [salaryOverride, setSalaryOverride] = useState<{ period: string; value: number } | null>(
+    null
+  );
 
   const { categories } = useEnabledCategories();
   const { savingProjects } = useSavingProjects();
 
-  const { createCategoryBudget } = useCreateCategoryBudget();
-  const { createSavingEntry } = useCreateSavingEntry();
   const { previousPlanning } = usePreviousPlanning(month, year);
+  const {
+    monthPlan,
+    loading: loadingPlan,
+    error: planError,
+  } = useMonthPlan(month, year, planRefreshKey);
+  const { saveMonthPlan, loading: isSaving } = useSaveMonthPlan();
+  const { overviewData } = useMensualStats(month, year, planRefreshKey);
+
+  // Cifras reales del mes, como en Overview
+  const { income, expenses, savings } = overviewData.stats;
+  const freeRemainder = income - expenses - savings;
+
+  // El importe base del plan son los ingresos reales del mes, salvo que se haya cambiado a mano
+  const period = `${month}/${year}`;
+  const salary = salaryOverride?.period === period ? salaryOverride.value : income;
+
+  const hasSavedPlan = !loadingPlan && monthPlan.length > 0;
+
+  // Al abrir la página, cambiar de mes o guardar, el formulario muestra el plan guardado del mes
+  // (vacío si no tiene)
+  useEffect(() => {
+    if (!loadingPlan) setPlanItems(toPlanItems(monthPlan));
+  }, [monthPlan, loadingPlan]);
 
   const handleSavePlan = async () => {
-    if (planItems.length === 0) return message.warning('No items to save');
+    // Un plan vacío solo tiene sentido para borrar el que ya estaba guardado
+    if (planItems.length === 0 && !hasSavedPlan) return message.warning('No items to save');
     if (planItems.some((item) => !item.targetId)) return message.error('Map all entries');
 
-    setIsSaving(true);
+    const linesOf = (type: PlanItemType) => planItems.filter((item) => item.type === type);
     try {
-      const promises = planItems.map((item) => {
-        if (item.type === 'expense') {
-          return createCategoryBudget({
-            categoryId: item.targetId,
-            budgetAmount: item.amount,
-            month,
-            year,
-          });
-        } else {
-          return createSavingEntry({
-            projectId: item.targetId,
-            amount: item.amount,
-            date: dayjs(`${year}-${month}-03`).toDate(),
-            note: `Monthly Plan ${month}/${year}`,
-          });
-        }
+      await saveMonthPlan(year, month, {
+        budgets: linesOf('expense').map((i) => ({ categoryId: i.targetId, amount: i.amount })),
+        savings: linesOf('saving').map((i) => ({ projectId: i.targetId, amount: i.amount })),
       });
-
-      await Promise.all(promises);
-      message.success(`Plan finalized for ${month}/${year}!`);
+      message.success(`Plan saved for ${month}/${year}!`);
+      setPlanRefreshKey((key) => key + 1);
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Error saving plan');
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -78,22 +107,15 @@ export const MonthlyPlanPage = () => {
       return console.log('No previous planning found');
     }
 
-    const mappedItems = previousPlanning.map((item) => ({
-      key: crypto.randomUUID(),
-      type: item.categoryId ? 'expense' : 'saving',
-      targetId: item.categoryId || item.projectId,
-      amount: item.amount || 0,
-    }));
-
-    setPlanItems(mappedItems);
+    setPlanItems(toPlanItems(previousPlanning));
     console.log('Previous month loaded! Update month/year if needed.');
   };
 
-  const addItem = (type: 'expense' | 'saving') => {
+  const addItem = (type: PlanItemType) => {
     setPlanItems([...planItems, { key: crypto.randomUUID(), type, targetId: '', amount: 0 }]);
   };
 
-  const updateItem = (key: string, field: string, value: any) => {
+  const updateItem = <K extends keyof PlanItem>(key: string, field: K, value: PlanItem[K]) => {
     setPlanItems((prev) => prev.map((i) => (i.key === key ? { ...i, [field]: value } : i)));
   };
 
@@ -114,7 +136,7 @@ export const MonthlyPlanPage = () => {
     {
       title: 'Category / Project',
       key: 'targetId',
-      render: (_: any, record: any) => (
+      render: (_: unknown, record: PlanItem) => (
         <Select
           showSearch={{ optionFilterProp: 'label' }}
           style={{ width: '100%' }}
@@ -133,7 +155,7 @@ export const MonthlyPlanPage = () => {
       title: 'Amount',
       dataIndex: 'amount',
       width: 180,
-      render: (val: number, record: any) => (
+      render: (val: number, record: PlanItem) => (
         <InputNumber
           style={{ width: '100%' }}
           min={0}
@@ -145,7 +167,7 @@ export const MonthlyPlanPage = () => {
       ),
     },
     {
-      render: (_: any, record: any) => (
+      render: (_: unknown, record: PlanItem) => (
         <Button
           danger
           type="text"
@@ -180,7 +202,7 @@ export const MonthlyPlanPage = () => {
                 <InputNumber
                   aria-label="Salary"
                   value={salary}
-                  onChange={(v) => setSalary(v || 0)}
+                  onChange={(v) => setSalaryOverride({ period, value: v || 0 })}
                   suffix="€"
                   style={{ minWidth: 155 }}
                 />
@@ -218,6 +240,47 @@ export const MonthlyPlanPage = () => {
         </Col>
       </Row>
 
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        {[
+          { title: 'Income This Month', value: income, color: '#52c41a' },
+          { title: 'Spent This Month', value: expenses, color: '#ff4d4f' },
+          { title: 'Saved This Month', value: savings, color: '#1890ff' },
+          {
+            title: 'Free To Spend Or Save',
+            value: freeRemainder,
+            color: freeRemainder >= 0 ? '#722ed1' : '#f5222d',
+          },
+        ].map(({ title, value, color }) => (
+          <Col key={title} xs={12} md={6}>
+            <Card variant="borderless">
+              <Statistic
+                title={title}
+                value={roundTo2(value)}
+                suffix="€"
+                styles={{ content: { color } }}
+              />
+            </Card>
+          </Col>
+        ))}
+      </Row>
+
+      {planError && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="Could not load the saved plan for this month"
+        />
+      )}
+      {hasSavedPlan && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`${month}/${year} already has a saved plan. Saving will replace it with this form.`}
+        />
+      )}
+
       <Card variant="borderless">
         <Space size="middle" wrap style={{ marginBottom: 20 }}>
           <Button type="primary" danger onClick={() => addItem('expense')}>
@@ -232,10 +295,23 @@ export const MonthlyPlanPage = () => {
           </Button>
         </Space>
 
-        <Table dataSource={planItems} columns={columns} pagination={false} rowKey="key" />
+        <Table
+          dataSource={planItems}
+          columns={columns}
+          pagination={false}
+          rowKey="key"
+          loading={loadingPlan}
+        />
 
         <div style={{ marginTop: 24, textAlign: 'right' }}>
-          <Popconfirm title="Finalize and save this plan?" onConfirm={handleSavePlan}>
+          <Popconfirm
+            title={
+              hasSavedPlan
+                ? `Replace the saved plan for ${month}/${year}?`
+                : 'Finalize and save this plan?'
+            }
+            onConfirm={handleSavePlan}
+          >
             <Button type="primary" size="large" icon={<SaveOutlined />} loading={isSaving}>
               Finalize Planning
             </Button>

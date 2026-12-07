@@ -4,32 +4,56 @@ import dayjs from 'dayjs';
 import { MonthlyPlanPage } from './MonthlyPlanPage';
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
-import { useCreateCategoryBudget } from '../hooks/useCategoryBudgetMutations';
-import { useCreateSavingEntry } from '../hooks/useSavingEntriesMutation.ts';
-import { usePreviousPlanning } from '../hooks/useMonthlyPlan.ts';
+import { useMonthPlan, usePreviousPlanning, useSaveMonthPlan } from '../hooks/useMonthlyPlan.ts';
+import { useMensualStats } from '../hooks/useOverview.ts';
+import type { MonthPlanLine } from '../models/monthlyPlan';
+import type { OverviewData } from '../models/overview';
 
 vi.mock('../hooks/useCategories');
 vi.mock('../hooks/useSavingProjects');
-vi.mock('../hooks/useCategoryBudgetMutations');
-vi.mock('../hooks/useSavingEntriesMutation.ts');
 vi.mock('../hooks/useMonthlyPlan.ts');
+vi.mock('../hooks/useOverview.ts');
 
 const idle = { loading: false, error: null };
+const currentMonth = dayjs().month() + 1;
+const currentYear = dayjs().year();
 
-/**
- * Copia el plan del mes anterior y lo guarda, aceptando la confirmación. Busca por texto porque
- * `getByRole` tarda varios segundos en esta página.
- */
-const savePlan = async () => {
-  render(<MonthlyPlanPage />);
-  fireEvent.click(screen.getByText('Copy Last Month'));
+// Listas fijas: el hook real devuelve la misma referencia mientras no cambian los datos
+const NO_PLAN: MonthPlanLine[] = [];
+const SAVED_PLAN: MonthPlanLine[] = [
+  { _id: 'b1', categoryId: 'c1', amount: 250 },
+  { _id: 's1', projectId: 'p1', amount: 130 },
+];
+
+// Cifras reales del mes: disponible = 900 - 300 - 100 = 500
+const STATS = { stats: { income: 900, expenses: 300, savings: 100, budget: 0 } } as OverviewData;
+
+/** Texto de la cifra de una tarjeta `Statistic`, buscada por su título. */
+const statistic = (title: string) =>
+  screen.getByText(title).closest('.ant-statistic')?.querySelector('.ant-statistic-content')
+    ?.textContent;
+
+/** Devuelve el plan guardado según el mes, como haría la API. */
+const mockMonthPlans = (plans: Record<number, MonthPlanLine[]>) =>
+  vi
+    .mocked(useMonthPlan)
+    .mockImplementation((month: number) => ({ monthPlan: plans[month] ?? NO_PLAN, ...idle }));
+
+/** Pulsa guardar y acepta la confirmación. Busca por texto porque `getByRole` es lento aquí. */
+const confirmSave = async () => {
   fireEvent.click(screen.getByText('Finalize Planning'));
   fireEvent.click(await screen.findByText('OK'));
 };
 
+/** Copia el plan del mes anterior y lo guarda. */
+const copyAndSave = async () => {
+  render(<MonthlyPlanPage />);
+  fireEvent.click(screen.getByText('Copy Last Month'));
+  await confirmSave();
+};
+
 describe('MonthlyPlanPage', () => {
-  const createCategoryBudget = vi.fn();
-  const createSavingEntry = vi.fn();
+  const saveMonthPlan = vi.fn();
   const success = vi.spyOn(message, 'success');
   const error = vi.spyOn(message, 'error');
 
@@ -37,8 +61,7 @@ describe('MonthlyPlanPage', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     success.mockReset().mockReturnValue(undefined as never);
     error.mockReset().mockReturnValue(undefined as never);
-    createCategoryBudget.mockReset().mockResolvedValue([]);
-    createSavingEntry.mockReset().mockResolvedValue({});
+    saveMonthPlan.mockReset().mockResolvedValue([]);
 
     vi.mocked(useEnabledCategories).mockReturnValue({
       categories: [{ _id: 'c1', name: 'Comida', type: 'expense', isEnabled: true }],
@@ -48,8 +71,7 @@ describe('MonthlyPlanPage', () => {
       savingProjects: [{ _id: 'p1', name: 'Japón' }],
       ...idle,
     } as unknown as ReturnType<typeof useSavingProjects>);
-    vi.mocked(useCreateCategoryBudget).mockReturnValue({ createCategoryBudget, ...idle });
-    vi.mocked(useCreateSavingEntry).mockReturnValue({ createSavingEntry, ...idle });
+    vi.mocked(useSaveMonthPlan).mockReturnValue({ saveMonthPlan, ...idle });
     vi.mocked(usePreviousPlanning).mockReturnValue({
       previousPlanning: [
         { categoryId: 'c1', amount: 300 },
@@ -57,30 +79,124 @@ describe('MonthlyPlanPage', () => {
       ],
       ...idle,
     });
+    mockMonthPlans({});
+    vi.mocked(useMensualStats).mockReturnValue({ overviewData: STATS, ...idle });
   });
 
-  it('guarda los presupuestos y las aportaciones del plan', async () => {
-    await savePlan();
+  it('guarda los presupuestos y las aportaciones en una sola llamada', async () => {
+    await copyAndSave();
 
     await waitFor(() => expect(success).toHaveBeenCalled());
-    expect(createCategoryBudget).toHaveBeenCalledWith({
-      categoryId: 'c1',
-      budgetAmount: 300,
-      month: dayjs().month() + 1,
-      year: dayjs().year(),
+    expect(saveMonthPlan).toHaveBeenCalledTimes(1);
+    expect(saveMonthPlan).toHaveBeenCalledWith(currentYear, currentMonth, {
+      budgets: [{ categoryId: 'c1', amount: 300 }],
+      savings: [{ projectId: 'p1', amount: 100 }],
     });
-    expect(createSavingEntry).toHaveBeenCalledWith(
-      expect.objectContaining({ projectId: 'p1', amount: 100 })
-    );
     expect(error).not.toHaveBeenCalled();
   });
 
   it('si falla muestra el mensaje del error', async () => {
-    createSavingEntry.mockRejectedValue(new Error('El proyecto de ahorro no existe'));
+    saveMonthPlan.mockRejectedValue(new Error('El proyecto de ahorro no existe'));
 
-    await savePlan();
+    await copyAndSave();
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('El proyecto de ahorro no existe'));
     expect(success).not.toHaveBeenCalled();
+  });
+
+  it('si el mes no tiene plan, el formulario está vacío y sin aviso', () => {
+    render(<MonthlyPlanPage />);
+
+    expect(useMonthPlan).toHaveBeenCalledWith(currentMonth, currentYear, 0);
+    expect(screen.queryByText(/already has a saved plan/)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('250')).not.toBeInTheDocument();
+    expect(screen.getByText('Copy Last Month')).toBeInTheDocument();
+  });
+
+  it('si el mes ya tiene plan, lo precarga y avisa de que se reemplaza', () => {
+    mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+
+    render(<MonthlyPlanPage />);
+
+    expect(screen.getByText(/already has a saved plan/)).toBeInTheDocument();
+    expect(screen.getByDisplayValue('250')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('130')).toBeInTheDocument();
+    expect(screen.getByText('Comida')).toBeInTheDocument();
+    expect(screen.getByText('Japón')).toBeInTheDocument();
+  });
+
+  it('al cambiar de mes carga el plan de ese mes', () => {
+    const otherMonth = currentMonth === 12 ? 11 : currentMonth + 1;
+    mockMonthPlans({ [otherMonth]: SAVED_PLAN });
+    render(<MonthlyPlanPage />);
+    expect(screen.queryByDisplayValue('250')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: String(otherMonth) } });
+
+    expect(useMonthPlan).toHaveBeenLastCalledWith(otherMonth, currentYear, 0);
+    expect(screen.getByDisplayValue('250')).toBeInTheDocument();
+    expect(screen.getByText(/already has a saved plan/)).toBeInTheDocument();
+  });
+
+  it('al guardar un mes con plan envía el formulario editado y vuelve a cargar el plan', async () => {
+    mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+    render(<MonthlyPlanPage />);
+
+    fireEvent.change(screen.getByDisplayValue('130'), { target: { value: '160' } });
+    await confirmSave();
+
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    expect(saveMonthPlan).toHaveBeenCalledWith(currentYear, currentMonth, {
+      budgets: [{ categoryId: 'c1', amount: 250 }],
+      savings: [{ projectId: 'p1', amount: 160 }],
+    });
+    expect(useMonthPlan).toHaveBeenLastCalledWith(currentMonth, currentYear, 1);
+  });
+
+  it('muestra las cifras reales del mes y rellena Salary con los ingresos', () => {
+    render(<MonthlyPlanPage />);
+
+    expect(useMensualStats).toHaveBeenCalledWith(currentMonth, currentYear, 0);
+    expect(statistic('Income This Month')).toBe('900€');
+    expect(statistic('Spent This Month')).toBe('300€');
+    expect(statistic('Saved This Month')).toBe('100€');
+    expect(statistic('Free To Spend Or Save')).toBe('500€');
+    expect(screen.getByLabelText('Salary')).toHaveValue('900');
+    expect(statistic('Available Balance')).toBe('900€');
+  });
+
+  it('Available Balance es Salary menos lo asignado en el plan', () => {
+    mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+
+    render(<MonthlyPlanPage />);
+
+    // 900 - (250 + 130)
+    expect(statistic('Available Balance')).toBe('520€');
+  });
+
+  it('Salary se puede cambiar a mano y al cambiar de mes vuelve a los ingresos de ese mes', () => {
+    const otherMonth = currentMonth === 12 ? 11 : currentMonth + 1;
+    const otherStats = {
+      stats: { income: 700, expenses: 0, savings: 0, budget: 0 },
+    } as OverviewData;
+    vi.mocked(useMensualStats).mockImplementation((month: number) => ({
+      overviewData: month === otherMonth ? otherStats : STATS,
+      ...idle,
+    }));
+    render(<MonthlyPlanPage />);
+
+    fireEvent.change(screen.getByLabelText('Salary'), { target: { value: '2000' } });
+    expect(statistic('Available Balance')).toBe('2,000€');
+
+    fireEvent.change(screen.getByLabelText('Month'), { target: { value: String(otherMonth) } });
+    expect(screen.getByLabelText('Salary')).toHaveValue('700');
+    expect(statistic('Income This Month')).toBe('700€');
+  });
+
+  it('después de guardar vuelve a pedir las cifras del mes', async () => {
+    await copyAndSave();
+
+    await waitFor(() => expect(success).toHaveBeenCalled());
+    expect(useMensualStats).toHaveBeenLastCalledWith(currentMonth, currentYear, 1);
   });
 });

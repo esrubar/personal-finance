@@ -1,15 +1,21 @@
-import { getLastMonthPlan } from './monthlyPlanService';
+import { getLastMonthPlan, getMonthPlan, saveMonthPlan } from './monthlyPlanService';
 import { Response } from 'express';
 
+/** Mes, año y usuario de la petición (`/:month/:year`). */
+const readParams = (req: any) => ({
+  month: Number(req.params.month),
+  year: Number(req.params.year),
+  userName: req.user.name,
+});
+
 export const getPreviousPlan = async (req: any, res: Response) => {
-  const user = req.user;
+  res.json(await getLastMonthPlan(readParams(req)));
+};
 
-  var overviewParams = {
-    month: parseInt(req.params.month),
-    year: parseInt(req.params.year),
-    userName: user.name,
-  };
+export const getPlan = async (req: any, res: Response) => {
+  res.json(await getMonthPlan(readParams(req)));
+};
 
-  const result = await getLastMonthPlan(overviewParams);
-  res.json(result);
+export const savePlan = async (req: any, res: Response) => {
+  res.json(await saveMonthPlan(readParams(req), req.body));
 };
