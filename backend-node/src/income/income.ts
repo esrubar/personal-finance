@@ -6,7 +6,7 @@ export interface Income {
   category: Types.ObjectId | string;
   transactionDate?: Date;
   description?: string;
-  linkedExpenseId?: Types.ObjectId;
+  linkedExpenseId?: Types.ObjectId | string | null;
   auditable: {
     createdAt: Date;
     updatedAt: Date;

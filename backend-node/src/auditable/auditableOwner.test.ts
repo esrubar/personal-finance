@@ -39,6 +39,8 @@ describe('omitAuditable', () => {
 describe('las altas ignoran el auditable que envía el cliente', () => {
   const category = new Types.ObjectId().toString();
   const movement = { amount: 10, transactionDate: new Date(), ...forged };
+  /** Las altas de gastos e ingresos exigen una categoría propia. */
+  const ownCategory = async () => (await createCategoryDoc())._id.toString();
 
   it('createCategory', async () => {
     await createCategory({ name: 'Comida', ...forged }, USER);
@@ -56,9 +58,6 @@ describe('las altas ignoran el auditable que envía el cliente', () => {
     expect(await CategoryBudgetModel.findOne().lean()).toMatchObject(ownAuditable);
   });
 
-  /** Las altas de gastos exigen una categoría propia. */
-  const ownCategory = async () => (await createCategoryDoc())._id.toString();
-
   it('createExpense', async () => {
     await createExpense({ ...movement, category: await ownCategory() }, USER);
     expect(await ExpenseModel.findOne().lean()).toMatchObject(ownAuditable);
@@ -71,12 +70,13 @@ describe('las altas ignoran el auditable que envía el cliente', () => {
   });
 
   it('createIncome', async () => {
-    await createIncome({ ...movement, category }, USER);
+    await createIncome({ ...movement, category: await ownCategory() }, USER);
     expect(await IncomeModel.findOne().lean()).toMatchObject(ownAuditable);
   });
 
   it('createIncomes', async () => {
-    await createIncomes([{ ...movement, category: { _id: category } }] as any, USER);
+    const own = { _id: await ownCategory() };
+    await createIncomes([{ ...movement, category: own }] as any, USER);
     expect(await IncomeModel.findOne().lean()).toMatchObject(ownAuditable);
   });
 });

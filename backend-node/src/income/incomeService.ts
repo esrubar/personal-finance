@@ -1,4 +1,4 @@
-import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, updateAuditable } from '../auditable/auditableService';
 import { IncomeModel } from './incomeModel';
 import { IncomeDTO } from './incomeDTO';
 import { ExpenseModel } from '../expense/expenseModel';
@@ -12,6 +12,42 @@ import { paginatedAggregate } from '../utils/list/paginatedAggregate';
 import { ListResponse } from '../utils/list/listResponse';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { syncExpenseBalance } from '../expense/expenseBalance';
+import { Income } from './income';
+import {
+  assertOwnCategories,
+  assertOwnCategory,
+  readCategoryId,
+} from '../category/categoryOwnership';
+
+type IncomeInput = Partial<Pick<Income, 'amount' | 'transactionDate' | 'description'>>;
+
+/**
+ * Campos simples de un ingreso que puede enviar el cliente (lista blanca). El resto (`_id`,
+ * `auditable`...) los pone el servidor; la categoría y el gasto vinculado se leen y validan aparte.
+ */
+const pickIncomeFields = (data: any): IncomeInput => {
+  const fields: IncomeInput = {};
+  if (data.amount !== undefined) fields.amount = data.amount;
+  if (data.transactionDate !== undefined) fields.transactionDate = data.transactionDate;
+  if (data.description !== undefined) fields.description = data.description;
+  return fields;
+};
+
+/**
+ * Gasto vinculado que llega en el cuerpo de la petición: `undefined` si no se menciona (no cambia) y
+ * `null` si se quita. Falla si no es un id válido; que sea del usuario lo comprueba
+ * `syncLinkedExpense`.
+ */
+const readLinkedExpenseId = (data: any): string | null | undefined => {
+  const { linkedExpenseId } = data;
+  if (linkedExpenseId === undefined) return undefined;
+  if (!linkedExpenseId) return null;
+  if (linkedExpenseId instanceof Types.ObjectId) return linkedExpenseId.toString();
+  if (typeof linkedExpenseId !== 'string' || !isObjectId(linkedExpenseId)) {
+    throw new BadRequestError('El gasto vinculado no existe');
+  }
+  return linkedExpenseId;
+};
 
 /** Aplica al gasto (y a su proyecto) un ingreso recién vinculado; falla si el gasto no es válido. */
 const syncLinkedExpense = async (
@@ -41,11 +77,13 @@ const findOwnIncome = async (
 /** Crea un ingreso y, si está vinculado a un gasto, ajusta el gasto y su proyecto de ahorro. */
 export const createIncome = async (data: any, userName: string) =>
   mongoose.connection.transaction(async (session) => {
+    const category = await assertOwnCategory(readCategoryId(data), userName, session);
     const [income] = await IncomeModel.create(
       [
         {
-          ...omitAuditable(data),
-          linkedExpenseId: data.linkedExpenseId || null,
+          ...pickIncomeFields(data),
+          category,
+          linkedExpenseId: readLinkedExpenseId(data) ?? null,
           auditable: createAuditable(userName),
         },
       ],
@@ -71,7 +109,7 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       // --- Tu lógica actual de procesamiento de IDs ---
       data.forEach((item: any) => {
         const id = item.linkedExpenseId;
-        if (id == null) return;
+        if (typeof id !== 'string' || !id) return;
         if (isObjectId(id)) {
           objectIds.push(new Types.ObjectId(id));
         } else {
@@ -95,22 +133,25 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       });
 
       // --- Mapeo de ingresos ---
-      const incomes = data.map((income: any, index: number) => {
+      data.forEach((income: any, index: number) => {
         if (!income.category || !income.category._id || income.category._id === '') {
           throw new BadRequestError(
             `El ingreso en la posición ${index} tiene un category._id vacío.`,
           );
         }
+      });
+      const categories = await assertOwnCategories(data.map(readCategoryId), userName, session);
 
-        const { _id, ...cleanIncome } = income;
-        const hasValidId = _id && _id !== '';
-        let finalExpenseId = cleanIncome.linkedExpenseId
-          ? expenseLookup.get(cleanIncome.linkedExpenseId) || null
-          : null;
+      const incomes = data.map((income: any, index: number) => {
+        // Un gasto que no es del usuario (o no existe) no está en el lookup: el ingreso queda sin
+        // vincular, como al importar un ingreso cuyo gasto no se ha guardado
+        const linkedId = income.linkedExpenseId;
+        const finalExpenseId =
+          typeof linkedId === 'string' ? expenseLookup.get(linkedId) || null : null;
 
         return {
-          ...(hasValidId ? { _id } : {}),
-          ...omitAuditable(cleanIncome),
+          ...pickIncomeFields(income),
+          category: categories[index],
           linkedExpenseId: finalExpenseId,
           auditable: createAuditable(userName),
         };
@@ -120,7 +161,9 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       insertedIncomes = await IncomeModel.insertMany(incomes, { session });
 
       // 4. Ajustar cada gasto vinculado y el saldo de su proyecto (en serie: comparten sesión)
-      const linkedIds = new Set(incomes.map((inc) => inc.linkedExpenseId).filter(Boolean));
+      const linkedIds = new Set(
+        incomes.map((inc) => inc.linkedExpenseId).filter((id) => id !== null),
+      );
       for (const expenseId of linkedIds) {
         await syncExpenseBalance(expenseId, userName, session);
       }
@@ -246,9 +289,14 @@ export const updateIncome = async (id: string, data: any, userName: string) =>
     const income = await findOwnIncome(id, userName, session);
     const oldExpenseId = income.linkedExpenseId?.toString();
 
-    const { _id, linkedExpenseId, ...changes } = omitAuditable(data);
-    income.set(changes);
-    if (linkedExpenseId !== undefined) income.set('linkedExpenseId', linkedExpenseId || null);
+    // Solo los campos permitidos: los de control no se aceptan del cliente
+    income.set(pickIncomeFields(data));
+    const category = readCategoryId(data);
+    if (category !== undefined) {
+      income.category = await assertOwnCategory(category, userName, session);
+    }
+    const linkedExpenseId = readLinkedExpenseId(data);
+    if (linkedExpenseId !== undefined) income.set('linkedExpenseId', linkedExpenseId);
     Object.assign(income.auditable, updateAuditable(income.auditable, userName));
     await income.save({ session });
 
