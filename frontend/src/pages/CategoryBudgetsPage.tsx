@@ -1,7 +1,22 @@
 import React, { useState } from 'react';
-import { Button, Modal, Table, Card, Row, Col, Typography, Space, Alert } from 'antd';
-import { PlusOutlined, WalletOutlined } from '@ant-design/icons';
+import {
+  Button,
+  Modal,
+  Table,
+  Card,
+  Row,
+  Col,
+  Typography,
+  Space,
+  Alert,
+  Popconfirm,
+  Tooltip,
+  message,
+} from 'antd';
+import { DeleteOutlined, EditOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons';
 import { useAllCategoryBudgets } from '../hooks/useCategoryBudgets';
+import { useDeleteCategoryBudget } from '../hooks/useCategoryBudgetMutations';
+import type { CategoryBudget } from '../models/categoryBudget';
 import { CategoryBudgetForm } from '../components/forms/CategoryBudgetForm';
 import { formatAmount } from '../utils/numberUtils';
 
@@ -9,8 +24,40 @@ const { Title, Text } = Typography;
 
 export const CategoryBudgetsPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<CategoryBudget | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const { categoryBudgets, loading, error } = useAllCategoryBudgets(refreshKey);
+  const { deleteCategoryBudget } = useDeleteCategoryBudget();
+
+  const handleOpenCreate = () => {
+    setEditingBudget(null);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (budget: CategoryBudget) => {
+    setEditingBudget(budget);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingBudget(null);
+  };
+
+  const handleSaved = () => {
+    handleCloseModal();
+    setRefreshKey((prev) => prev + 1);
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteCategoryBudget(id);
+      message.success('Budget deleted successfully');
+      setRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Error deleting budget');
+    }
+  };
 
   const columns = [
     {
@@ -38,16 +85,32 @@ export const CategoryBudgetsPage: React.FC = () => {
       key: 'year',
       align: 'center' as const,
     },
+    {
+      title: 'Actions',
+      key: 'actions',
+      align: 'right' as const,
+      width: 120,
+      render: (_: unknown, record: CategoryBudget) => (
+        <Space size="small">
+          <Tooltip title="Edit">
+            <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenEdit(record)} />
+          </Tooltip>
+          <Tooltip title="Delete">
+            <Popconfirm
+              title="Delete budget?"
+              description="This action cannot be undone."
+              onConfirm={() => handleDelete(record._id!)}
+              okText="Yes"
+              cancelText="No"
+              placement="topRight"
+            >
+              <Button type="text" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          </Tooltip>
+        </Space>
+      ),
+    },
   ];
-
-  const handleOpenModal = () => {
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setRefreshKey((prev) => prev + 1);
-  };
 
   return (
     <div style={styles.pageContainer}>
@@ -76,7 +139,7 @@ export const CategoryBudgetsPage: React.FC = () => {
             type="primary"
             icon={<PlusOutlined />}
             size="large"
-            onClick={handleOpenModal}
+            onClick={handleOpenCreate}
             block
           >
             Configure Budget
@@ -101,12 +164,12 @@ export const CategoryBudgetsPage: React.FC = () => {
         title={
           <Space>
             <WalletOutlined style={{ color: '#1890ff' }} />
-            <span>Assign Monthly Budget</span>
+            <span>{editingBudget ? 'Edit Monthly Budget' : 'Assign Monthly Budget'}</span>
           </Space>
         }
         destroyOnHidden
       >
-        <CategoryBudgetForm initialData={undefined} onSuccess={handleCloseModal} />
+        <CategoryBudgetForm initialData={editingBudget ?? undefined} onSuccess={handleSaved} />
       </Modal>
     </div>
   );

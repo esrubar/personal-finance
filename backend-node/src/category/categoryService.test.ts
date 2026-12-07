@@ -115,10 +115,11 @@ describe('deleteCategory', () => {
   });
 
   describe('con movimientos', () => {
-    const createBudget = (categoryId: Types.ObjectId, userName = USER) =>
+    // Solo puede haber un presupuesto por categoría y mes: para tener varios, cambiar el mes
+    const createBudget = (categoryId: Types.ObjectId, userName = USER, month = 1) =>
       CategoryBudgetModel.create({
         categoryId: categoryId.toString(),
-        month: 1,
+        month,
         year: 2026,
         budgetAmount: 100,
         auditable: createAuditable(userName),
@@ -149,7 +150,7 @@ describe('deleteCategory', () => {
           await createExpenseDoc({ amount: 10, category });
           await createIncomeDoc({ amount: 10, category });
           await createBudget(category);
-          await createBudget(category);
+          await createBudget(category, USER, 2);
         },
         message:
           'La categoría tiene 1 gasto, 1 ingreso y 2 presupuestos; desactívala en lugar de borrarla',
