@@ -154,4 +154,81 @@ describe('deleteSavingProject', () => {
       status: 404,
     });
   });
+
+  describe('con movimientos', () => {
+    const createEntry = (projectId: Types.ObjectId, userName = USER) =>
+      SavingEntryModel.create({
+        projectId,
+        amount: 100,
+        date: new Date('2026-01-01'),
+        auditable: createAuditable(userName),
+      });
+
+    it.each([
+      {
+        uses: 'aportaciones',
+        create: async (project: Types.ObjectId) => {
+          await createEntry(project);
+          await createEntry(project);
+        },
+        usage: '2 aportaciones',
+      },
+      {
+        uses: 'un gasto',
+        create: async (project: Types.ObjectId) => {
+          const category = await createCategory();
+          await createExpenseDoc({ amount: 10, category: category._id, projectId: project });
+        },
+        usage: '1 gasto',
+      },
+      {
+        uses: 'de todo',
+        create: async (project: Types.ObjectId) => {
+          const category = await createCategory();
+          await createEntry(project);
+          await createExpenseDoc({ amount: 10, category: category._id, projectId: project });
+          await createExpenseDoc({ amount: 20, category: category._id, projectId: project });
+        },
+        usage: '1 aportación y 2 gastos',
+      },
+    ])('si tiene $uses responde 409 y no lo borra', async ({ create, usage }) => {
+      const project = await createSavingProject();
+      await create(project._id);
+
+      await expect(deleteSavingProject(project._id.toString(), USER)).rejects.toMatchObject({
+        status: 409,
+        message: `El proyecto de ahorro tiene ${usage}; márcalo como completado o pausado en lugar de borrarlo`,
+      });
+
+      expect(await findProject(project._id)).not.toBeNull();
+    });
+
+    it('no cuenta los movimientos de otro usuario', async () => {
+      const project = await createSavingProject();
+      const category = await createCategory('Comida', OTHER_USER);
+      await createEntry(project._id, OTHER_USER);
+      await createExpenseDoc({
+        amount: 10,
+        category: category._id,
+        projectId: project._id,
+        userName: OTHER_USER,
+      });
+
+      await deleteSavingProject(project._id.toString(), USER);
+
+      expect(await findProject(project._id)).toBeNull();
+    });
+
+    it('no cuenta los movimientos de otro proyecto', async () => {
+      const project = await createSavingProject();
+      const other = await createSavingProject();
+      const category = await createCategory();
+      await createEntry(other._id);
+      await createExpenseDoc({ amount: 10, category: category._id, projectId: other._id });
+
+      await deleteSavingProject(project._id.toString(), USER);
+
+      expect(await findProject(project._id)).toBeNull();
+    });
+  });
 });

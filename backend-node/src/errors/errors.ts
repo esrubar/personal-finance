@@ -23,3 +23,11 @@ export class NotFoundError extends HttpError {
     this.name = 'NotFoundError';
   }
 }
+
+/** La operación choca con el estado actual de los datos (409), p. ej. borrar algo que está en uso. */
+export class ConflictError extends HttpError {
+  constructor(message: string) {
+    super(409, message);
+    this.name = 'ConflictError';
+  }
+}

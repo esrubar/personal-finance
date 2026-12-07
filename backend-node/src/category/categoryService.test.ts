@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
 import { deleteCategory, updateCategory } from './categoryService';
 import { CategoryModel } from './categoryModel';
-import { OTHER_USER, USER, createCategory } from '../../test/helpers';
+import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
+import { createAuditable } from '../auditable/auditableService';
+import {
+  OTHER_USER,
+  USER,
+  createCategory,
+  createExpenseDoc,
+  createIncomeDoc,
+} from '../../test/helpers';
 
 const findCategory = (id: Types.ObjectId) => CategoryModel.findById(id).lean();
 
@@ -103,6 +111,80 @@ describe('deleteCategory', () => {
   it('responde 404 si la categoría no existe', async () => {
     await expect(deleteCategory(new Types.ObjectId().toString(), USER)).rejects.toMatchObject({
       status: 404,
+    });
+  });
+
+  describe('con movimientos', () => {
+    const createBudget = (categoryId: Types.ObjectId, userName = USER) =>
+      CategoryBudgetModel.create({
+        categoryId: categoryId.toString(),
+        month: 1,
+        year: 2026,
+        budgetAmount: 100,
+        auditable: createAuditable(userName),
+      });
+
+    it.each([
+      {
+        uses: 'gastos',
+        create: async (category: Types.ObjectId) => {
+          await createExpenseDoc({ amount: 10, category });
+          await createExpenseDoc({ amount: 20, category });
+        },
+        message: 'La categoría tiene 2 gastos; desactívala en lugar de borrarla',
+      },
+      {
+        uses: 'un ingreso',
+        create: (category: Types.ObjectId) => createIncomeDoc({ amount: 10, category }),
+        message: 'La categoría tiene 1 ingreso; desactívala en lugar de borrarla',
+      },
+      {
+        uses: 'un presupuesto',
+        create: (category: Types.ObjectId) => createBudget(category),
+        message: 'La categoría tiene 1 presupuesto; desactívala en lugar de borrarla',
+      },
+      {
+        uses: 'de todo',
+        create: async (category: Types.ObjectId) => {
+          await createExpenseDoc({ amount: 10, category });
+          await createIncomeDoc({ amount: 10, category });
+          await createBudget(category);
+          await createBudget(category);
+        },
+        message:
+          'La categoría tiene 1 gasto, 1 ingreso y 2 presupuestos; desactívala en lugar de borrarla',
+      },
+    ])('si tiene $uses responde 409 y no la borra', async ({ create, message }) => {
+      const category = await createCategory();
+      await create(category._id);
+
+      await expect(deleteCategory(category._id.toString(), USER)).rejects.toMatchObject({
+        status: 409,
+        message,
+      });
+
+      expect(await findCategory(category._id)).not.toBeNull();
+    });
+
+    it('no cuenta los movimientos de otro usuario', async () => {
+      const category = await createCategory();
+      await createExpenseDoc({ amount: 10, category: category._id, userName: OTHER_USER });
+      await createBudget(category._id, OTHER_USER);
+
+      await deleteCategory(category._id.toString(), USER);
+
+      expect(await findCategory(category._id)).toBeNull();
+    });
+
+    it('no cuenta los movimientos de otra categoría', async () => {
+      const category = await createCategory('Comida');
+      const other = await createCategory('Ocio');
+      await createExpenseDoc({ amount: 10, category: other._id });
+      await createBudget(other._id);
+
+      await deleteCategory(category._id.toString(), USER);
+
+      expect(await findCategory(category._id)).toBeNull();
     });
   });
 });

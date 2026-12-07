@@ -4,7 +4,8 @@ import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectWithEntries } from './savingProject';
 import { ExpenseModel } from '../expense/expenseModel';
 import { SavingEntryDto } from '../savingEntry/savingEntry';
-import { ForbiddenError, NotFoundError } from '../errors/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
+import { describeCounts } from '../utils/countSummary';
 
 export const createSavingProject = async (data: any, userName: string) => {
   const savingProjectData = {
@@ -47,8 +48,28 @@ export const updateSavingProject = async (id: string, data: any, userName: strin
   return savingProject;
 };
 
+/**
+ * Borra un proyecto de ahorro propio. Si alguna aportación o gasto del usuario lo usa, no lo borra
+ * y responde 409: se dejarían movimientos huérfanos. En su lugar hay que cambiarle el estado.
+ */
 export const deleteSavingProject = async (id: string, userName: string) => {
   const savingProject = await findOwnSavingProject(id, userName);
+
+  const filter = { 'auditable.createdBy': userName, projectId: savingProject._id };
+  const [entries, expenses] = await Promise.all([
+    SavingEntryModel.countDocuments(filter),
+    ExpenseModel.countDocuments(filter),
+  ]);
+  const usage = describeCounts([
+    { count: entries, singular: 'aportación', plural: 'aportaciones' },
+    { count: expenses, singular: 'gasto', plural: 'gastos' },
+  ]);
+  if (usage) {
+    throw new ConflictError(
+      `El proyecto de ahorro tiene ${usage}; márcalo como completado o pausado en lugar de borrarlo`,
+    );
+  }
+
   await savingProject.deleteOne();
 };
 

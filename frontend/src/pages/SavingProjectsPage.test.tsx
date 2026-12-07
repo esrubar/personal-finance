@@ -140,16 +140,31 @@ describe('SavingProjectsPage', () => {
       expect(success).toHaveBeenCalled();
     });
 
-    it('si falla muestra el error y no vuelve a pedir la lista', async () => {
+    it('si tiene movimientos muestra el mensaje del backend y no vuelve a pedir la lista', async () => {
+      const reason =
+        'El proyecto de ahorro tiene 2 aportaciones; márcalo como completado o pausado en lugar de borrarlo';
       const error = vi.spyOn(message, 'error').mockReturnValue(undefined as never);
-      deleteSavingProject.mockRejectedValue(new Error('Sin permisos'));
+      const success = vi.spyOn(message, 'success').mockReturnValue(undefined as never);
+      deleteSavingProject.mockRejectedValue(new Error(reason));
       renderPage();
 
       clickDelete('Coche');
       await answerConfirm('Yes');
 
-      await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
+      await waitFor(() => expect(error).toHaveBeenCalledWith(reason));
+      expect(success).not.toHaveBeenCalled();
       expect(useSavingProjects).toHaveBeenLastCalledWith(0);
+    });
+
+    it('si el error no trae mensaje muestra uno genérico', async () => {
+      const error = vi.spyOn(message, 'error').mockReturnValue(undefined as never);
+      deleteSavingProject.mockRejectedValue('fallo');
+      renderPage();
+
+      clickDelete('Coche');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(error).toHaveBeenCalledWith('No se ha podido borrar el proyecto'));
     });
   });
 });
