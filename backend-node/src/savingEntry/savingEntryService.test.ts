@@ -129,6 +129,52 @@ describe('savingEntryService', () => {
       expect((await findEntry(entry._id))?.auditable.createdBy).toBe(USER);
     });
 
+    it.each([
+      ['mal formado', 'no-es-un-id'],
+      ['con un objeto', { $ne: null }],
+    ])('createSavingEntry rechaza un proyecto %s', async (_, projectId) => {
+      await expect(createSavingEntry({ amount: 50, projectId }, USER)).rejects.toMatchObject({
+        status: 400,
+        message: 'El proyecto de ahorro no existe',
+      });
+
+      expect(await SavingEntryModel.countDocuments()).toBe(0);
+    });
+
+    it('createSavingEntry ignora el _id que envía el cliente y no pisa otra aportación', async () => {
+      const foreign = await createSavingProject(100, OTHER_USER);
+      const existing = await createSavingEntry({ amount: 50, projectId: foreign._id }, OTHER_USER);
+      const project = await createSavingProject(100);
+
+      const entry = await createSavingEntry(
+        { amount: 10, projectId: project._id, _id: existing._id, extra: 'x' },
+        USER,
+      );
+
+      expect(entry._id.toString()).not.toBe(existing._id.toString());
+      expect(await findEntry(existing._id)).toMatchObject({
+        amount: 50,
+        auditable: { createdBy: OTHER_USER },
+      });
+      expect(await findEntry(entry._id)).not.toHaveProperty('extra');
+    });
+
+    it('updateSavingEntry solo cambia los campos permitidos', async () => {
+      const project = await createSavingProject(100);
+      const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+
+      await updateSavingEntry(
+        entry._id.toString(),
+        { note: 'Nueva', _id: new Types.ObjectId(), extra: 'x' },
+        USER,
+      );
+
+      const stored = await findEntry(entry._id);
+      expect(stored).toMatchObject({ amount: 50, note: 'Nueva' });
+      expect(stored).not.toHaveProperty('extra');
+      expect(await projectAmount(project._id)).toBe(150);
+    });
+
     it('updateSavingEntry rechaza una aportación de otro usuario y no cambia nada', async () => {
       const foreign = await createSavingProject(100, OTHER_USER);
       const entry = await createSavingEntry({ amount: 50, projectId: foreign._id }, OTHER_USER);

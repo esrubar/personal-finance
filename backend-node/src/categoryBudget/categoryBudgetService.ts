@@ -1,14 +1,19 @@
-import { createAuditable, omitAuditable } from '../auditable/auditableService';
+import { createAuditable } from '../auditable/auditableService';
 import { CategoryBudgetDTO } from './categoryBudgetDTO';
 import { CategoryModel } from '../category/categoryModel';
 import { CategoryBudgetModel } from './categoryBudgetModel';
+import { assertOwnCategory } from '../category/categoryOwnership';
 
+/** Crea un presupuesto con los campos permitidos; la categoría tiene que ser del usuario. */
 export const create = async (data: any, userName: string) => {
-  const categoryBudgetData = {
-    ...omitAuditable(data),
+  const categoryId = await assertOwnCategory(data.categoryId, userName);
+  return await CategoryBudgetModel.create({
+    categoryId,
+    month: data.month,
+    year: data.year,
+    budgetAmount: data.budgetAmount,
     auditable: createAuditable(userName),
-  };
-  return await CategoryBudgetModel.create(categoryBudgetData);
+  });
 };
 
 export const getAll = async (userName: string): Promise<CategoryBudgetDTO[]> => {
