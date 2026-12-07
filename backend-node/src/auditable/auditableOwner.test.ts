@@ -11,7 +11,12 @@ import { createIncome, createIncomes, updateIncome } from '../income/incomeServi
 import { IncomeModel } from '../income/incomeModel';
 import { createSavingProject } from '../savingProject/savingProjectService';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
-import { OTHER_USER, USER, createIncomeDoc } from '../../test/helpers';
+import {
+  OTHER_USER,
+  USER,
+  createCategory as createCategoryDoc,
+  createIncomeDoc,
+} from '../../test/helpers';
 
 /** Intento del cliente de poner los datos a nombre de otro usuario. */
 const forged = {
@@ -51,13 +56,17 @@ describe('las altas ignoran el auditable que envía el cliente', () => {
     expect(await CategoryBudgetModel.findOne().lean()).toMatchObject(ownAuditable);
   });
 
+  /** Las altas de gastos exigen una categoría propia. */
+  const ownCategory = async () => (await createCategoryDoc())._id.toString();
+
   it('createExpense', async () => {
-    await createExpense({ ...movement, category }, USER);
+    await createExpense({ ...movement, category: await ownCategory() }, USER);
     expect(await ExpenseModel.findOne().lean()).toMatchObject(ownAuditable);
   });
 
   it('createExpenses', async () => {
-    await createExpenses([{ ...movement, category: { _id: category } }] as any, USER);
+    const own = { _id: await ownCategory() };
+    await createExpenses([{ ...movement, category: own }] as any, USER);
     expect(await ExpenseModel.findOne().lean()).toMatchObject(ownAuditable);
   });
 
