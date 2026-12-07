@@ -36,14 +36,19 @@ describe('useLogin', () => {
     expect(setIsAuthenticated).toHaveBeenCalledWith(true);
   });
 
-  it('no toca la sesión si falla', async () => {
-    vi.mocked(loginDataSource.login).mockRejectedValue(new Error('401'));
+  it('si falla, no toca la sesión y deja el mensaje del backend en error', async () => {
+    vi.mocked(loginDataSource.login).mockRejectedValue(
+      new Error('Usuario o contraseña incorrectos')
+    );
     const { result } = renderHook(() => useLogin());
 
     await act(async () => {
-      await expect(result.current.login(credentials)).rejects.toThrow('401');
+      await expect(result.current.login(credentials)).rejects.toThrow(
+        'Usuario o contraseña incorrectos'
+      );
     });
 
+    expect(result.current.error?.message).toBe('Usuario o contraseña incorrectos');
     expect(setUser).not.toHaveBeenCalled();
     expect(setIsAuthenticated).not.toHaveBeenCalled();
   });

@@ -10,15 +10,8 @@ const instance = axios.create({
   },
 });
 
-/**
- * Mensaje de error que envía el backend: `{ message }` o, en `/login` y `/register`, texto plano.
- * El texto solo vale en errores 4xx y si no es HTML: lo demás son páginas de error del servidor.
- */
-const getBackendMessage = ({ data, status }: AxiosResponse<unknown>): string | undefined => {
-  if (typeof data === 'string') {
-    const text = data.trim();
-    return status < 500 && !text.startsWith('<') ? text : undefined;
-  }
+/** Mensaje de error que envía el backend en `{ message }`; cualquier otro cuerpo se ignora. */
+const getBackendMessage = ({ data }: AxiosResponse<unknown>): string | undefined => {
   const message = (data as { message?: unknown } | null | undefined)?.message;
   return typeof message === 'string' ? message : undefined;
 };
