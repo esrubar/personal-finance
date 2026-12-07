@@ -17,6 +17,13 @@ const CategoryBudgetSchema = new mongoose.Schema({
   },
 });
 
+// Un único presupuesto por usuario, categoría y mes. Si se repite, MongoDB lanza un error de clave
+// duplicada que el service traduce a 409.
+CategoryBudgetSchema.index(
+  { 'auditable.createdBy': 1, categoryId: 1, year: 1, month: 1 },
+  { unique: true },
+);
+
 // Model (hot-reload safe)
 export const CategoryBudgetModel: Model<CategoryBudget> =
   mongoose.models.CategoryBudget ??

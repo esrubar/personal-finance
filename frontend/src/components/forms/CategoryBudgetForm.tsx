@@ -1,11 +1,15 @@
 import React, { useEffect } from 'react';
 import { Form, InputNumber, Select, Button, message, Row, Col } from 'antd';
-import { useCreateCategoryBudget } from '../../hooks/useCategoryBudgetMutations';
+import {
+  useCreateCategoryBudget,
+  useUpdateCategoryBudget,
+} from '../../hooks/useCategoryBudgetMutations';
 import { useCategories } from '../../hooks/useCategories';
 import type { Category } from '../../models/category';
+import type { CategoryBudget } from '../../models/categoryBudget';
 
 interface CategoryBudgetFormProps {
-  initialData?: any;
+  initialData?: CategoryBudget;
   onSuccess?: () => void;
 }
 
@@ -16,6 +20,7 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
   const [form] = Form.useForm();
   const { categories } = useCategories();
   const { createCategoryBudget } = useCreateCategoryBudget();
+  const { updateCategoryBudget } = useUpdateCategoryBudget();
 
   useEffect(() => {
     if (initialData) {
@@ -25,16 +30,22 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
     }
   }, [initialData, form]);
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: CategoryBudget) => {
     try {
-      await createCategoryBudget(values);
-
-      message.success('Budget saved successfully');
+      // Solo se envían los campos del formulario: el backend ignora el resto
+      if (initialData?._id) {
+        await updateCategoryBudget(initialData._id, values);
+        message.success('Budget updated successfully');
+      } else {
+        await createCategoryBudget(values);
+        message.success('Budget saved successfully');
+      }
 
       if (onSuccess) onSuccess();
       if (!initialData) form.resetFields();
-    } catch (err: any) {
-      message.error(err.message || 'Error saving category budget');
+    } catch (err) {
+      // El mensaje del backend (p. ej. el 409 por duplicado) llega en err.message
+      message.error((err as Error).message || 'Error saving category budget');
     }
   };
 
