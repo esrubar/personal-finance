@@ -1,8 +1,32 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
-import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, updateAuditable } from '../auditable/auditableService';
 import { adjustProjectBalance } from '../savingProject/projectBalance';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { SavingEntryModel } from './savingEntryModel';
+import { SavingEntry } from './savingEntry';
+
+type SavingEntryInput = Partial<Pick<SavingEntry, 'amount' | 'note' | 'date' | 'projectId'>>;
+
+/**
+ * Campos de una aportación que puede enviar el cliente (lista blanca). El resto (`_id`,
+ * `auditable`...) los pone el servidor. Que el proyecto sea del usuario lo comprueba
+ * `creditProject`; aquí solo se rechaza un id mal formado.
+ */
+const pickSavingEntryFields = (data: any): SavingEntryInput => {
+  const fields: SavingEntryInput = {};
+  if (data.amount !== undefined) fields.amount = data.amount;
+  if (data.note !== undefined) fields.note = data.note;
+  if (data.date !== undefined) fields.date = data.date;
+  if (data.projectId !== undefined) {
+    const { projectId } = data;
+    const isValid =
+      (typeof projectId === 'string' || projectId instanceof Types.ObjectId) &&
+      Types.ObjectId.isValid(projectId);
+    if (!isValid) throw new BadRequestError('El proyecto de ahorro no existe');
+    fields.projectId = new Types.ObjectId(projectId);
+  }
+  return fields;
+};
 
 /** Suma una aportación al saldo de su proyecto; falla si el proyecto no es válido. */
 const creditProject = async (
@@ -30,7 +54,7 @@ const findOwnSavingEntry = async (id: string, userName: string, session: ClientS
 export const createSavingEntry = async (data: any, userName: string) =>
   mongoose.connection.transaction(async (session) => {
     const [entry] = await SavingEntryModel.create(
-      [{ ...omitAuditable(data), auditable: createAuditable(userName) }],
+      [{ ...pickSavingEntryFields(data), auditable: createAuditable(userName) }],
       { session },
     );
 
@@ -58,9 +82,8 @@ export const updateSavingEntry = async (id: string, data: any, userName: string)
     const oldProjectId = entry.projectId;
     const oldAmount = entry.amount;
 
-    // Campos de control: no se aceptan del cliente
-    const { _id, auditable, ...changes } = data;
-    Object.assign(entry, changes);
+    // Solo los campos permitidos: los de control no se aceptan del cliente
+    entry.set(pickSavingEntryFields(data));
     Object.assign(entry.auditable, updateAuditable(entry.auditable, userName));
     await entry.save({ session });
 

@@ -37,9 +37,8 @@ describe('omitAuditable', () => {
 });
 
 describe('las altas ignoran el auditable que envía el cliente', () => {
-  const category = new Types.ObjectId().toString();
   const movement = { amount: 10, transactionDate: new Date(), ...forged };
-  /** Las altas de gastos e ingresos exigen una categoría propia. */
+  /** Las altas de gastos, ingresos y presupuestos exigen una categoría propia. */
   const ownCategory = async () => (await createCategoryDoc())._id.toString();
 
   it('createCategory', async () => {
@@ -53,7 +52,7 @@ describe('las altas ignoran el auditable que envía el cliente', () => {
   });
 
   it('createCategoryBudget', async () => {
-    const budget = { categoryId: category, month: 1, year: 2026, budgetAmount: 100 };
+    const budget = { categoryId: await ownCategory(), month: 1, year: 2026, budgetAmount: 100 };
     await createCategoryBudget({ ...budget, ...forged }, USER);
     expect(await CategoryBudgetModel.findOne().lean()).toMatchObject(ownAuditable);
   });
