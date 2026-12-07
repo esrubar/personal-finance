@@ -1,7 +1,11 @@
 import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
 import { CategoryModel } from './categoryModel';
 import { CategoryDocument } from './category';
-import { ForbiddenError, NotFoundError } from '../errors/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
+import { ExpenseModel } from '../expense/expenseModel';
+import { IncomeModel } from '../income/incomeModel';
+import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
+import { describeCounts } from '../utils/countSummary';
 
 export const createCategory = async (data: any, userName: string): Promise<CategoryDocument> => {
   const categoryData = {
@@ -49,7 +53,28 @@ export const updateCategory = async (id: string, data: any, userName: string) =>
   return category;
 };
 
+/**
+ * Borra una categoría propia. Si algún gasto, ingreso o presupuesto del usuario la usa, no la
+ * borra y responde 409: se dejarían movimientos huérfanos. En su lugar hay que desactivarla.
+ */
 export const deleteCategory = async (id: string, userName: string) => {
   const category = await findOwnCategory(id, userName);
+
+  const owner = { 'auditable.createdBy': userName };
+  const [expenses, incomes, budgets] = await Promise.all([
+    ExpenseModel.countDocuments({ ...owner, category: category._id }),
+    IncomeModel.countDocuments({ ...owner, category: category._id }),
+    // En los presupuestos `categoryId` se guarda como texto
+    CategoryBudgetModel.countDocuments({ ...owner, categoryId: category._id.toString() }),
+  ]);
+  const usage = describeCounts([
+    { count: expenses, singular: 'gasto', plural: 'gastos' },
+    { count: incomes, singular: 'ingreso', plural: 'ingresos' },
+    { count: budgets, singular: 'presupuesto', plural: 'presupuestos' },
+  ]);
+  if (usage) {
+    throw new ConflictError(`La categoría tiene ${usage}; desactívala en lugar de borrarla`);
+  }
+
   await category.deleteOne();
 };

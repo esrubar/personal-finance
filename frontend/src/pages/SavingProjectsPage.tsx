@@ -92,10 +92,11 @@ export const SavingProjectsPage: React.FC = () => {
   const handleDelete = async (id: string) => {
     try {
       await deleteSavingProject(id);
-      message.success('Project deleted successfully');
+      message.success('Proyecto borrado');
       setRefreshKey((prev) => prev + 1);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Error deleting project');
+      // Si el proyecto tiene movimientos, el backend explica por qué no se puede borrar
+      message.error(err instanceof Error ? err.message : 'No se ha podido borrar el proyecto');
     }
   };
 

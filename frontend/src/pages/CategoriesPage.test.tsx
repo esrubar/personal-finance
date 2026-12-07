@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { message } from 'antd';
 import { CategoriesPage } from './CategoriesPage';
 import { useCategories } from '../hooks/useCategories';
 import { useDeleteCategory } from '../hooks/useCategoryMutations';
 import type { Category } from '../models/category';
+import { answerConfirm, clickDelete } from '../test/confirmDelete';
 
 vi.mock('../hooks/useCategories');
 vi.mock('../hooks/useCategoryMutations');
@@ -111,5 +113,58 @@ describe('CategoriesPage', () => {
     renderPage('/categories?page=2&type=expense');
 
     expect(visibleNames()).toEqual(['Categoría 11', 'Categoría 12']);
+  });
+
+  describe('borrado', () => {
+    const deleteCategory = vi.fn();
+
+    beforeEach(() => {
+      deleteCategory.mockReset().mockResolvedValue(undefined);
+      vi.mocked(useDeleteCategory).mockReturnValue({
+        deleteCategory,
+        loading: false,
+        error: null,
+      });
+    });
+
+    it('borra al confirmar y vuelve a pedir la lista', async () => {
+      const success = vi.spyOn(message, 'success').mockReturnValue(undefined as never);
+      renderPage();
+
+      clickDelete('Comida');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(useCategories).toHaveBeenLastCalledWith(1));
+      expect(deleteCategory).toHaveBeenCalledWith('c2');
+      expect(success).toHaveBeenCalledWith('Categoría borrada');
+    });
+
+    it('si tiene movimientos muestra el mensaje del backend y no vuelve a pedir la lista', async () => {
+      const reason = 'La categoría tiene 3 gastos; desactívala en lugar de borrarla';
+      const error = vi.spyOn(message, 'error').mockReturnValue(undefined as never);
+      const success = vi.spyOn(message, 'success').mockReturnValue(undefined as never);
+      deleteCategory.mockRejectedValue(new Error(reason));
+      renderPage();
+
+      clickDelete('Comida');
+      await answerConfirm('Yes');
+
+      await waitFor(() => expect(error).toHaveBeenCalledWith(reason));
+      expect(success).not.toHaveBeenCalled();
+      expect(useCategories).toHaveBeenLastCalledWith(0);
+    });
+
+    it('si el error no trae mensaje muestra uno genérico', async () => {
+      const error = vi.spyOn(message, 'error').mockReturnValue(undefined as never);
+      deleteCategory.mockRejectedValue('fallo');
+      renderPage();
+
+      clickDelete('Comida');
+      await answerConfirm('Yes');
+
+      await waitFor(() =>
+        expect(error).toHaveBeenCalledWith('No se ha podido borrar la categoría')
+      );
+    });
   });
 });

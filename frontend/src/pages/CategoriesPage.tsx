@@ -108,10 +108,11 @@ export const CategoriesPage: React.FC = () => {
   const handleDelete = async (id: string) => {
     try {
       await deleteCategory(id);
-      message.success('Category deleted successfully');
+      message.success('Categoría borrada');
       setRefreshKey((prev) => prev + 1);
-    } catch (err: any) {
-      message.error(err.message || 'Error deleting category');
+    } catch (err) {
+      // Si la categoría tiene movimientos, el backend explica por qué no se puede borrar
+      message.error(err instanceof Error ? err.message : 'No se ha podido borrar la categoría');
     }
   };
 
@@ -187,7 +188,7 @@ export const CategoriesPage: React.FC = () => {
           <Tooltip title="Delete">
             <Popconfirm
               title="Delete category?"
-              description="This will affect associated transactions."
+              description="Categories with transactions or budgets cannot be deleted."
               onConfirm={() => handleDelete(record._id!)}
               okText="Yes"
               cancelText="No"
