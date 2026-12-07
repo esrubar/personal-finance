@@ -56,11 +56,15 @@ describe('MonthlyPlanPage', () => {
   const saveMonthPlan = vi.fn();
   const success = vi.spyOn(message, 'success');
   const error = vi.spyOn(message, 'error');
+  const info = vi.spyOn(message, 'info');
+  const warning = vi.spyOn(message, 'warning');
 
   beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     success.mockReset().mockReturnValue(undefined as never);
     error.mockReset().mockReturnValue(undefined as never);
+    info.mockReset().mockReturnValue(undefined as never);
+    warning.mockReset().mockReturnValue(undefined as never);
     saveMonthPlan.mockReset().mockResolvedValue([]);
 
     vi.mocked(useEnabledCategories).mockReturnValue({
@@ -102,6 +106,30 @@ describe('MonthlyPlanPage', () => {
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('El proyecto de ahorro no existe'));
     expect(success).not.toHaveBeenCalled();
+  });
+
+  it('al copiar el mes anterior carga sus líneas y lo avisa', () => {
+    render(<MonthlyPlanPage />);
+
+    fireEvent.click(screen.getByText('Copy Last Month'));
+
+    expect(screen.getByDisplayValue('300')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('100')).toBeInTheDocument();
+    expect(info).toHaveBeenCalledWith(
+      'Mes anterior cargado. Ajusta el mes y el año si hace falta.'
+    );
+    expect(warning).not.toHaveBeenCalled();
+  });
+
+  it('al copiar sin plan del mes anterior avisa y no cambia el formulario', () => {
+    vi.mocked(usePreviousPlanning).mockReturnValue({ previousPlanning: [], ...idle });
+    render(<MonthlyPlanPage />);
+
+    fireEvent.click(screen.getByText('Copy Last Month'));
+
+    expect(warning).toHaveBeenCalledWith('No hay planificación del mes anterior');
+    expect(info).not.toHaveBeenCalled();
+    expect(screen.queryByDisplayValue('300')).not.toBeInTheDocument();
   });
 
   it('si el mes no tiene plan, el formulario está vacío y sin aviso', () => {

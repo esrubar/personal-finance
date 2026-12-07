@@ -104,11 +104,12 @@ export const MonthlyPlanPage = () => {
 
   const getLastMonthPlanning = () => {
     if (!previousPlanning || previousPlanning.length === 0) {
-      return console.log('No previous planning found');
+      message.warning('No hay planificación del mes anterior');
+      return;
     }
 
     setPlanItems(toPlanItems(previousPlanning));
-    console.log('Previous month loaded! Update month/year if needed.');
+    message.info('Mes anterior cargado. Ajusta el mes y el año si hace falta.');
   };
 
   const addItem = (type: PlanItemType) => {
