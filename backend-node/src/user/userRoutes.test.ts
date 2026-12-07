@@ -65,6 +65,16 @@ describe('/api/users', () => {
     expect(await storedPassword()).toBe(before);
   });
 
+  it('no permite crear usuarios: solo se crean con /register, que cifra la contraseña', async () => {
+    const res = await request(app)
+      .post('/api/users')
+      .set('Cookie', admin)
+      .send({ name: 'dave', password: 'secreta' });
+
+    expect(res.status).toBe(404);
+    expect(await UserModel.countDocuments({ name: 'dave' })).toBe(0);
+  });
+
   it('solo puede acceder un administrador', async () => {
     const res = await request(app).get('/api/users').set('Cookie', authCookie('carol'));
 

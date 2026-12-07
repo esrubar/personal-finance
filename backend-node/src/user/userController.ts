@@ -1,11 +1,6 @@
 import { Request, Response } from 'express';
 import * as userService from './userService';
 
-export const create = async (req: Request, res: Response) => {
-  const user = await userService.createUser(req.body);
-  res.status(201).json(user);
-};
-
 export const getAll = async (req: Request, res: Response) => {
   const users = await userService.getUsers();
   res.json(users);
