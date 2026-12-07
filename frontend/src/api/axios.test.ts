@@ -1,5 +1,5 @@
 import axios, { AxiosError, CanceledError, type InternalAxiosRequestConfig } from 'axios';
-import api from './axios';
+import api, { onSessionExpired } from './axios';
 
 /** Adaptador que responde con un error HTTP y el cuerpo en bruto, sin hacer peticiones reales. */
 const failWith = (status: number, body: string) => async (config: InternalAxiosRequestConfig) => {
@@ -83,5 +83,70 @@ describe('mensajes de error de la API', () => {
     });
 
     expect(data).toEqual({ message: 'ok' });
+  });
+});
+
+describe('aviso de sesión caducada', () => {
+  const handler = vi.fn();
+  let unsubscribe: () => void;
+
+  beforeEach(() => {
+    handler.mockClear();
+    unsubscribe = onSessionExpired(handler);
+  });
+
+  afterEach(() => unsubscribe());
+
+  const request = (url: string, status: number) =>
+    api.get(url, { adapter: failWith(status, '{"message":"Token inválido"}') }).catch(() => {});
+
+  it('avisa ante un 401 de cualquier petición de datos', async () => {
+    await request('/api/expenses', 401);
+    await request('/api/overview?month=1', 401);
+
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it('el 401 se sigue rechazando con el mensaje del backend', async () => {
+    expect(await getError(401, '{"message":"Token inválido"}')).toMatchObject({
+      message: 'Token inválido',
+      response: { status: 401 },
+    });
+  });
+
+  it.each(['/login', '/api/auth/me'])('no avisa ante un 401 de %s', async (url) => {
+    await request(url, 401);
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it.each([403, 404, 500])('no avisa ante un %i', async (status) => {
+    await request('/api/expenses', status);
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('no avisa ante un error de red', async () => {
+    const networkError = new AxiosError('Network Error', AxiosError.ERR_NETWORK);
+    await api.get('/api/expenses', { adapter: () => Promise.reject(networkError) }).catch(() => {});
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('deja de avisar cuando se quita la función registrada', async () => {
+    unsubscribe();
+    await request('/api/expenses', 401);
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('quitar una función ya sustituida no quita la nueva', async () => {
+    const other = vi.fn();
+    const unsubscribeOther = onSessionExpired(other);
+    unsubscribe();
+    await request('/api/expenses', 401);
+
+    expect(other).toHaveBeenCalledOnce();
+    unsubscribeOther();
   });
 });

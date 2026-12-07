@@ -1,4 +1,6 @@
-import React, { createContext, useState, useEffect, type ReactNode } from 'react';
+import React, { createContext, useState, useEffect, useRef, type ReactNode } from 'react';
+import { message } from 'antd';
+import { onSessionExpired } from '../api/axios';
 import * as loginDataSource from '../data/loginDataSource.ts';
 import type { MinimalUser } from '../models/user';
 
@@ -30,6 +32,25 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     initAuth();
   }, []);
+
+  // Copia del estado que el aviso de sesión caducada puede leer y cambiar en el momento, sin
+  // esperar a un render: así, si fallan varias peticiones a la vez, solo la primera cierra la sesión.
+  const isAuthenticatedRef = useRef(isAuthenticated);
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        if (!isAuthenticatedRef.current) return;
+        isAuthenticatedRef.current = false;
+        setUser(null);
+        setIsAuthenticated(false); // PrivateRoute redirige al login
+        message.info('Tu sesión ha caducado');
+      }),
+    []
+  );
 
   return (
     <AuthContext.Provider value={{ user, isAuthenticated, setUser, setIsAuthenticated }}>
