@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Typography, Upload, Button, Row, Col, Space, type UploadProps } from 'antd';
+import { Card, Typography, Upload, Button, Row, Col, Space, message, type UploadProps } from 'antd';
 import { UploadOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import type { BankTransaction } from '../models/bankTransaction';
 import { TransactionTable } from '../components/TransactionTable';
@@ -10,12 +10,20 @@ import { createIncomeFromTransaction, type Income } from '../models/income';
 import { createExpenseFromTransaction, type Expense } from '../models/expense';
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
+import { toError } from '../utils/toError';
 
 const { Title, Text } = Typography;
+
+/** Mensaje del error; los de la API ya traen el del backend (ver `api/axios.ts`). */
+const getErrorMessage = (err: unknown, fallback: string): string =>
+  toError(err).message || fallback;
 
 export const BankTransactionsPage: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [transactions, setTransactions] = useState<BankTransaction[]>([]);
+  // Gastos ya guardados cuyos ingresos siguen pendientes (ver `handleSave`)
+  const [savedExpenses, setSavedExpenses] = useState<BankTransaction[]>([]);
+  const [saving, setSaving] = useState(false);
   const { fetchTransactions } = useImportTransaction();
   const { createExpenses } = useCreateExpenses();
   const { createIncomes } = useCreateIncomes();
@@ -27,9 +35,16 @@ export const BankTransactionsPage: React.FC = () => {
 
     const formData = new FormData();
     formData.append('file', file);
-    const importedTransactions = await fetchTransactions(formData);
-    setFile(null);
-    if (importedTransactions) setTransactions(importedTransactions);
+    try {
+      const importedTransactions = await fetchTransactions(formData);
+      setFile(null);
+      if (importedTransactions) {
+        setTransactions(importedTransactions);
+        setSavedExpenses([]);
+      }
+    } catch (err) {
+      message.error(getErrorMessage(err, 'Error al procesar el fichero'));
+    }
   };
 
   const uploadProps: UploadProps = {
@@ -66,10 +81,31 @@ export const BankTransactionsPage: React.FC = () => {
       }
     }
 
-    if (expenses.length > 0) await createExpenses(expenses);
-    if (incomes.length > 0) await createIncomes(incomes);
+    let expensesSaved = false;
+    setSaving(true);
+    try {
+      if (expenses.length > 0) {
+        await createExpenses(expenses);
+        expensesSaved = true;
+        // Se quitan ya de la tabla: si fallan los ingresos, al reintentar no se duplican. El
+        // backend guarda su `tempId`, así que los ingresos pendientes se pueden seguir vinculando.
+        const sentExpenses = transactions.filter((t) => t.type === 'expense');
+        const sentIds = new Set(sentExpenses.map((t) => t.tempId));
+        setSavedExpenses((prev) => [...prev, ...sentExpenses]);
+        setTransactions((prev) => prev.filter((t) => !sentIds.has(t.tempId)));
+      }
+      if (incomes.length > 0) await createIncomes(incomes);
 
-    setTransactions([]);
+      setTransactions([]);
+      setSavedExpenses([]);
+    } catch (err) {
+      const detail = getErrorMessage(err, 'Error al guardar los movimientos');
+      message.error(
+        expensesSaved ? `Los gastos se han guardado, pero los ingresos no: ${detail}` : detail
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const hasTransactions = transactions.length > 0;
@@ -106,7 +142,7 @@ export const BankTransactionsPage: React.FC = () => {
             <Button
               type="primary"
               onClick={handleUpload}
-              disabled={!file}
+              disabled={!file || saving}
               size="large"
               style={styles.primaryBtn}
             >
@@ -132,6 +168,7 @@ export const BankTransactionsPage: React.FC = () => {
 
             <TransactionTable
               transactions={transactions}
+              savedExpenses={savedExpenses}
               categories={categories}
               savingProjects={savingProjects}
               onDelete={handleDelete}
@@ -147,6 +184,7 @@ export const BankTransactionsPage: React.FC = () => {
                 icon={<CheckCircleOutlined />}
                 size="large"
                 onClick={handleSave}
+                loading={saving}
                 style={styles.saveAllButton}
               >
                 Confirm & Commit All
