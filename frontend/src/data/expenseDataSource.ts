@@ -51,7 +51,9 @@ export const getMensualExpenses = async (
 };
 
 export const getExpensesByDescription = async (description: string): Promise<Expense[]> => {
-  const { data } = await axios.get<Expense[]>(`${API_URL}/byDescription/${description}`);
+  const { data } = await axios.get<Expense[]>(
+    `${API_URL}/byDescription/${encodeURIComponent(description)}`
+  );
   return data;
 };
 

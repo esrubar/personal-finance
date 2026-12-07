@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Types } from 'mongoose';
 import {
   createExpenses,
+  getExpensesByDescription,
   getFilteredExpenses,
   getMensualExpenses,
   getTotalAmountForMonth,
@@ -340,5 +341,48 @@ describe('getMensualExpenses en enero', () => {
     const result = await getMensualExpenses(1, 2026, USER);
 
     expect(result).toMatchObject([{ categoryName: 'Comida', totalAmount: 10 }]);
+  });
+});
+
+describe('getExpensesByDescription', () => {
+  const descriptionsOf = (expenses: { description?: string }[]) =>
+    expenses.map((e) => e.description).sort();
+
+  it('busca sin distinguir mayúsculas y solo entre los gastos del usuario', async () => {
+    const category = await createCategory();
+    await createExpenseDoc({ amount: 10, category: category._id, description: 'Cena en casa' });
+    await createExpenseDoc({ amount: 20, category: category._id, description: 'Gasolina' });
+    await createExpenseDoc({
+      amount: 30,
+      category: category._id,
+      description: 'Cena de otro',
+      userName: OTHER_USER,
+    });
+
+    const expenses = await getExpensesByDescription('cena', USER);
+
+    expect(descriptionsOf(expenses)).toEqual(['Cena en casa']);
+  });
+
+  it('busca los caracteres especiales de forma literal', async () => {
+    const category = await createCategory();
+    await createExpenseDoc({ amount: 10, category: category._id, description: 'Cena' });
+    await createExpenseDoc({ amount: 20, category: category._id, description: 'Pago .* raro' });
+    await createExpenseDoc({
+      amount: 30,
+      category: category._id,
+      description: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaab',
+    });
+    await createExpenseDoc({ amount: 40, category: category._id, description: 'Nota (a+)+' });
+
+    expect(descriptionsOf(await getExpensesByDescription('.*', USER))).toEqual(['Pago .* raro']);
+    expect(descriptionsOf(await getExpensesByDescription('(a+)+', USER))).toEqual(['Nota (a+)+']);
+    expect(await getExpensesByDescription('[', USER)).toEqual([]);
+  });
+
+  it('rechaza una búsqueda demasiado larga', async () => {
+    await expect(getExpensesByDescription('a'.repeat(101), USER)).rejects.toThrow(
+      'La búsqueda no puede superar 100 caracteres',
+    );
   });
 });

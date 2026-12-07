@@ -170,4 +170,26 @@ describe('/api/expenses', () => {
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.body).not.toHaveProperty('amount');
   });
+
+  it('GET /byDescription responde 400 si la búsqueda es demasiado larga', async () => {
+    const res = await request(app)
+      .get(`/api/expenses/byDescription/${'a'.repeat(101)}`)
+      .set('Cookie', authCookie(USER));
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain('100 caracteres');
+  });
+
+  it('GET /byDescription busca literalmente un texto con caracteres especiales', async () => {
+    const category = await createCategory();
+    await createExpenseDoc({ amount: 10, category: category._id, description: 'Cena' });
+    await createExpenseDoc({ amount: 20, category: category._id, description: 'Pago .* raro' });
+
+    const res = await request(app)
+      .get(`/api/expenses/byDescription/${encodeURIComponent('.*')}`)
+      .set('Cookie', authCookie(USER));
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((e: { description: string }) => e.description)).toEqual(['Pago .* raro']);
+  });
 });
