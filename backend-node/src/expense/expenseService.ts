@@ -5,8 +5,8 @@ import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
 import { mapToPaginatedExpense } from './expenseMapper';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import mongoose, { ClientSession, PipelineStage, Types } from 'mongoose';
-import { ListRange, oneOf, parseListQuery } from '../utils/list/listQuery';
-import { buildListMatch } from '../utils/list/listMatch';
+import { ListRange, MAX_SEARCH_LENGTH, oneOf, parseListQuery } from '../utils/list/listQuery';
+import { buildListMatch, escapeRegex } from '../utils/list/listMatch';
 import { paginatedAggregate } from '../utils/list/paginatedAggregate';
 import { ListResponse } from '../utils/list/listResponse';
 import { getMonthRange } from '../utils/dateUtils';
@@ -359,10 +359,16 @@ export const getTotalAmountForMonth = async (year: number, month: number) => {
 };
 
 export const getExpensesByDescription = async (description: string, userName: string) => {
-  const query: any = { 'auditable.createdBy': userName };
+  const text = description.trim();
+  if (text.length > MAX_SEARCH_LENGTH) {
+    throw new BadRequestError(`La búsqueda no puede superar ${MAX_SEARCH_LENGTH} caracteres`);
+  }
 
-  if (description) {
-    query.description = { $regex: description, $options: 'i' };
+  const query: Record<string, unknown> = { 'auditable.createdBy': userName };
+
+  // El texto se busca de forma literal: sin escapar, el usuario podría mandar una regex costosa.
+  if (text) {
+    query.description = { $regex: escapeRegex(text), $options: 'i' };
   }
 
   return ExpenseModel.find(query).populate('category', 'name').sort({ transactionDate: -1 }).lean();
