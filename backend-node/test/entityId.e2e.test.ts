@@ -37,10 +37,10 @@ describe('las respuestas identifican las entidades con _id', () => {
     expect(res.body).not.toHaveProperty('id');
   });
 
-  it('GET /api/monthlyPlan/:month/:year', async () => {
+  it('GET /api/monthlyPlan/:month/:year/previous', async () => {
     const budget = await createBudget();
 
-    const res = await get('/api/monthlyPlan/6/2026');
+    const res = await get('/api/monthlyPlan/6/2026/previous');
 
     expect(res.body).toEqual([
       { _id: budget._id.toString(), categoryId: budget.categoryId, amount: 100 },
