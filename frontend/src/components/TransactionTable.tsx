@@ -22,6 +22,8 @@ const { Paragraph, Text } = Typography;
 
 interface Props {
   transactions: BankTransaction[];
+  /** Gastos del extracto ya guardados: no salen en la tabla, pero se pueden vincular. */
+  savedExpenses: BankTransaction[];
   categories: Category[];
   savingProjects: SavingProject[];
   onChange: (value: any, record: BankTransaction, field: keyof BankTransaction) => void;
@@ -30,6 +32,7 @@ interface Props {
 
 export const TransactionTable: React.FC<Props> = ({
   transactions,
+  savedExpenses,
   categories,
   savingProjects,
   onChange,
@@ -58,14 +61,14 @@ export const TransactionTable: React.FC<Props> = ({
   };
 
   useEffect(() => {
-    const options = transactions
+    const options = [...savedExpenses, ...transactions]
       .filter((t) => t.type === 'expense')
       .map((item) => ({
         label: item.description,
         value: item.tempId,
       }));
     setSelectOptions(options);
-  }, [transactions]);
+  }, [transactions, savedExpenses]);
 
   const columns: ColumnsType<BankTransaction> = [
     {
@@ -156,8 +159,8 @@ export const TransactionTable: React.FC<Props> = ({
     },
     {
       title: 'Saving Target / Project',
-      dataIndex: 'linkedProjectId',
-      key: 'linkedProjectId',
+      dataIndex: 'projectId',
+      key: 'projectId',
       width: 180,
       render: (value, record) => {
         if (record.type === 'income')
