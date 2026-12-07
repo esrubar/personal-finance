@@ -79,7 +79,11 @@ export const TransactionTable: React.FC<Props> = ({
       render: (value, record) => (
         <Space orientation="vertical" size={4} style={styles.controlWrapper}>
           <InputNumber
-            style={record.type === 'expense' ? styles.inputExpense : styles.inputIncome}
+            style={styles.amountInput}
+            // En antd 6 el estilo del texto va en `styles.input`; `style` solo llega al contenedor
+            styles={{
+              input: record.type === 'expense' ? styles.amountExpense : styles.amountIncome,
+            }}
             value={value ?? undefined}
             onChange={(val) => onChange(val ?? null, record, 'amount')}
             formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
@@ -269,13 +273,14 @@ const styles = {
     width: '100%',
     minWidth: '112px',
   },
-  inputExpense: {
+  amountInput: {
     width: '100%',
+  },
+  amountExpense: {
     color: '#ff4d4f',
     fontWeight: 600,
   },
-  inputIncome: {
-    width: '100%',
+  amountIncome: {
     color: '#52c41a',
     fontWeight: 600,
   },

@@ -49,6 +49,17 @@ describe('TransactionTable', () => {
     expect(screen.getByText('Link saving goal')).toBeInTheDocument();
   });
 
+  it.each([
+    { type: 'expense' as const, color: 'rgb(255, 77, 79)' },
+    { type: 'income' as const, color: 'rgb(82, 196, 26)' },
+  ])('el importe de un $type se ve en su color y en negrita', ({ type, color }) => {
+    renderTable({ ...expense, type });
+
+    const amount = screen.getByDisplayValue('80');
+    expect(amount.style.color).toBe(color);
+    expect(amount.style.fontWeight).toBe('600');
+  });
+
   it('un ingreso vinculado a un gasto ya guardado muestra la descripción del gasto', () => {
     const income: BankTransaction = {
       ...expense,
