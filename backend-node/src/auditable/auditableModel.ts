@@ -2,7 +2,7 @@ export class Auditable {
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
-  updatedBy?: string;
+  updatedBy: string;
 
   /**
    *

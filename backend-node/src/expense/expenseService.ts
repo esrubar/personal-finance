@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { ExpenseModel } from './expenseModel';
-import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, updateAuditable } from '../auditable/auditableService';
 import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
 import { mapToPaginatedExpense } from './expenseMapper';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
@@ -16,6 +16,27 @@ import { IncomeModel } from '../income/incomeModel';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { adjustProjectBalance } from '../savingProject/projectBalance';
 import { calculateRealAmount } from './expenseBalance';
+import { Expense } from './expense';
+import {
+  assertOwnCategories,
+  assertOwnCategory,
+  readCategoryId,
+} from '../category/categoryOwnership';
+
+type ExpenseInput = Partial<Pick<Expense, 'amount' | 'transactionDate' | 'description'>>;
+
+/**
+ * Campos simples de un gasto que puede enviar el cliente (lista blanca). El resto (`_id`,
+ * `realAmount`, `auditable`...) los pone el servidor; la categoría y el proyecto se leen y validan
+ * aparte (`readCategoryId`, `readProjectId`).
+ */
+const pickExpenseFields = (data: any): ExpenseInput => {
+  const fields: ExpenseInput = {};
+  if (data.amount !== undefined) fields.amount = data.amount;
+  if (data.transactionDate !== undefined) fields.transactionDate = data.transactionDate;
+  if (data.description !== undefined) fields.description = data.description;
+  return fields;
+};
 
 /**
  * Proyecto de ahorro que llega en el cuerpo de la petición (`projectId` o `savingProject._id`):
@@ -42,11 +63,13 @@ const chargeProject = async (
 /** Crea un gasto y, si va a un proyecto de ahorro, lo resta de su saldo. */
 export const createExpense = async (data: any, userName: string) =>
   mongoose.connection.transaction(async (session) => {
+    const category = await assertOwnCategory(readCategoryId(data), userName, session);
     const projectId = readProjectId(data) ?? null;
     const [expense] = await ExpenseModel.create(
       [
         {
-          ...omitAuditable(data),
+          ...pickExpenseFields(data),
+          category,
           projectId,
           realAmount: data.amount,
           auditable: createAuditable(userName),
@@ -70,19 +93,21 @@ export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
     let insertedExpenses;
 
     await session.withTransaction(async () => {
-      const expenses = body.map((expense: any, index: number) => {
+      body.forEach((expense: any, index: number) => {
         if (!expense.category || !expense.category._id || expense.category._id === '') {
           throw new BadRequestError(
             `El gasto en la posición ${index} tiene un category._id vacío o inválido.`,
           );
         }
+      });
+      const categories = await assertOwnCategories(body.map(readCategoryId), userName, session);
 
-        const { _id, ...cleanExpense } = expense;
-        const hasValidId = _id && _id !== '';
-
+      const expenses = body.map((expense: any, index: number) => {
+        // `tempId` solo al importar: permite vincular después los ingresos a este gasto
         return {
-          ...(hasValidId ? { _id } : {}),
-          ...omitAuditable(cleanExpense),
+          ...pickExpenseFields(expense),
+          category: categories[index],
+          tempId: expense.tempId,
           projectId: expense.savingProject?._id || null,
           realAmount: expense.amount,
           auditable: createAuditable(userName),
@@ -243,9 +268,12 @@ export const updateExpense = async (id: string, data: any, userName: string) =>
     const oldProjectId = expense.projectId;
     const oldRealAmount = expense.realAmount;
 
-    // Campos calculados o de control: no se aceptan del cliente
-    const { _id, realAmount, auditable, incomes, savingProject, projectId, ...changes } = data;
-    Object.assign(expense, changes);
+    // Solo los campos permitidos: los calculados y de control no se aceptan del cliente
+    expense.set(pickExpenseFields(data));
+    const category = readCategoryId(data);
+    if (category !== undefined) {
+      expense.category = await assertOwnCategory(category, userName, session);
+    }
 
     const newProjectId = readProjectId(data);
     if (newProjectId !== undefined) expense.set('projectId', newProjectId);
