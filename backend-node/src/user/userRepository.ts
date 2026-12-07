@@ -4,9 +4,14 @@ import { toMinimalUser } from './userMapper';
 import { UserModel } from './userModel';
 import { MinimalUser, UserAuthProjection, UserDocument } from './user';
 
+/** Mensaje único de login fallido: no distingue usuario inexistente de contraseña incorrecta. */
+export const INVALID_CREDENTIALS = 'Usuario o contraseña incorrectos';
+
+let dummyHash: Promise<string> | undefined;
+const getDummyHash = () => (dummyHash ??= bcrypt.hash('dummy-password', 10));
+
 export class UserRepository {
-  static async create(name: string, password: string): Promise<UserDocument> {
-    // validar username (opcional usar zod)
+  static async create(name: unknown, password: unknown): Promise<UserDocument> {
     Validation.username(name);
     Validation.password(password);
 
@@ -24,29 +29,34 @@ export class UserRepository {
     });
   }
 
-  static async login(name: string, password: string): Promise<MinimalUser | null> {
-    Validation.username(name);
-    Validation.password(password);
+  static async login(name: unknown, password: unknown): Promise<MinimalUser> {
+    if (typeof name !== 'string' || typeof password !== 'string') {
+      throw new Error(INVALID_CREDENTIALS);
+    }
 
     const user: UserAuthProjection | null = await UserModel.findOne({ name })
       .select('_id name password role')
       .lean();
 
-    if (!user) throw new Error('user does not exists');
+    // Si el usuario no existe se compara igualmente con un hash ficticio, para que el tiempo de
+    // respuesta no revele qué usuarios existen.
+    const isValid = await bcrypt.compare(password, user?.password ?? (await getDummyHash()));
+    if (!user || !isValid) throw new Error(INVALID_CREDENTIALS);
 
-    const isValid = await bcrypt.compare(password, user.password);
-    if (!isValid) throw new Error('password is invalid');
-
-    return user ? toMinimalUser(user) : null;
+    return toMinimalUser(user);
   }
 }
 
 class Validation {
-  static username(name: string) {
-    if (name.length < 3) throw new Error('username must be at least 3 characters long');
+  static username(name: unknown): asserts name is string {
+    if (typeof name !== 'string' || name.length < 3) {
+      throw new Error('El nombre de usuario debe tener al menos 3 caracteres');
+    }
   }
 
-  static password(password: string) {
-    if (password.length < 3) throw new Error('username must be at least 3 characters long');
+  static password(password: unknown): asserts password is string {
+    if (typeof password !== 'string' || password.length < 3) {
+      throw new Error('La contraseña debe tener al menos 3 caracteres');
+    }
   }
 }

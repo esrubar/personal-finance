@@ -9,9 +9,6 @@ import type { User } from '../models/user';
 
 vi.mock('../hooks/useUsers');
 vi.mock('../hooks/useUserMutations');
-vi.mock('../data/loginDataSource.ts', () => ({
-  protectedEndpoint: vi.fn().mockResolvedValue(undefined),
-}));
 // El formulario no se usa en estos tests y trae sus propias dependencias
 vi.mock('../components/forms/UserForm.tsx', () => ({ UserForm: () => null }));
 

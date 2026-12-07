@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Button,
   Table,
@@ -17,7 +17,6 @@ import { DeleteOutlined, EditOutlined, PlusOutlined, UserOutlined } from '@ant-d
 import { useUsers } from '../hooks/useUsers';
 import { useDeleteUser } from '../hooks/useUserMutations';
 import type { User } from '../models/user';
-import * as loginDataSource from '../data/loginDataSource.ts';
 import { UserForm } from '../components/forms/UserForm.tsx';
 import { enumField, textField, useUrlFilters } from '../hooks/useUrlFilters.ts';
 import type { FilterValues } from '../hooks/useUrlFilters.ts';
@@ -53,10 +52,6 @@ export const UsersPage: React.FC = () => {
   const { filters, page, limit, hasActiveFilters, setFilter, setPagination, clear } =
     useUrlFilters(userFilterSchema);
   const filteredUsers = useMemo(() => filterUsers(users, filters), [users, filters]);
-
-  useEffect(() => {
-    loginDataSource.protectedEndpoint().then((r) => console.log(r));
-  }, []);
 
   const columns = [
     {

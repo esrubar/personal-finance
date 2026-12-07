@@ -14,7 +14,6 @@ export const login = async (req: Request, res: Response) => {
   const { name, password } = req.body;
   try {
     const user = await UserRepository.login(name, password);
-    if (!user) return res.status(401).json({});
 
     res
       .cookie(ACCESS_TOKEN_COOKIE, createAccessToken(user), {
@@ -39,10 +38,6 @@ export const register = async (req: Request, res: Response) => {
 
 export const logout = (_req: Request, res: Response) => {
   res.clearCookie(ACCESS_TOKEN_COOKIE, getCookieOptions()).json({ message: 'Logout successfully' });
-};
-
-export const checkProtected = (_req: Request, res: Response) => {
-  res.status(200).send('Perfect');
 };
 
 export const getMe = async (req: any, res: any) => {

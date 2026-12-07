@@ -10,13 +10,6 @@ export const login = async (values: { name: string; password: string }): Promise
   return data;
 };
 
-export const protectedEndpoint = async () => {
-  const { data } = await axios.post('/protected', {
-    withCredentials: true,
-  });
-  return data;
-};
-
 /** Usuario de la sesión abierta. Falla si no hay sesión. */
 export const getMe = async (): Promise<MinimalUser> => {
   const { data } = await axios.get<{ authenticated: boolean; user: MinimalUser }>('/api/auth/me', {
