@@ -16,7 +16,7 @@ const renderLogin = () =>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/overview" element={<div>Overview page</div>} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
 
 describe('LoginPage', () => {
@@ -48,7 +48,7 @@ describe('LoginPage', () => {
   });
 
   it('muestra el error si el login falla y no navega', async () => {
-    login.mockRejectedValue(new Error('Credenciales inválidas'));
+    login.mockRejectedValue(new Error('Usuario o contraseña incorrectos'));
     // message.error de antd se pinta fuera del árbol de React; comprobamos la llamada
     const errorToast = vi.spyOn(message, 'error').mockImplementation(() => (() => {}) as never);
     renderLogin();
@@ -57,7 +57,9 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByPlaceholderText('Password'), 'mala');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
-    await waitFor(() => expect(errorToast).toHaveBeenCalledWith('Credenciales inválidas'));
+    await waitFor(() =>
+      expect(errorToast).toHaveBeenCalledWith('Usuario o contraseña incorrectos')
+    );
     expect(screen.queryByText('Overview page')).not.toBeInTheDocument();
   });
 });

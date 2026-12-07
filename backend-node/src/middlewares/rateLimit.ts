@@ -1,6 +1,7 @@
 import { MemoryStore, rateLimit } from 'express-rate-limit';
 
-const TOO_MANY_ATTEMPTS = 'Demasiados intentos. Vuelve a intentarlo más tarde.';
+// Mismo formato `{ message }` que el resto de errores de la API
+const TOO_MANY_ATTEMPTS = { message: 'Demasiados intentos. Vuelve a intentarlo más tarde.' };
 
 // En Vercel cada instancia tiene su propia memoria, así que el límite es por instancia: frena la
 // fuerza bruta pero no es exacto.

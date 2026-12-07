@@ -11,29 +11,23 @@ const getCookieOptions = (): CookieOptions => {
 };
 
 export const login = async (req: Request, res: Response) => {
-  const { name, password } = req.body;
-  try {
-    const user = await UserRepository.login(name, password);
+  // Sin cuerpo JSON `req.body` es undefined: se trata como datos vacíos
+  const { name, password } = req.body ?? {};
+  const user = await UserRepository.login(name, password);
 
-    res
-      .cookie(ACCESS_TOKEN_COOKIE, createAccessToken(user), {
-        ...getCookieOptions(),
-        httpOnly: true,
-      })
-      .send(user);
-  } catch (error: any) {
-    res.status(401).send(error.message);
-  }
+  res
+    .cookie(ACCESS_TOKEN_COOKIE, createAccessToken(user), {
+      ...getCookieOptions(),
+      httpOnly: true,
+    })
+    .send(user);
 };
 
 export const register = async (req: Request, res: Response) => {
-  const { name, password } = req.body;
-  try {
-    const user = await UserRepository.create(name, password);
-    res.send(user);
-  } catch (error: any) {
-    res.status(400).send(error.message);
-  }
+  // Sin cuerpo JSON `req.body` es undefined: se trata como datos vacíos
+  const { name, password } = req.body ?? {};
+  const user = await UserRepository.create(name, password);
+  res.send(user);
 };
 
 export const logout = (_req: Request, res: Response) => {

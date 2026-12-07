@@ -19,6 +19,7 @@ const getError = (status: number, body: string) =>
 describe('mensajes de error de la API', () => {
   it.each([
     { body: '{"message":"No tienes permiso para acceder a este gasto"}', status: 403 },
+    { body: '{"message":"Usuario o contraseña incorrectos"}', status: 401 },
     { body: '{"message":"Error interno del servidor"}', status: 500 },
   ])('usa el { message } de una respuesta $status', async ({ body, status }) => {
     const error = await getError(status, body);
@@ -27,14 +28,9 @@ describe('mensajes de error de la API', () => {
     expect(axios.isAxiosError(error)).toBe(true);
   });
 
-  it('usa el texto plano que responden /login y /register', async () => {
-    expect(await getError(401, 'password is invalid')).toMatchObject({
-      message: 'password is invalid',
-    });
-  });
-
   it.each([
     { name: 'un cuerpo vacío', status: 401, body: '' },
+    { name: 'texto plano', status: 401, body: 'password is invalid' },
     { name: 'un JSON sin message', status: 401, body: '{}' },
     { name: 'un JSON null', status: 400, body: 'null' },
     { name: 'un message que no es texto', status: 400, body: '{"message":{"code":1}}' },

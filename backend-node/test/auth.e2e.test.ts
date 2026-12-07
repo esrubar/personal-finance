@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../src/app';
@@ -65,13 +65,14 @@ describe('registro, login y logout', () => {
     expect((await agent.get('/api/auth/me')).status).toBe(401);
   });
 
-  it('no permite registrar un usuario duplicado', async () => {
+  it('no permite registrar un usuario duplicado: 409', async () => {
     await request(app).post('/register').send({ name: 'carol', password: 'secreta' });
 
     const res = await request(app).post('/register').send({ name: 'carol', password: 'otra' });
 
-    expect(res.status).toBe(400);
-    expect(res.text).toBe('user already exists');
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ message: 'El nombre de usuario ya existe' });
+    expect(await UserModel.countDocuments()).toBe(1);
   });
 
   it.each([
@@ -79,13 +80,14 @@ describe('registro, login y logout', () => {
     ['usuario inexistente', { name: 'dave', password: 'secreta' }],
     ['nombre que no es texto', { name: { $ne: null }, password: 'secreta' }],
     ['sin datos', {}],
+    ['sin cuerpo', undefined],
   ])('login con %s: 401 con el mismo mensaje y sin cookie', async (_case, body) => {
     await request(app).post('/register').send({ name: 'carol', password: 'secreta' });
 
     const res = await request(app).post('/login').send(body);
 
     expect(res.status).toBe(401);
-    expect(res.text).toBe(INVALID_CREDENTIALS);
+    expect(res.body).toEqual({ message: INVALID_CREDENTIALS });
     expect(res.headers['set-cookie']).toBeUndefined();
   });
 
@@ -105,13 +107,35 @@ describe('registro, login y logout', () => {
       { name: { $ne: null }, password: 'secreta' },
       'El nombre de usuario debe tener al menos 3 caracteres',
     ],
+    ['sin cuerpo', undefined, 'El nombre de usuario debe tener al menos 3 caracteres'],
   ])('registro con %s: 400 y no se guarda', async (_case, body, message) => {
     const res = await request(app).post('/register').send(body);
 
     expect(res.status).toBe(400);
-    expect(res.text).toBe(message);
+    expect(res.body).toEqual({ message });
     expect(await UserModel.countDocuments()).toBe(0);
   });
+});
+
+describe('errores inesperados en login y registro', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it.each(['/login', '/register'])(
+    '%s responde 500 genérico sin filtrar el detalle',
+    async (url) => {
+      // errorMiddleware escribe el error en el log
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(UserModel, 'findOne').mockImplementation(() => {
+        throw new Error('detalle interno de la BD');
+      });
+
+      const res = await request(app).post(url).send({ name: 'carol', password: 'secreta' });
+
+      expect(res.status).toBe(500);
+      expect(res.body).toEqual({ message: 'Error interno del servidor' });
+      expect(res.headers['set-cookie']).toBeUndefined();
+    },
+  );
 });
 
 describe('límite de intentos', () => {
@@ -125,7 +149,9 @@ describe('límite de intentos', () => {
 
     const blocked = await request(app).post('/login').send({ name: 'carol', password: 'secreta' });
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe('Demasiados intentos. Vuelve a intentarlo más tarde.');
+    expect(blocked.body).toEqual({
+      message: 'Demasiados intentos. Vuelve a intentarlo más tarde.',
+    });
     expect(blocked.headers['set-cookie']).toBeUndefined();
   });
 
@@ -150,6 +176,9 @@ describe('límite de intentos', () => {
       .post('/register')
       .send({ name: 'user5', password: 'secreta' });
     expect(blocked.status).toBe(429);
+    expect(blocked.body).toEqual({
+      message: 'Demasiados intentos. Vuelve a intentarlo más tarde.',
+    });
     expect(await UserModel.countDocuments()).toBe(5);
   });
 });

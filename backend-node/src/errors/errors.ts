@@ -31,3 +31,11 @@ export class ConflictError extends HttpError {
     this.name = 'ConflictError';
   }
 }
+
+/** El usuario no está autenticado o sus credenciales no son válidas (401). */
+export class UnauthorizedError extends HttpError {
+  constructor(message: string) {
+    super(401, message);
+    this.name = 'UnauthorizedError';
+  }
+}
