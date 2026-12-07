@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, inject, vi } from 'vitest';
+import { resetAuthRateLimits } from '../src/middlewares/rateLimit';
 
 process.env.JWT_SECRET = 'test-secret';
 process.env.NODE_ENV = 'test';
@@ -15,6 +16,7 @@ beforeAll(async () => {
 afterEach(async () => {
   const collections = await mongoose.connection.db!.collections();
   await Promise.all(collections.map((c) => c.deleteMany({})));
+  await resetAuthRateLimits();
 });
 
 afterAll(async () => {

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { config } from 'dotenv';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import connectDB from './config/db';
 import authRoutes, { sessionRoutes } from './auth/authRoutes';
 import userRoutes from './user/userRoutes';
@@ -20,7 +21,13 @@ config();
 
 export const app = express();
 
+// En Vercel la app va detrás de un proxy: sin esto todas las peticiones parecerían venir de la
+// misma IP y el límite de intentos de login las bloquearía a todas a la vez.
+if (process.env.VERCEL) app.set('trust proxy', 1);
+
 // Middleware
+// El frontend está en otro dominio, así que las respuestas deben poder leerse desde otro origen
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -47,11 +54,6 @@ app.use(async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
-
-// Ruta de ejemplo
-app.get('/test', (req: any, res: any) => {
-  res.json({ message: 'CORS configurado correctamente!' });
 });
 
 // Rutas

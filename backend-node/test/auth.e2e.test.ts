@@ -3,11 +3,12 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../src/app';
 import { UserModel } from '../src/user/userModel';
+import { INVALID_CREDENTIALS } from '../src/user/userRepository';
 import { authCookie } from './helpers';
 
 describe('authMiddleware', () => {
   it('responde 401 sin cookie', async () => {
-    const res = await request(app).post('/protected');
+    const res = await request(app).get('/api/auth/me');
 
     expect(res.status).toBe(401);
     expect(res.body.message).toBe('Token de acceso no proporcionado');
@@ -16,16 +17,27 @@ describe('authMiddleware', () => {
   it('responde 401 con un token firmado con otro secreto', async () => {
     const token = jwt.sign({ name: 'alice' }, 'otro-secreto');
 
-    const res = await request(app).post('/protected').set('Cookie', `access_token=${token}`);
+    const res = await request(app).get('/api/auth/me').set('Cookie', `access_token=${token}`);
 
     expect(res.status).toBe(401);
     expect(res.body.message).toBe('Token inválido o expirado');
   });
 
   it('deja pasar con un token válido', async () => {
-    const res = await request(app).post('/protected').set('Cookie', authCookie());
+    const res = await request(app).get('/api/auth/me').set('Cookie', authCookie());
 
     expect(res.status).toBe(200);
+  });
+});
+
+describe('endpoints de prueba', () => {
+  it.each([
+    ['get', '/test'],
+    ['post', '/protected'],
+  ] as const)('%s %s ya no existe', async (method, path) => {
+    const res = await request(app)[method](path).set('Cookie', authCookie());
+
+    expect(res.status).toBe(404);
   });
 });
 
@@ -46,11 +58,11 @@ describe('registro, login y logout', () => {
     expect(login.body.password).toBeUndefined();
     expect(login.headers['set-cookie'][0]).toMatch(/access_token=.+; .*HttpOnly/);
 
-    expect((await agent.post('/protected')).status).toBe(200);
+    expect((await agent.get('/api/auth/me')).status).toBe(200);
 
     const logout = await agent.post('/logout');
     expect(logout.status).toBe(200);
-    expect((await agent.post('/protected')).status).toBe(401);
+    expect((await agent.get('/api/auth/me')).status).toBe(401);
   });
 
   it('no permite registrar un usuario duplicado', async () => {
@@ -62,12 +74,94 @@ describe('registro, login y logout', () => {
     expect(res.text).toBe('user already exists');
   });
 
-  it('responde 401 con una contraseña incorrecta', async () => {
+  it.each([
+    ['contraseña incorrecta', { name: 'carol', password: 'mala' }],
+    ['usuario inexistente', { name: 'dave', password: 'secreta' }],
+    ['nombre que no es texto', { name: { $ne: null }, password: 'secreta' }],
+    ['sin datos', {}],
+  ])('login con %s: 401 con el mismo mensaje y sin cookie', async (_case, body) => {
     await request(app).post('/register').send({ name: 'carol', password: 'secreta' });
 
-    const res = await request(app).post('/login').send({ name: 'carol', password: 'mala' });
+    const res = await request(app).post('/login').send(body);
 
     expect(res.status).toBe(401);
+    expect(res.text).toBe(INVALID_CREDENTIALS);
     expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'nombre corto',
+      { name: 'ab', password: 'secreta' },
+      'El nombre de usuario debe tener al menos 3 caracteres',
+    ],
+    [
+      'contraseña corta',
+      { name: 'carol', password: 'ab' },
+      'La contraseña debe tener al menos 3 caracteres',
+    ],
+    [
+      'nombre que no es texto',
+      { name: { $ne: null }, password: 'secreta' },
+      'El nombre de usuario debe tener al menos 3 caracteres',
+    ],
+  ])('registro con %s: 400 y no se guarda', async (_case, body, message) => {
+    const res = await request(app).post('/register').send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.text).toBe(message);
+    expect(await UserModel.countDocuments()).toBe(0);
+  });
+});
+
+describe('límite de intentos', () => {
+  it('login: tras 10 intentos fallidos responde 429, incluso con la contraseña buena', async () => {
+    await request(app).post('/register').send({ name: 'carol', password: 'secreta' });
+
+    for (let i = 0; i < 10; i++) {
+      const res = await request(app).post('/login').send({ name: 'carol', password: 'mala' });
+      expect(res.status).toBe(401);
+    }
+
+    const blocked = await request(app).post('/login').send({ name: 'carol', password: 'secreta' });
+    expect(blocked.status).toBe(429);
+    expect(blocked.text).toBe('Demasiados intentos. Vuelve a intentarlo más tarde.');
+    expect(blocked.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('login: los intentos correctos no cuentan para el límite', async () => {
+    await request(app).post('/register').send({ name: 'carol', password: 'secreta' });
+
+    for (let i = 0; i < 11; i++) {
+      const res = await request(app).post('/login').send({ name: 'carol', password: 'secreta' });
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it('registro: tras 5 peticiones responde 429', async () => {
+    for (let i = 0; i < 5; i++) {
+      const res = await request(app)
+        .post('/register')
+        .send({ name: `user${i}`, password: 'secreta' });
+      expect(res.status).toBe(200);
+    }
+
+    const blocked = await request(app)
+      .post('/register')
+      .send({ name: 'user5', password: 'secreta' });
+    expect(blocked.status).toBe(429);
+    expect(await UserModel.countDocuments()).toBe(5);
+  });
+});
+
+describe('cabeceras de seguridad', () => {
+  it('añade las cabeceras de helmet y oculta X-Powered-By', async () => {
+    const res = await request(app).get('/api/auth/me');
+
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['strict-transport-security']).toBeDefined();
+    expect(res.headers['content-security-policy']).toBeDefined();
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(res.headers['x-powered-by']).toBeUndefined();
   });
 });
