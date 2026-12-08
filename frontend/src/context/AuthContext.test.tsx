@@ -27,14 +27,14 @@ const fakeApi = (me: typeof alice | null) => async (config: InternalAxiosRequest
   });
   if (config.url === '/api/auth/me' && me) return reply(200, { authenticated: true, user: me });
 
-  const body = config.url === '/login' ? 'password is invalid' : { message: 'Token inválido' };
+  const message = config.url === '/login' ? 'Usuario o contraseña incorrectos' : 'Token inválido';
   throw new AxiosError(
     'Request failed with status code 401',
     'ERR_BAD_REQUEST',
     config,
     {},
     {
-      ...reply(401, body),
+      ...reply(401, { message }),
     }
   );
 };
@@ -135,7 +135,7 @@ describe('AuthProvider en el login', () => {
 
     await act(() =>
       expect(loginDataSource.login({ name: 'alice', password: 'mala' })).rejects.toThrow(
-        'password is invalid'
+        'Usuario o contraseña incorrectos'
       )
     );
 
