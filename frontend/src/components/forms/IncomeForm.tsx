@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Form, Input, InputNumber, Select, Button, DatePicker, message, Divider } from 'antd';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import type { Income } from '../../models/income.ts';
 import { useCreateIncome, useUpdateIncome } from '../../hooks/useIncomeMutations.ts';
 import { useCategories } from '../../hooks/useCategories.ts';
@@ -8,6 +8,15 @@ import { useExpense, useExpensesByDescription } from '../../hooks/useExpenses.ts
 import { categoriesForType, type Category } from '../../models/category';
 import type { Expense } from '../../models/expense';
 import { formatAmount } from '../../utils/numberUtils';
+import { getErrorMessage } from '../../utils/toError';
+
+interface IncomeFormValues {
+  amount: number;
+  description?: string;
+  transactionDate?: Dayjs;
+  categoryId: string;
+  linkedExpenseId?: string;
+}
 
 const toExpenseOption = (expense: Expense) => ({
   value: expense._id,
@@ -20,7 +29,7 @@ interface IncomeFormProps {
 }
 
 export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }) => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<IncomeFormValues>();
   const { categories } = useCategories();
 
   // Estado local para capturar lo que el usuario escribe en el Select de gastos
@@ -57,14 +66,14 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
           ? dayjs(initialData.transactionDate)
           : undefined,
         categoryId: initialData.category?._id,
-        linkedExpenseId: initialData.linkedExpenseId,
+        linkedExpenseId: initialData.linkedExpenseId ?? undefined,
       });
     } else {
       form.resetFields();
     }
   }, [initialData, form]);
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: IncomeFormValues) => {
     try {
       const payload = {
         ...values,
@@ -84,8 +93,8 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
 
       if (onSuccess) onSuccess();
       if (!initialData) form.resetFields();
-    } catch (err: any) {
-      message.error(err.message || 'Error saving income');
+    } catch (err) {
+      message.error(getErrorMessage(err, 'Error saving income'));
     }
   };
 

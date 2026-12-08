@@ -24,7 +24,7 @@ const createIncomes = vi.fn();
 const expense: BankTransaction = {
   tempId: 'temp-expense',
   // La API envía la fecha como texto DD/MM/YYYY
-  date: '05/03/2025' as unknown as Date,
+  date: '05/03/2025',
   description: 'Cena',
   amount: 80,
   currency: 'EUR',

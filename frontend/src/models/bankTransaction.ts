@@ -1,6 +1,7 @@
 export interface BankTransaction {
   tempId: string;
-  date: Date;
+  /** Fecha en formato `DD/MM/YYYY`, como la devuelve el backend. */
+  date: string | null;
   description: string;
   amount: number;
   currency: string | null;

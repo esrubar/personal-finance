@@ -26,7 +26,11 @@ interface Props {
   savedExpenses: BankTransaction[];
   categories: Category[];
   savingProjects: SavingProject[];
-  onChange: (value: any, record: BankTransaction, field: keyof BankTransaction) => void;
+  onChange: <K extends keyof BankTransaction>(
+    value: BankTransaction[K],
+    record: BankTransaction,
+    field: K
+  ) => void;
   onDelete: (index: number) => void;
 }
 

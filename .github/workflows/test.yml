@@ -26,6 +26,7 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend-node/yarn.lock') }}
       - run: yarn install --frozen-lockfile
       - run: npx tsc --noEmit
+      - run: yarn lint
       - run: yarn test
 
   frontend:
@@ -41,6 +42,6 @@ jobs:
           cache: yarn
           cache-dependency-path: frontend/yarn.lock
       - run: yarn install --frozen-lockfile
-      # TODO: añadir `yarn lint` cuando se arreglen los errores de lint existentes
+      - run: yarn lint
       - run: yarn build
       - run: yarn test

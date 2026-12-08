@@ -201,8 +201,6 @@ export const getAnualIncomesAndExpenses = async (
     },
   ]);
 
-  let result: Evolution[] = [];
-
   const formattedIncomes = Array.from({ length: 12 }, (_, index) => {
     const monthNumber = index + 1;
     const found = incomes.find((item) => item._id === monthNumber);
@@ -223,7 +221,7 @@ export const getAnualIncomesAndExpenses = async (
     };
   });
 
-  result = [...formattedIncomes, ...formattedExpenses];
+  const result: Evolution[] = [...formattedIncomes, ...formattedExpenses];
 
   return result;
 };

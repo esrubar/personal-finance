@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Form, Input, Button, Card, Typography, message } from 'antd';
 import { LockOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
 import { useLogin } from '../hooks/useLogin.ts';
+import { getErrorMessage } from '../utils/toError';
 
 const { Title, Text } = Typography;
 
@@ -18,8 +19,8 @@ export function LoginPage() {
       if (result) {
         navigate('/overview');
       }
-    } catch (err: any) {
-      message.error(err.message || 'Error al iniciar sesión');
+    } catch (err) {
+      message.error(getErrorMessage(err, 'Error al iniciar sesión'));
     } finally {
       setLoading(false);
     }

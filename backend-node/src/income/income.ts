@@ -1,5 +1,4 @@
 import { HydratedDocument, Types } from 'mongoose';
-import { Expense } from '../expense/expense';
 
 export interface Income {
   amount: number;

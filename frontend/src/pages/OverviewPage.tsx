@@ -203,16 +203,15 @@ export const OverviewPage: React.FC = () => {
               </div>
             )}
             <ul style={styles.list}>
-              {budgetComparison.map((item: any, index) => {
-                const categoryName = item.categoryName || item.category;
+              {budgetComparison.map((item, index) => {
                 const actual = roundTo2(item.spentAmount);
-                const planned = item.budgetAmount || item.planned || 1;
+                const planned = item.budgetAmount || 1;
                 const percent = Math.round((actual / planned) * 100);
 
                 return (
                   <li key={index} style={index > 0 ? styles.separatedListItem : styles.listItem}>
                     <div style={styles.categoryRow}>
-                      <Text strong>{categoryName}</Text>
+                      <Text strong>{item.categoryName}</Text>
                       <Text>
                         {formatAmount(actual)}€ /{' '}
                         <Text type="secondary">{formatAmount(planned)}€</Text>

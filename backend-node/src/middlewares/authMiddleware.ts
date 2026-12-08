@@ -1,5 +1,4 @@
 // src/middlewares/authMiddleware.ts
-/// <reference path="../types/express.d.ts" />
 import { Request, Response, NextFunction } from 'express';
 import jwt, { VerifyErrors, JwtPayload } from 'jsonwebtoken';
 import { UserRole } from '../user/user.js';

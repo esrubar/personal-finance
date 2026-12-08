@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import * as expenseService from './expenseService';
 import { MensualExpenseDTO } from './expenseDTO';
 

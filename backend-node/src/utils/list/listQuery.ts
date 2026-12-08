@@ -122,7 +122,9 @@ export const oneOf =
  * `q`) más los filtros propios del recurso (`extras`). Lanza `BadRequestError` si algo no es válido.
  * `limit` se limita a `MAX_LIMIT`.
  */
-export const parseListQuery = <E extends Record<string, ExtraParser<unknown>> = {}>(
+export const parseListQuery = <
+  E extends Record<string, ExtraParser<unknown>> = Record<never, never>,
+>(
   raw: Record<string, unknown>,
   extras: E = {} as E,
 ): ParsedListQuery<E> => {

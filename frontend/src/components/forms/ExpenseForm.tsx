@@ -1,11 +1,20 @@
 import React, { useEffect } from 'react';
 import { Form, Input, InputNumber, Select, Button, DatePicker, message, Divider } from 'antd';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import type { Expense } from '../../models/expense';
 import { useCreateExpense, useUpdateExpense } from '../../hooks/useExpenseMutations';
 import { useCategories } from '../../hooks/useCategories';
 import { useSavingProjects } from '../../hooks/useSavingProjects'; // Importamos el hook de proyectos
 import { categoriesForType, type Category } from '../../models/category';
+import { getErrorMessage } from '../../utils/toError';
+
+interface ExpenseFormValues {
+  amount: number;
+  description?: string;
+  transactionDate?: Dayjs;
+  categoryId: string;
+  projectId?: string;
+}
 
 interface ExpenseFormProps {
   initialData?: Expense;
@@ -13,7 +22,7 @@ interface ExpenseFormProps {
 }
 
 export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess }) => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<ExpenseFormValues>();
   const { categories } = useCategories();
   const { savingProjects = [] } = useSavingProjects(); // Traemos los proyectos de ahorro
   const { createExpense } = useCreateExpense();
@@ -27,14 +36,14 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
           ? dayjs(initialData.transactionDate)
           : undefined,
         categoryId: initialData.category?._id,
-        projectId: initialData.savingProject?._id || (initialData as any).projectId, // Mapeamos el proyecto existente
+        projectId: initialData.savingProject?._id, // Mapeamos el proyecto existente
       });
     } else {
       form.resetFields();
     }
   }, [initialData, form]);
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: ExpenseFormValues) => {
     try {
       const payload = {
         ...values,
@@ -42,7 +51,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
         category: { _id: values.categoryId, name: '' },
         // null quita el proyecto; undefined no se enviaría en el JSON y el gasto lo conservaría
         projectId: values.projectId || null,
-        savingProject: values.projectId ? { _id: values.projectId, name: '' } : undefined,
+        // El proyecto viaja en `projectId`; no se reenvía el `savingProject` que traía el gasto
+        savingProject: undefined,
       };
 
       if (initialData && initialData._id) {
@@ -55,8 +65,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
 
       if (onSuccess) onSuccess();
       if (!initialData) form.resetFields();
-    } catch (err: any) {
-      message.error(err.message || 'Error saving transaction entry');
+    } catch (err) {
+      message.error(getErrorMessage(err, 'Error saving transaction entry'));
     }
   };
 
@@ -124,7 +134,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
           allowClear
           placeholder="Optional: Link to a saving goal..."
           size="large"
-          options={savingProjects.map((project: any) => ({
+          options={savingProjects.map((project) => ({
             value: project._id,
             label: project.name,
           }))}
