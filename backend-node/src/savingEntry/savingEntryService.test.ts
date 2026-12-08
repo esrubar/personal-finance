@@ -27,7 +27,7 @@ describe('savingEntryService', () => {
   it('createSavingEntry suma la aportación al proyecto', async () => {
     const project = await createSavingProject(100);
 
-    const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+    const entry = await createSavingEntry({ amount: 50, projectId: project._id.toString() }, USER);
 
     expect(entry.auditable.createdBy).toBe(USER);
     expect(await projectAmount(project._id)).toBe(150);
@@ -35,7 +35,7 @@ describe('savingEntryService', () => {
 
   it('updateSavingEntry ajusta el proyecto con la diferencia', async () => {
     const project = await createSavingProject(100);
-    const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+    const entry = await createSavingEntry({ amount: 50, projectId: project._id.toString() }, USER);
 
     await updateSavingEntry(entry._id.toString(), { amount: 20 }, USER);
 
@@ -44,7 +44,7 @@ describe('savingEntryService', () => {
 
   it('deleteSavingEntry resta la aportación del proyecto', async () => {
     const project = await createSavingProject(100);
-    const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+    const entry = await createSavingEntry({ amount: 50, projectId: project._id.toString() }, USER);
 
     await deleteSavingEntry(entry._id.toString(), USER);
 
@@ -70,9 +70,13 @@ describe('savingEntryService', () => {
   it('updateSavingEntry mueve el importe al cambiar de proyecto', async () => {
     const from = await createSavingProject(100);
     const to = await createSavingProject(500);
-    const entry = await createSavingEntry({ amount: 50, projectId: from._id }, USER);
+    const entry = await createSavingEntry({ amount: 50, projectId: from._id.toString() }, USER);
 
-    await updateSavingEntry(entry._id.toString(), { amount: 20, projectId: to._id }, USER);
+    await updateSavingEntry(
+      entry._id.toString(),
+      { amount: 20, projectId: to._id.toString() },
+      USER,
+    );
 
     expect(await projectAmount(from._id)).toBe(100);
     expect(await projectAmount(to._id)).toBe(520);
@@ -80,7 +84,7 @@ describe('savingEntryService', () => {
 
   it('updateSavingEntry permite editar una aportación cuyo proyecto ya se borró', async () => {
     const project = await createSavingProject(100);
-    const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+    const entry = await createSavingEntry({ amount: 50, projectId: project._id.toString() }, USER);
     await SavingProjectModel.deleteOne({ _id: project._id });
 
     const updated = await updateSavingEntry(entry._id.toString(), { amount: 20 }, USER);
@@ -88,15 +92,18 @@ describe('savingEntryService', () => {
     expect(updated.amount).toBe(20);
   });
 
+  // Qué campos acepta el cliente (lista blanca, ids bien formados) lo deciden los esquemas: ver
+  // savingEntrySchema.test.ts y test/savingEntry.e2e.test.ts
   describe('permisos', () => {
     const findEntry = (id: Types.ObjectId) => SavingEntryModel.findById(id).lean();
 
     it('createSavingEntry no guarda la aportación si el proyecto es de otro usuario', async () => {
       const foreign = await createSavingProject(100, OTHER_USER);
 
-      const error = await createSavingEntry({ amount: 50, projectId: foreign._id }, USER).catch(
-        (e) => e,
-      );
+      const error = await createSavingEntry(
+        { amount: 50, projectId: foreign._id.toString() },
+        USER,
+      ).catch((e) => e);
 
       expect(await projectAmount(foreign._id)).toBe(100);
       expect(await SavingEntryModel.countDocuments()).toBe(0);
@@ -105,7 +112,7 @@ describe('savingEntryService', () => {
 
     it('createSavingEntry no guarda la aportación si el proyecto no existe', async () => {
       const error = await createSavingEntry(
-        { amount: 50, projectId: new Types.ObjectId() },
+        { amount: 50, projectId: new Types.ObjectId().toString() },
         USER,
       ).catch((e) => e);
 
@@ -113,71 +120,12 @@ describe('savingEntryService', () => {
       expect(error).toMatchObject({ status: 400 });
     });
 
-    it('createSavingEntry ignora el auditable que envía el cliente', async () => {
-      const project = await createSavingProject(100);
-
-      const entry = await createSavingEntry(
-        {
-          amount: 50,
-          projectId: project._id,
-          auditable: { createdBy: OTHER_USER },
-          'auditable.createdBy': OTHER_USER,
-        },
-        USER,
-      );
-
-      expect((await findEntry(entry._id))?.auditable.createdBy).toBe(USER);
-    });
-
-    it.each([
-      ['mal formado', 'no-es-un-id'],
-      ['con un objeto', { $ne: null }],
-    ])('createSavingEntry rechaza un proyecto %s', async (_, projectId) => {
-      await expect(createSavingEntry({ amount: 50, projectId }, USER)).rejects.toMatchObject({
-        status: 400,
-        message: 'El proyecto de ahorro no existe',
-      });
-
-      expect(await SavingEntryModel.countDocuments()).toBe(0);
-    });
-
-    it('createSavingEntry ignora el _id que envía el cliente y no pisa otra aportación', async () => {
-      const foreign = await createSavingProject(100, OTHER_USER);
-      const existing = await createSavingEntry({ amount: 50, projectId: foreign._id }, OTHER_USER);
-      const project = await createSavingProject(100);
-
-      const entry = await createSavingEntry(
-        { amount: 10, projectId: project._id, _id: existing._id, extra: 'x' },
-        USER,
-      );
-
-      expect(entry._id.toString()).not.toBe(existing._id.toString());
-      expect(await findEntry(existing._id)).toMatchObject({
-        amount: 50,
-        auditable: { createdBy: OTHER_USER },
-      });
-      expect(await findEntry(entry._id)).not.toHaveProperty('extra');
-    });
-
-    it('updateSavingEntry solo cambia los campos permitidos', async () => {
-      const project = await createSavingProject(100);
-      const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
-
-      await updateSavingEntry(
-        entry._id.toString(),
-        { note: 'Nueva', _id: new Types.ObjectId(), extra: 'x' },
-        USER,
-      );
-
-      const stored = await findEntry(entry._id);
-      expect(stored).toMatchObject({ amount: 50, note: 'Nueva' });
-      expect(stored).not.toHaveProperty('extra');
-      expect(await projectAmount(project._id)).toBe(150);
-    });
-
     it('updateSavingEntry rechaza una aportación de otro usuario y no cambia nada', async () => {
       const foreign = await createSavingProject(100, OTHER_USER);
-      const entry = await createSavingEntry({ amount: 50, projectId: foreign._id }, OTHER_USER);
+      const entry = await createSavingEntry(
+        { amount: 50, projectId: foreign._id.toString() },
+        OTHER_USER,
+      );
       const before = await findEntry(entry._id);
 
       const error = await updateSavingEntry(entry._id.toString(), { amount: 20 }, USER).catch(
@@ -192,12 +140,15 @@ describe('savingEntryService', () => {
     it('updateSavingEntry no mueve la aportación a un proyecto de otro usuario', async () => {
       const project = await createSavingProject(100);
       const foreign = await createSavingProject(500, OTHER_USER);
-      const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+      const entry = await createSavingEntry(
+        { amount: 50, projectId: project._id.toString() },
+        USER,
+      );
       const before = await findEntry(entry._id);
 
       const error = await updateSavingEntry(
         entry._id.toString(),
-        { amount: 20, projectId: foreign._id },
+        { amount: 20, projectId: foreign._id.toString() },
         USER,
       ).catch((e) => e);
 
@@ -207,24 +158,12 @@ describe('savingEntryService', () => {
       expect(error).toMatchObject({ status: 400 });
     });
 
-    it.each([
-      ['como objeto', { auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER } }],
-      ['con claves con punto', { 'auditable.createdBy': OTHER_USER }],
-    ])('updateSavingEntry ignora el auditable que envía el cliente %s', async (_case, data) => {
-      const project = await createSavingProject(100);
-      const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
-
-      await updateSavingEntry(entry._id.toString(), { note: 'Nueva', ...data }, USER);
-
-      expect(await findEntry(entry._id)).toMatchObject({
-        note: 'Nueva',
-        auditable: { createdBy: USER, updatedBy: USER },
-      });
-    });
-
     it('deleteSavingEntry rechaza una aportación de otro usuario y no cambia nada', async () => {
       const foreign = await createSavingProject(100, OTHER_USER);
-      const entry = await createSavingEntry({ amount: 50, projectId: foreign._id }, OTHER_USER);
+      const entry = await createSavingEntry(
+        { amount: 50, projectId: foreign._id.toString() },
+        OTHER_USER,
+      );
       const before = await findEntry(entry._id);
 
       const error = await deleteSavingEntry(entry._id.toString(), USER).catch((e) => e);
@@ -244,7 +183,10 @@ describe('savingEntryService', () => {
       const project = await createSavingProject(100);
       commitSpy = failFirstCommit();
 
-      const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+      const entry = await createSavingEntry(
+        { amount: 50, projectId: project._id.toString() },
+        USER,
+      );
 
       expect(commitSpy).toHaveBeenCalledTimes(2);
       const entries = await SavingEntryModel.find().lean();
@@ -254,7 +196,10 @@ describe('savingEntryService', () => {
 
     it('updateSavingEntry', async () => {
       const project = await createSavingProject(100);
-      const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+      const entry = await createSavingEntry(
+        { amount: 50, projectId: project._id.toString() },
+        USER,
+      );
       commitSpy = failFirstCommit();
 
       const updated = await updateSavingEntry(entry._id.toString(), { amount: 20 }, USER);
@@ -266,7 +211,10 @@ describe('savingEntryService', () => {
 
     it('deleteSavingEntry', async () => {
       const project = await createSavingProject(100);
-      const entry = await createSavingEntry({ amount: 50, projectId: project._id }, USER);
+      const entry = await createSavingEntry(
+        { amount: 50, projectId: project._id.toString() },
+        USER,
+      );
       commitSpy = failFirstCommit();
 
       await deleteSavingEntry(entry._id.toString(), USER);

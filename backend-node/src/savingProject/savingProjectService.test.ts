@@ -88,45 +88,6 @@ describe('updateSavingProject', () => {
       updateSavingProject(new Types.ObjectId().toString(), { name: 'Nada' }, USER),
     ).rejects.toMatchObject({ status: 404 });
   });
-
-  it('ignora el auditable que envía el cliente', async () => {
-    const project = await createSavingProject(1000);
-
-    await updateSavingProject(
-      project._id.toString(),
-      {
-        name: 'Coche',
-        auditable: {
-          createdBy: OTHER_USER,
-          updatedBy: OTHER_USER,
-          createdAt: new Date(0),
-          updatedAt: new Date(0),
-        },
-        'auditable.createdBy': OTHER_USER,
-      },
-      USER,
-    );
-
-    const saved = await findProject(project._id);
-    expect(saved?.name).toBe('Coche');
-    expect(saved?.auditable).toMatchObject({
-      createdBy: USER,
-      updatedBy: USER,
-      createdAt: project.auditable.createdAt,
-    });
-  });
-
-  it('ignora el _id que envía el cliente', async () => {
-    const project = await createSavingProject(1000);
-
-    await updateSavingProject(
-      project._id.toString(),
-      { _id: new Types.ObjectId().toString(), name: 'Coche' },
-      USER,
-    );
-
-    expect((await findProject(project._id))?.name).toBe('Coche');
-  });
 });
 
 describe('deleteSavingProject', () => {

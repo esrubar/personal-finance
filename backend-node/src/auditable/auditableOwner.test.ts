@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
 import { omitAuditable } from './auditableService';
-import { createCategory } from '../category/categoryService';
-import { CategoryModel } from '../category/categoryModel';
-import { create as createCategoryBudget } from '../categoryBudget/categoryBudgetService';
-import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { createExpense, createExpenses } from '../expense/expenseService';
 import { ExpenseModel } from '../expense/expenseModel';
 import { createIncome, createIncomes, updateIncome } from '../income/incomeService';
 import { IncomeModel } from '../income/incomeModel';
-import { createSavingProject } from '../savingProject/savingProjectService';
-import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import {
   OTHER_USER,
   USER,
@@ -36,26 +30,13 @@ describe('omitAuditable', () => {
   });
 });
 
+// Las altas de categorías, proyectos de ahorro y presupuestos se validan con su esquema en la ruta,
+// que descarta el auditable: se comprueba en test/category.e2e.test.ts,
+// test/savingProject.e2e.test.ts y test/categoryBudget.e2e.test.ts
 describe('las altas ignoran el auditable que envía el cliente', () => {
   const movement = { amount: 10, transactionDate: new Date(), ...forged };
-  /** Las altas de gastos, ingresos y presupuestos exigen una categoría propia. */
+  /** Las altas de gastos e ingresos exigen una categoría propia. */
   const ownCategory = async () => (await createCategoryDoc())._id.toString();
-
-  it('createCategory', async () => {
-    await createCategory({ name: 'Comida', ...forged }, USER);
-    expect(await CategoryModel.findOne().lean()).toMatchObject(ownAuditable);
-  });
-
-  it('createSavingProject', async () => {
-    await createSavingProject({ name: 'Coche', amount: 10, status: 'active', ...forged }, USER);
-    expect(await SavingProjectModel.findOne().lean()).toMatchObject(ownAuditable);
-  });
-
-  it('createCategoryBudget', async () => {
-    const budget = { categoryId: await ownCategory(), month: 1, year: 2026, budgetAmount: 100 };
-    await createCategoryBudget({ ...budget, ...forged }, USER);
-    expect(await CategoryBudgetModel.findOne().lean()).toMatchObject(ownAuditable);
-  });
 
   it('createExpense', async () => {
     await createExpense({ ...movement, category: await ownCategory() }, USER);

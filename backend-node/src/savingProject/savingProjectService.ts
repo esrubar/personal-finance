@@ -1,4 +1,5 @@
-import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
+import { Types } from 'mongoose';
+import { createAuditable, updateAuditable } from '../auditable/auditableService';
 import { SavingProjectModel } from './savingProjectModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectWithEntries } from './savingProject';
@@ -6,14 +7,16 @@ import { ExpenseModel } from '../expense/expenseModel';
 import { SavingEntryDto } from '../savingEntry/savingEntry';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { describeCounts } from '../utils/countSummary';
+import { CreateSavingProjectInput, UpdateSavingProjectInput } from './savingProjectSchema';
 
-export const createSavingProject = async (data: any, userName: string) => {
-  const savingProjectData = {
-    ...omitAuditable(data),
+/** Crea un proyecto de ahorro con los campos ya validados por `createSavingProjectSchema`. */
+export const createSavingProject = async (data: CreateSavingProjectInput, userName: string) =>
+  SavingProjectModel.create({
+    ...data,
+    // `null` es un objetivo vacío: al crear, basta con no guardarlo
+    goal: data.goal ?? undefined,
     auditable: createAuditable(userName),
-  };
-  return await SavingProjectModel.create(savingProjectData);
-};
+  });
 
 export const getSavingProjects = async (userName: string) => {
   return SavingProjectModel.find({
@@ -36,12 +39,18 @@ const findOwnSavingProject = async (id: string, userName: string) => {
 export const getSavingProjectById = async (id: string, userName: string) =>
   findOwnSavingProject(id, userName);
 
-export const updateSavingProject = async (id: string, data: any, userName: string) => {
+/**
+ * Actualiza un proyecto de ahorro propio con los campos ya validados por
+ * `updateSavingProjectSchema`, que descarta los de control (`_id`, `auditable`...).
+ */
+export const updateSavingProject = async (
+  id: string,
+  data: UpdateSavingProjectInput,
+  userName: string,
+) => {
   const savingProject = await findOwnSavingProject(id, userName);
 
-  // Campos de control: no se aceptan del cliente
-  const { _id, auditable, ...changes } = data;
-  Object.assign(savingProject, changes);
+  savingProject.set(data);
   Object.assign(savingProject.auditable, updateAuditable(savingProject.auditable, userName));
 
   await savingProject.save();
@@ -91,21 +100,23 @@ export const getSavingProjectWithEntries = async (
     'auditable.createdBy': userName,
   })
     .select('_id projectId category realAmount transactionDate description')
-    .populate('category', 'name')
+    .populate<{ category: { _id: Types.ObjectId; name: string } | null }>('category', 'name')
     .sort({ transactionDate: -1 })
     .lean();
 
-  const mappingExpenses = expenses.map((expense: any) => ({
+  const mappingExpenses = expenses.map((expense): SavingEntryDto => ({
     _id: expense._id,
-    projectId: expense.projectId,
+    // Es el proyecto por el que se han filtrado los gastos
+    projectId: savingProject._id,
     category: expense.category ? { _id: expense.category._id, name: expense.category.name } : null,
     amount: -expense.realAmount,
-    date: expense.transactionDate,
+    // Los gastos se crean siempre con fecha (el formulario y la importación la exigen)
+    date: expense.transactionDate as Date,
     note: expense.description,
   }));
 
   savingEntries.push(...mappingExpenses);
-  savingEntries.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  savingEntries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return {
     _id: savingProject._id,

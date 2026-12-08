@@ -1,4 +1,4 @@
-import { createAuditable, omitAuditable, updateAuditable } from '../auditable/auditableService';
+import { createAuditable, updateAuditable } from '../auditable/auditableService';
 import { CategoryModel } from './categoryModel';
 import { CategoryDocument } from './category';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
@@ -6,14 +6,14 @@ import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { describeCounts } from '../utils/countSummary';
+import { CreateCategoryInput, UpdateCategoryInput } from './categorySchema';
 
-export const createCategory = async (data: any, userName: string): Promise<CategoryDocument> => {
-  const categoryData = {
-    ...omitAuditable(data),
-    auditable: createAuditable(userName),
-  };
-  return await CategoryModel.create(categoryData);
-};
+/** Crea una categoría con los campos ya validados por `createCategorySchema`. */
+export const createCategory = async (
+  data: CreateCategoryInput,
+  userName: string,
+): Promise<CategoryDocument> =>
+  CategoryModel.create({ ...data, auditable: createAuditable(userName) });
 
 export const getCategories = async (userName: string): Promise<CategoryDocument[]> => {
   return CategoryModel.find({
@@ -41,12 +41,14 @@ const findOwnCategory = async (id: string, userName: string) => {
 export const getCategoryById = async (id: string, userName: string): Promise<CategoryDocument> =>
   findOwnCategory(id, userName);
 
-export const updateCategory = async (id: string, data: any, userName: string) => {
+/**
+ * Actualiza una categoría propia con los campos ya validados por `updateCategorySchema`, que
+ * descarta los de control (`_id`, `auditable`...).
+ */
+export const updateCategory = async (id: string, data: UpdateCategoryInput, userName: string) => {
   const category = await findOwnCategory(id, userName);
 
-  // Campos de control: no se aceptan del cliente
-  const { _id, auditable, ...changes } = data;
-  Object.assign(category, changes);
+  category.set(data);
   Object.assign(category.auditable, updateAuditable(category.auditable, userName));
 
   await category.save();

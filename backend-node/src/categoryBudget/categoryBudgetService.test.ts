@@ -8,12 +8,13 @@ import {
   updateCategoryBudget,
 } from './categoryBudgetService';
 import { CategoryBudgetModel } from './categoryBudgetModel';
+import { CreateCategoryBudgetInput } from './categoryBudgetSchema';
 import { createAuditable } from '../auditable/auditableService';
 import { OTHER_USER, USER, createCategory } from '../../test/helpers';
 
 const categoryNotFound = { status: 400, message: 'La categoría no existe' };
 
-const budgetData = (categoryId: unknown, extra: Record<string, unknown> = {}) => ({
+const budgetData = (categoryId: string, extra: Partial<CreateCategoryBudgetInput> = {}) => ({
   categoryId,
   month: 1,
   year: 2026,
@@ -41,8 +42,6 @@ describe('categoryBudgetService.create', () => {
   it.each([
     ['de otro usuario', async () => (await createCategory('Comida', OTHER_USER))._id.toString()],
     ['que no existe', async () => new Types.ObjectId().toString()],
-    ['vacía', async () => undefined],
-    ['con un objeto', async () => ({ $ne: null })],
   ])('rechaza una categoría %s y no guarda nada', async (_, categoryId) => {
     await expect(create(budgetData(await categoryId()), USER)).rejects.toMatchObject(
       categoryNotFound,
@@ -50,17 +49,10 @@ describe('categoryBudgetService.create', () => {
 
     expect(await CategoryBudgetModel.countDocuments()).toBe(0);
   });
-
-  it('solo guarda los campos permitidos: ignora _id y otros', async () => {
-    const category = (await createCategory())._id.toString();
-    const _id = new Types.ObjectId();
-
-    const budget = await create(budgetData(category, { _id, extra: 'x' }), USER);
-
-    expect(budget._id.toString()).not.toBe(_id.toString());
-    expect(await CategoryBudgetModel.findOne().lean()).not.toHaveProperty('extra');
-  });
 });
+
+// Categoría vacía o mal formada y campos no permitidos (`_id`, `auditable`...): los rechaza o
+// descarta el esquema en la ruta, ver test/categoryBudget.e2e.test.ts
 
 describe('categoryBudgetService.create con un presupuesto repetido', () => {
   const conflict = { status: 409, message: DUPLICATE_BUDGET_MESSAGE };
@@ -137,26 +129,6 @@ describe('categoryBudgetService.updateCategoryBudget', () => {
     const saved = await CategoryBudgetModel.findById(id).lean();
     expect(saved).toMatchObject({ categoryId: other, month: 5, year: 2027, budgetAmount: 300 });
     expect(saved!.auditable.updatedBy).toBe(USER);
-  });
-
-  it('solo cambia los campos enviados y ignora _id, auditable y otros', async () => {
-    const { category, id } = await createBudget();
-
-    await updateCategoryBudget(
-      id,
-      {
-        budgetAmount: 150,
-        _id: new Types.ObjectId(),
-        auditable: { createdBy: OTHER_USER },
-        extra: 'x',
-      },
-      USER,
-    );
-
-    const saved = await CategoryBudgetModel.findById(id).lean();
-    expect(saved).toMatchObject({ categoryId: category, month: 1, year: 2026, budgetAmount: 150 });
-    expect(saved!.auditable.createdBy).toBe(USER);
-    expect(saved).not.toHaveProperty('extra');
   });
 
   it('responde 409 si choca con otro presupuesto de la misma categoría y mes', async () => {

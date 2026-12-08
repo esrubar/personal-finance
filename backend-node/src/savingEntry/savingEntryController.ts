@@ -1,8 +1,12 @@
-import { Response } from 'express';
-import * as savingProjectService from '../savingEntry/savingEntryService';
+import { Request, Response } from 'express';
+import * as savingEntryService from './savingEntryService';
+import { getUserName } from '../middlewares/authMiddleware';
+import { CreateSavingEntryInput } from './savingEntrySchema';
 
-export const create = async (req: any, res: Response) => {
-  const user = req.user;
-  const savingProject = await savingProjectService.createSavingEntry(req.body, user.name);
-  res.status(201).json(savingProject);
+export const create = async (
+  req: Request<object, unknown, CreateSavingEntryInput>,
+  res: Response,
+) => {
+  const savingEntry = await savingEntryService.createSavingEntry(req.body, getUserName(req));
+  res.status(201).json(savingEntry);
 };
