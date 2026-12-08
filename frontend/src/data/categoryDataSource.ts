@@ -13,11 +13,6 @@ export const getEnabledCategories = async (): Promise<Category[]> => {
   return data;
 };
 
-export const getCategory = async (id: string): Promise<Category> => {
-  const { data } = await axios.get<Category>(`${API_URL}/${id}`);
-  return data;
-};
-
 export const createCategory = async (category: Category): Promise<Category> => {
   const { data } = await axios.post<Category>(API_URL, category);
   return data;

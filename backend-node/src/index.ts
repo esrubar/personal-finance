@@ -11,15 +11,6 @@ connectDB().catch((err) => {
 });
 
 const PORT = process.env.NEXT_PUBLIC_PORT || 3000;
-/*
-// Configuración para servir el frontend en producción
-if (process.env.NODE_ENV === "production") {
-  app.use(express.static(join(__dirname, "../client/build")));
-
-  app.get("*", (req, res) => {
-    res.sendFile(join(__dirname, "../client/build", "index.html"));
-  });
-}*/
 
 app.listen(PORT, () => {
   console.log(`Server started on port ${PORT}`);

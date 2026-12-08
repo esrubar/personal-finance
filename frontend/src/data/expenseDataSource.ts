@@ -1,5 +1,5 @@
 import axios from '../api/axios';
-import type { Expense, ExpenseListSummary, MensualExpense } from '../models/expense';
+import type { Expense, ExpenseListSummary } from '../models/expense';
 import type { FilteredExpenseParams } from '../models/filteredExpenseParams.ts';
 import type { ListResponse } from '../models/listResponse.ts';
 
@@ -38,16 +38,6 @@ export const updateExpense = async (id: string, expense: Expense): Promise<Expen
 
 export const deleteExpense = async (id: string): Promise<void> => {
   await axios.delete(`${API_URL}/${id}`);
-};
-
-export const getMensualExpenses = async (
-  month: number,
-  year: number
-): Promise<MensualExpense[]> => {
-  const { data } = await axios.get<MensualExpense[]>(
-    `${API_URL}/getMensualExpenses/${month}/${year}`
-  );
-  return data;
 };
 
 export const getExpensesByDescription = async (description: string): Promise<Expense[]> => {

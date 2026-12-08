@@ -1,4 +1,3 @@
-import dayjs from 'dayjs';
 import { ExpenseModel } from './expenseModel';
 import { createAuditable, updateAuditable } from '../auditable/auditableService';
 import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
@@ -361,30 +360,6 @@ export async function getMensualExpenses(
     },
   ]);
 }
-
-export const getTotalAmountForMonth = async (year: number, month: number) => {
-  const currentYear = dayjs().year();
-  const currentMonth = dayjs().month() + 1;
-
-  const usedYear = year ?? currentYear;
-  const usedMonth = month ?? currentMonth;
-
-  const startDate = dayjs(`${usedYear}-${usedMonth}-01`).startOf('month').toDate();
-  const endDate = dayjs(startDate).endOf('month').toDate();
-
-  const dateFilter = { $gte: startDate, $lte: endDate };
-
-  const fullQuery: Record<string, any> = {
-    transactionDate: dateFilter,
-  };
-
-  const totalAmountResult = await ExpenseModel.aggregate([
-    { $match: fullQuery },
-    { $group: { _id: null, totalAmount: { $sum: '$realAmount' } } },
-  ]);
-
-  return +(totalAmountResult[0]?.totalAmount ?? 0).toFixed(2);
-};
 
 export const getExpensesByDescription = async (description: string, userName: string) => {
   const text = description.trim();

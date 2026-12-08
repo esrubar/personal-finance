@@ -5,7 +5,6 @@ import {
   getExpensesByDescription,
   getFilteredExpenses,
   getMensualExpenses,
-  getTotalAmountForMonth,
 } from './expenseService';
 import { ExpenseModel } from './expenseModel';
 import { createAuditable } from '../auditable/auditableService';
@@ -322,7 +321,6 @@ describe('totales del mes', () => {
     expect(byCategory).toEqual([
       { categoryId: category._id, categoryName: 'Comida', totalAmount: 70 },
     ]);
-    expect(await getTotalAmountForMonth(2025, 5)).toBe(70);
   });
 });
 
