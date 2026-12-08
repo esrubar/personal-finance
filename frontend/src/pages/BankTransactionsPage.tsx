@@ -10,13 +10,9 @@ import { createIncomeFromTransaction, type Income } from '../models/income';
 import { createExpenseFromTransaction, type Expense } from '../models/expense';
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
-import { toError } from '../utils/toError';
+import { getErrorMessage } from '../utils/toError';
 
 const { Title, Text } = Typography;
-
-/** Mensaje del error; los de la API ya traen el del backend (ver `api/axios.ts`). */
-const getErrorMessage = (err: unknown, fallback: string): string =>
-  toError(err).message || fallback;
 
 export const BankTransactionsPage: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
@@ -60,7 +56,11 @@ export const BankTransactionsPage: React.FC = () => {
     setTransactions((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleUpdate = (value: any, record: BankTransaction, field: keyof BankTransaction) => {
+  const handleUpdate = <K extends keyof BankTransaction>(
+    value: BankTransaction[K],
+    record: BankTransaction,
+    field: K
+  ) => {
     const newData = transactions.map((item) =>
       item === record ? { ...item, [field]: value } : item
     );

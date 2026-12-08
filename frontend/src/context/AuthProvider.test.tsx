@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { message } from 'antd';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { AuthProvider } from './AuthContext';
+import { AuthProvider } from './AuthProvider';
 import { useAuth } from '../hooks/useAuth';
 import { PrivateRoute } from '../components/PrivateRoute';
 import { PublicRoute } from '../components/PublicRoute';

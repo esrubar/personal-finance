@@ -5,6 +5,9 @@ import {
   useUpdateSavingProject,
 } from '../../hooks/useSavingProjectMutations';
 import type { SavingProject } from '../../models/savingProject';
+import { getErrorMessage } from '../../utils/toError';
+
+type SavingProjectFormValues = Pick<SavingProject, 'name' | 'amount' | 'goal' | 'status'>;
 
 interface SavingProjectFormProps {
   initialData?: SavingProject;
@@ -12,7 +15,7 @@ interface SavingProjectFormProps {
 }
 
 const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSuccess }) => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<SavingProjectFormValues>();
   const { createSavingProject } = useCreateSavingProject();
   const { updateSavingProject } = useUpdateSavingProject();
 
@@ -24,7 +27,7 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
     }
   }, [initialData, form]);
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: SavingProjectFormValues) => {
     try {
       if (initialData && initialData._id) {
         await updateSavingProject(initialData._id, { ...initialData, ...values });
@@ -35,8 +38,8 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
       }
 
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      message.error(err.message || 'Error saving savings plan');
+    } catch (err) {
+      message.error(getErrorMessage(err, 'Error saving savings plan'));
     }
   };
 

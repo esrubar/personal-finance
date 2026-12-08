@@ -14,7 +14,7 @@ const savingProjects = [
 const expense: BankTransaction = {
   tempId: 'temp-1',
   // La API envía la fecha como texto DD/MM/YYYY
-  date: '05/03/2025' as unknown as Date,
+  date: '05/03/2025',
   description: 'Vuelos',
   amount: 80,
   currency: 'EUR',

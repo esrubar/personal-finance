@@ -3,6 +3,12 @@ import { Form, Input, Button, message } from 'antd';
 import { useRegister } from '../../hooks/useRegister';
 import { useUpdateUser } from '../../hooks/useUserMutations';
 import type { User } from '../../models/user';
+import { getErrorMessage } from '../../utils/toError';
+
+interface UserFormValues {
+  name: string;
+  password: string;
+}
 
 interface UserFormProps {
   initialData?: User;
@@ -10,7 +16,7 @@ interface UserFormProps {
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData, onSuccess }) => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<UserFormValues>();
   const { register } = useRegister();
   const { updateUser } = useUpdateUser();
 
@@ -25,7 +31,7 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onSuccess }) =>
     }
   }, [initialData, form]);
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: UserFormValues) => {
     try {
       if (initialData && initialData._id) {
         // Update logic
@@ -38,8 +44,8 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onSuccess }) =>
       }
 
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      message.error(err.message || 'Error saving user');
+    } catch (err) {
+      message.error(getErrorMessage(err, 'Error saving user'));
     }
   };
 

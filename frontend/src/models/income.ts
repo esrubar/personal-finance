@@ -10,7 +10,8 @@ export interface Income {
   transactionDate?: Date;
   description?: string;
   auditable?: Auditable;
-  linkedExpenseId?: string;
+  /** Gasto vinculado; al editar, `null` quita el vínculo. */
+  linkedExpenseId?: string | null;
 }
 
 /** Totales de `GET /api/incomes`. */

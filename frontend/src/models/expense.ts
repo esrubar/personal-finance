@@ -11,6 +11,11 @@ export interface Expense {
   realAmount?: number;
   category: MinimalCategory;
   savingProject?: MinimalSavingProject;
+  /**
+   * Proyecto de ahorro al crear o editar el gasto; `null` lo quita. Las respuestas lo traen en
+   * `savingProject`.
+   */
+  projectId?: string | null;
   transactionDate?: Date;
   description?: string;
   auditable?: Auditable;

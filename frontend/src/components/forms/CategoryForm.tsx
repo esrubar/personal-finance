@@ -2,6 +2,9 @@ import React, { useEffect } from 'react';
 import { Form, Input, Select, Button, message, Switch, Row, Col } from 'antd';
 import { useCreateCategory, useUpdateCategory } from '../../hooks/useCategoryMutations';
 import type { Category } from '../../models/category';
+import { getErrorMessage } from '../../utils/toError';
+
+type CategoryFormValues = Pick<Category, 'name' | 'type' | 'isCalculable' | 'isEnabled'>;
 
 interface CategoryFormProps {
   initialData?: Category;
@@ -9,7 +12,7 @@ interface CategoryFormProps {
 }
 
 const CategoryForm: React.FC<CategoryFormProps> = ({ initialData, onSuccess }) => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<CategoryFormValues>();
   const { createCategory } = useCreateCategory();
   const { updateCategory } = useUpdateCategory();
 
@@ -21,7 +24,7 @@ const CategoryForm: React.FC<CategoryFormProps> = ({ initialData, onSuccess }) =
     }
   }, [initialData, form]);
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: CategoryFormValues) => {
     try {
       if (initialData && initialData._id) {
         await updateCategory(initialData._id, { ...initialData, ...values });
@@ -32,8 +35,8 @@ const CategoryForm: React.FC<CategoryFormProps> = ({ initialData, onSuccess }) =
       }
 
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      message.error(err.message || 'Error saving category');
+    } catch (err) {
+      message.error(getErrorMessage(err, 'Error saving category'));
     }
   };
 

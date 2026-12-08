@@ -7,12 +7,12 @@ import {
   getAnualIncomesAndExpenses,
   getMonthlyExpenseComparison,
 } from './overviewService';
-import { Request, Response } from 'express';
+import { Response } from 'express';
 
 export const getStats = async (req: any, res: Response) => {
   const user = req.user;
 
-  var overviewParams = {
+  const overviewParams = {
     month: parseInt(req.params.month),
     year: parseInt(req.params.year),
     userName: user.name,
