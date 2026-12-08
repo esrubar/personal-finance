@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../app';
+import { Types } from 'mongoose';
 import { ExpenseModel } from './expenseModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import {
   OTHER_USER,
   USER,
@@ -191,5 +193,200 @@ describe('/api/expenses', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.map((e: { description: string }) => e.description)).toEqual(['Pago .* raro']);
+  });
+});
+
+describe('validación de /api/expenses', () => {
+  const cookie = () => authCookie(USER);
+
+  /** Lo que envía ExpenseForm al crear un gasto. */
+  const formBody = async () => ({
+    amount: 25,
+    category: { _id: (await createCategory())._id.toString(), name: '' },
+    transactionDate: new Date().toISOString(),
+    description: 'Cena',
+    projectId: null,
+  });
+
+  it('POST ignora _id, realAmount, incomes, auditable y otros campos', async () => {
+    const _id = new Types.ObjectId().toString();
+
+    const res = await request(app)
+      .post('/api/expenses')
+      .set('Cookie', cookie())
+      .send({
+        ...(await formBody()),
+        _id,
+        realAmount: 999,
+        incomes: [{ amount: 5 }],
+        extra: 'x',
+        auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
+        'auditable.createdBy': OTHER_USER,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body._id).not.toBe(_id);
+    const stored = await ExpenseModel.findById(res.body._id).lean();
+    expect(stored).toMatchObject({ amount: 25, realAmount: 25, description: 'Cena' });
+    expect(stored?.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+    expect(stored).not.toHaveProperty('incomes');
+    expect(stored).not.toHaveProperty('extra');
+  });
+
+  it('POST acepta la categoría como id y el proyecto en savingProject', async () => {
+    const category = await createCategory();
+    const project = await createSavingProject(100);
+
+    const res = await request(app)
+      .post('/api/expenses')
+      .set('Cookie', cookie())
+      .send({ amount: 30, category: category._id, savingProject: { _id: project._id } });
+
+    expect(res.status).toBe(201);
+    expect(res.body.projectId).toBe(project._id.toString());
+    expect((await SavingProjectModel.findById(project._id).lean())?.amount).toBe(70);
+  });
+
+  it.each([
+    [
+      { amount: undefined, category: undefined },
+      'El importe es obligatorio. La categoría es obligatoria',
+    ],
+    [{ amount: '25' }, 'El importe debe ser un número'],
+    [{ category: { _id: '' } }, 'La categoría no es válida'],
+    [{ category: 'no-es-un-id' }, 'La categoría no es válida'],
+    [{ category: { _id: { $ne: null } } }, 'La categoría no es válida'],
+    [{ projectId: 'abc' }, 'El proyecto de ahorro no es válido'],
+    [{ savingProject: { _id: 'abc' } }, 'El proyecto de ahorro no es válido'],
+    [{ transactionDate: 'ayer' }, 'La fecha no es válida'],
+    [{ description: 5 }, 'La descripción debe ser un texto'],
+  ])('POST responde 400 con %j y no guarda nada', async (change, message) => {
+    const res = await request(app)
+      .post('/api/expenses')
+      .set('Cookie', cookie())
+      .send({ ...(await formBody()), ...change });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message });
+    expect(await ExpenseModel.countDocuments()).toBe(0);
+  });
+
+  it('PUT solo cambia los campos permitidos: ignora tempId, realAmount y auditable', async () => {
+    const category = await createCategory();
+    const expense = await createExpenseDoc({ amount: 10, category: category._id, tempId: 'tmp-1' });
+
+    const res = await request(app)
+      .put(`/api/expenses/${expense._id}`)
+      .set('Cookie', cookie())
+      .send({
+        description: 'Editado',
+        tempId: 'otro',
+        realAmount: 999,
+        extra: 'x',
+        auditable: { createdBy: OTHER_USER },
+      });
+
+    expect(res.status).toBe(200);
+    const stored = await ExpenseModel.findById(expense._id).lean();
+    expect(stored).toMatchObject({ description: 'Editado', tempId: 'tmp-1', realAmount: 10 });
+    expect(stored?.auditable.createdBy).toBe(USER);
+    expect(stored).not.toHaveProperty('extra');
+  });
+
+  it.each([
+    [{ amount: 'mucho' }, 'El importe debe ser un número'],
+    [{ projectId: '123' }, 'El proyecto de ahorro no es válido'],
+    [{ category: '' }, 'La categoría no es válida'],
+  ])('PUT responde 400 con %j y no cambia nada', async (body, message) => {
+    const category = await createCategory();
+    const expense = await createExpenseDoc({ amount: 10, category: category._id });
+    const before = await ExpenseModel.findById(expense._id).lean();
+
+    const res = await request(app)
+      .put(`/api/expenses/${expense._id}`)
+      .set('Cookie', cookie())
+      .send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message });
+    expect(await ExpenseModel.findById(expense._id).lean()).toEqual(before);
+  });
+
+  describe('POST /create-many', () => {
+    it('guarda los gastos con su tempId e ignora _id y auditable', async () => {
+      const category = (await createCategory())._id.toString();
+      const existing = await createExpenseDoc({
+        amount: 50,
+        category: new Types.ObjectId(),
+        userName: OTHER_USER,
+      });
+
+      const res = await request(app)
+        .post('/api/expenses/create-many')
+        .set('Cookie', cookie())
+        .send([
+          {
+            _id: existing._id.toString(),
+            amount: 10,
+            category: { _id: category, name: '' },
+            tempId: 'tmp-1',
+            auditable: { createdBy: OTHER_USER },
+          },
+        ]);
+
+      expect(res.status).toBe(201);
+      expect(await ExpenseModel.countDocuments()).toBe(2);
+      expect(await ExpenseModel.findById(existing._id).lean()).toMatchObject({ amount: 50 });
+      const created = await ExpenseModel.findOne({ tempId: 'tmp-1' }).lean();
+      expect(created?.auditable.createdBy).toBe(USER);
+    });
+
+    it.each([
+      [[{ amount: 10 }], 'En la posición 0: La categoría es obligatoria'],
+      [
+        [{ amount: 'diez', category: new Types.ObjectId().toString() }],
+        'En la posición 0: El importe debe ser un número',
+      ],
+      [{ amount: 10 }, 'El cuerpo de la petición no es válido'],
+    ])('responde 400 con %j y no guarda nada', async (body, message) => {
+      const res = await request(app)
+        .post('/api/expenses/create-many')
+        .set('Cookie', cookie())
+        .send(body);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ message });
+      expect(await ExpenseModel.countDocuments()).toBe(0);
+    });
+
+    it('señala la posición del gasto que no vale', async () => {
+      const category = (await createCategory())._id.toString();
+
+      const res = await request(app)
+        .post('/api/expenses/create-many')
+        .set('Cookie', cookie())
+        .send([
+          { amount: 10, category },
+          { amount: 20, category, savingProject: { _id: 'x' } },
+        ]);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ message: 'En la posición 1: El proyecto de ahorro no es válido' });
+      expect(await ExpenseModel.countDocuments()).toBe(0);
+    });
+  });
+
+  it.each([
+    ['get', '/api/expenses/abc', 'El id no es válido'],
+    ['put', '/api/expenses/abc', 'El id no es válido'],
+    ['delete', '/api/expenses/abc', 'El id no es válido'],
+    ['get', '/api/expenses/byCategory/abc', 'La categoría no es válida'],
+    ['get', '/api/expenses/getMensualExpenses/13/2026', 'El mes debe estar entre 1 y 12'],
+    ['get', '/api/expenses/getMensualExpenses/1/abc', 'El año no es válido'],
+  ] as const)('%s %s responde 400', async (method, url, message) => {
+    const res = await request(app)[method](url).set('Cookie', cookie()).send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message });
   });
 });

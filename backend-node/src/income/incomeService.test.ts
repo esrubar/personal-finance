@@ -24,15 +24,15 @@ describe('createIncomes', () => {
       [
         {
           amount: 25,
-          category: { _id: category._id.toString() },
+          category: category._id.toString(),
           linkedExpenseId: byId._id.toString(),
         },
         {
           amount: 10,
-          category: { _id: category._id.toString() },
+          category: category._id.toString(),
           linkedExpenseId: 'c3d1f0e2-7b1a-4c6e-9f00-123456789abc',
         },
-      ] as any,
+      ],
       USER,
     );
 
@@ -49,9 +49,7 @@ describe('createIncomes', () => {
     const category = await createCategory();
 
     await createIncomes(
-      [
-        { amount: 5, category: { _id: category._id.toString() }, linkedExpenseId: 'no-existe' },
-      ] as any,
+      [{ amount: 5, category: category._id.toString(), linkedExpenseId: 'no-existe' }],
       USER,
     );
 
@@ -120,7 +118,7 @@ describe('getIncomes', () => {
 
     const result = await getIncomes({ category: refunds._id.toString(), q: 'bizum' }, USER);
 
-    expect(result.data.map((i: any) => i.description)).toEqual(['Bizum cena']);
+    expect(result.data.map((i) => i.description)).toEqual(['Bizum cena']);
     expect(result.summary).toEqual({ periodTotal: 2025, filteredTotal: 15 });
   });
 
@@ -133,8 +131,8 @@ describe('getIncomes', () => {
     const only = await getIncomes({ linked: 'only' }, USER);
     const exclude = await getIncomes({ linked: 'exclude' }, USER);
 
-    expect(only.data.map((i: any) => i.amount)).toEqual([20]);
-    expect(exclude.data.map((i: any) => i.amount)).toEqual([100]);
+    expect(only.data.map((i) => i.amount)).toEqual([20]);
+    expect(exclude.data.map((i) => i.amount)).toEqual([100]);
   });
 
   it('pagina y rechaza parámetros no válidos', async () => {

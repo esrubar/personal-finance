@@ -7,15 +7,14 @@ import {
   getAnualIncomesAndExpenses,
   getMonthlyExpenseComparison,
 } from './overviewService';
-import { Response } from 'express';
+import { Request, Response } from 'express';
+import { getUserName } from '../middlewares/authMiddleware';
 
-export const getStats = async (req: any, res: Response) => {
-  const user = req.user;
-
+export const getStats = async (req: Request<{ month: string; year: string }>, res: Response) => {
   const overviewParams = {
     month: parseInt(req.params.month),
     year: parseInt(req.params.year),
-    userName: user.name,
+    userName: getUserName(req),
   };
 
   const [incomes, expenses, savings, budget, evolution, monthlyComparison] = await Promise.all([

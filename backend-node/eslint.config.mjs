@@ -12,8 +12,7 @@ export default tseslint.config(
     extends: [js.configs.recommended, ...tseslint.configs.recommended, prettier],
     files: ['**/*.{ts,mts}'],
     rules: {
-      // TODO(#26): pasar a 'error' cuando se cierre la #26, que está quitando los `any` del backend.
-      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/no-explicit-any': 'error',
       // `const { _id, auditable, ...rest } = obj` es la forma de quitar campos de un objeto
       '@typescript-eslint/no-unused-vars': [
         'error',

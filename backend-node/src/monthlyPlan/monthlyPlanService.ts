@@ -9,61 +9,21 @@ import { adjustProjectBalance, roundToCents } from '../savingProject/projectBala
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import { getMonthRange } from '../utils/dateUtils';
 import { MonthPlanLineDto } from './monthlyPlanDTO';
+import { SaveMonthPlanInput } from './monthlyPlanSchema';
 
 const PROJECT_NOT_FOUND = 'El proyecto de ahorro no existe';
 
 /** Nota que identifica las aportaciones creadas por el plan de un mes. */
 export const monthPlanNote = (month: number, year: number) => `Monthly Plan ${month}/${year}`;
 
-/** Comprueba que el mes (1-12) y el año sean enteros válidos. */
-const assertValidPeriod = (month: number, year: number) => {
-  const validMonth = Number.isInteger(month) && month >= 1 && month <= 12;
-  const validYear = Number.isInteger(year) && year >= 1900 && year <= 9999;
-  if (!validMonth || !validYear) throw new BadRequestError('El mes o el año no son válidos');
-};
-
 interface PlanLine {
   id: string;
   amount: number;
 }
 
-/**
- * Lee las líneas del cuerpo (`budgets` o `savings`): una lista de `{ [idField], amount }` con
- * importes ≥ 0 y sin ids repetidos. No comprueba que los ids sean del usuario.
- */
-const parseLines = (
-  lines: unknown,
-  idField: 'categoryId' | 'projectId',
-  duplicateMessage: string,
-): PlanLine[] => {
-  if (lines === undefined) return [];
-  if (!Array.isArray(lines)) throw new BadRequestError('El plan no es válido');
-
-  const parsed = lines.map((line) => {
-    if (!line || typeof line !== 'object') throw new BadRequestError('El plan no es válido');
-    const { amount } = line as { amount?: unknown };
-    const id = (line as Record<string, unknown>)[idField];
-    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
-      throw new BadRequestError(
-        'Los importes del plan tienen que ser números mayores o iguales que 0',
-      );
-    }
-    if (typeof id !== 'string' && !(id instanceof Types.ObjectId)) {
-      throw new BadRequestError('El plan no es válido');
-    }
-    return { id: id.toString(), amount: roundToCents(amount) };
-  });
-
-  if (new Set(parsed.map((l) => l.id)).size !== parsed.length) {
-    throw new BadRequestError(duplicateMessage);
-  }
-  return parsed;
-};
-
 /** Comprueba que todos los proyectos existen y son del usuario; si no, `BadRequestError`. */
 const assertOwnProjects = async (ids: string[], userName: string, session: ClientSession) => {
   if (ids.length === 0) return;
-  if (!ids.every((id) => Types.ObjectId.isValid(id))) throw new BadRequestError(PROJECT_NOT_FOUND);
   const owned = await SavingProjectModel.countDocuments({
     _id: { $in: ids },
     'auditable.createdBy': userName,
@@ -189,8 +149,6 @@ export const getMonthPlan = async ({
   year,
   userName,
 }: OverviewParams): Promise<MonthPlanLineDto[]> => {
-  assertValidPeriod(month, year);
-
   const [budgets, entries] = await Promise.all([
     CategoryBudgetModel.find({ 'auditable.createdBy': userName, month, year })
       .select('_id categoryId budgetAmount')
@@ -221,11 +179,14 @@ export const getMonthPlan = async ({
 /**
  * Guarda el plan de un mes en una transacción. Si el mes ya tiene plan lo reemplaza: el plan queda
  * igual que `data`, y guardar dos veces lo mismo no cambia nada. Si algo falla no se guarda nada.
+ * El mes, el año y el formato del plan ya vienen validados por la ruta.
  */
-export const saveMonthPlan = async ({ month, year, userName }: OverviewParams, data: any) => {
-  assertValidPeriod(month, year);
-  const budgets = parseLines(data?.budgets, 'categoryId', 'Hay categorías repetidas en el plan');
-  const savings = parseLines(data?.savings, 'projectId', 'Hay proyectos repetidos en el plan');
+export const saveMonthPlan = async (
+  { month, year, userName }: OverviewParams,
+  data: SaveMonthPlanInput,
+) => {
+  const budgets = data.budgets.map(({ categoryId, amount }) => ({ id: categoryId, amount }));
+  const savings = data.savings.map(({ projectId, amount }) => ({ id: projectId, amount }));
 
   await mongoose.connection.transaction(async (session) => {
     await assertOwnCategories(

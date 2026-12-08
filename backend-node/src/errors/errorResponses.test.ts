@@ -86,21 +86,21 @@ describe('altas masivas con una categoría vacía', () => {
   beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => {}));
   afterEach(() => void vi.restoreAllMocks());
 
-  it.each([
-    { url: '/api/expenses/create-many', label: 'gasto' },
-    { url: '/api/incomes/create-many', label: 'ingreso' },
-  ])('POST $url responde 400 con la posición y no guarda nada', async ({ url, label }) => {
-    const res = await request(app)
-      .post(url)
-      .set('Cookie', authCookie())
-      .send([
-        { amount: 10, category: { _id: category.toString() } },
-        { amount: 20, category: { _id: '' } },
-      ]);
+  it.each([{ url: '/api/expenses/create-many' }, { url: '/api/incomes/create-many' }])(
+    'POST $url responde 400 con la posición y no guarda nada',
+    async ({ url }) => {
+      const res = await request(app)
+        .post(url)
+        .set('Cookie', authCookie())
+        .send([
+          { amount: 10, category: { _id: category.toString() } },
+          { amount: 20, category: { _id: '' } },
+        ]);
 
-    expect(res.status).toBe(400);
-    expect(res.body.message).toContain(`El ${label} en la posición 1`);
-    expect(await ExpenseModel.countDocuments()).toBe(0);
-    expect(await IncomeModel.countDocuments()).toBe(0);
-  });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toContain('posición 1');
+      expect(await ExpenseModel.countDocuments()).toBe(0);
+      expect(await IncomeModel.countDocuments()).toBe(0);
+    },
+  );
 });

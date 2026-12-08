@@ -14,7 +14,11 @@ import {
 const categoryNotFound = { status: 400, message: 'La categoría no existe' };
 const expenseNotFound = { status: 400, message: 'El gasto vinculado no existe' };
 
-/** Un ingreso solo puede apuntar a categorías y gastos del usuario. */
+/**
+ * Un ingreso solo puede apuntar a categorías y gastos del usuario. Qué campos acepta el cliente
+ * (lista blanca, ids bien formados, categoría obligatoria) lo decide el esquema: ver
+ * incomeRoutes.test.ts.
+ */
 describe('referencias de un ingreso a entidades de otro usuario', () => {
   let own: Types.ObjectId;
   let foreign: Types.ObjectId;
@@ -29,10 +33,13 @@ describe('referencias de un ingreso a entidades de otro usuario', () => {
     )._id;
   });
 
-  /** Lo que envían IncomeForm y la importación bancaria. */
-  const incomeData = (category: Types.ObjectId, extra: Record<string, unknown> = {}) => ({
+  /** Un ingreso ya validado por el esquema (la categoría llega como id). */
+  const incomeData = (
+    category: Types.ObjectId,
+    extra: { linkedExpenseId?: string; amount?: number; description?: string } = {},
+  ) => ({
     amount: 10,
-    category: { _id: category.toString(), name: '' },
+    category: category.toString(),
     transactionDate: new Date(),
     ...extra,
   });
@@ -47,8 +54,7 @@ describe('referencias de un ingreso a entidades de otro usuario', () => {
       expect(await IncomeModel.countDocuments()).toBe(0);
     });
 
-    it('rechaza un ingreso sin categoría o con una que no existe', async () => {
-      await expect(createIncome({ amount: 10 }, USER)).rejects.toMatchObject(categoryNotFound);
+    it('rechaza una categoría que no existe', async () => {
       await expect(createIncome(incomeData(new Types.ObjectId()), USER)).rejects.toMatchObject(
         categoryNotFound,
       );
@@ -64,45 +70,19 @@ describe('referencias de un ingreso a entidades de otro usuario', () => {
       expect(await IncomeModel.countDocuments()).toBe(0);
       expect(await foreignExpenseRealAmount()).toBe(100);
     });
-
-    it.each([
-      ['id mal formado', 'no-es-un-id'],
-      ['objeto', { $ne: null }],
-    ])('rechaza un gasto vinculado con %s', async (_, linkedExpenseId) => {
-      await expect(createIncome(incomeData(own, { linkedExpenseId }), USER)).rejects.toMatchObject(
-        expenseNotFound,
-      );
-
-      expect(await IncomeModel.countDocuments()).toBe(0);
-    });
-
-    it('solo guarda los campos permitidos: ignora _id y otros', async () => {
-      const _id = new Types.ObjectId();
-
-      const income = await createIncome(incomeData(own, { _id, extra: 'x' }), USER);
-
-      expect(income._id.toString()).not.toBe(_id.toString());
-      const stored = await IncomeModel.findById(income._id).lean();
-      expect(stored?.amount).toBe(10);
-      expect(stored?.category.toString()).toBe(own.toString());
-      expect(stored).not.toHaveProperty('extra');
-    });
   });
 
   describe('createIncomes', () => {
     it('si una categoría es de otro usuario no guarda ninguno', async () => {
       await expect(
-        createIncomes([incomeData(own), incomeData(foreign)] as any, USER),
+        createIncomes([incomeData(own), incomeData(foreign)], USER),
       ).rejects.toMatchObject(categoryNotFound);
 
       expect(await IncomeModel.countDocuments()).toBe(0);
     });
 
     it('no vincula un gasto de otro usuario ni lo modifica', async () => {
-      await createIncomes(
-        [incomeData(own, { linkedExpenseId: foreignExpense.toString() })] as any,
-        USER,
-      );
+      await createIncomes([incomeData(own, { linkedExpenseId: foreignExpense.toString() })], USER);
 
       expect((await IncomeModel.findOne().lean())?.linkedExpenseId).toBeNull();
       expect(await foreignExpenseRealAmount()).toBe(100);
@@ -111,26 +91,10 @@ describe('referencias de un ingreso a entidades de otro usuario', () => {
     it('no vincula un gasto de otro usuario por su tempId', async () => {
       await ExpenseModel.updateOne({ _id: foreignExpense }, { tempId: 'tmp-ajeno' });
 
-      await createIncomes([incomeData(own, { linkedExpenseId: 'tmp-ajeno' })] as any, USER);
+      await createIncomes([incomeData(own, { linkedExpenseId: 'tmp-ajeno' })], USER);
 
       expect((await IncomeModel.findOne().lean())?.linkedExpenseId).toBeNull();
       expect(await foreignExpenseRealAmount()).toBe(100);
-    });
-
-    it('ignora el _id que envía el cliente y no pisa un ingreso existente', async () => {
-      const existing = await createIncomeDoc({
-        amount: 50,
-        category: foreign,
-        userName: OTHER_USER,
-      });
-
-      await createIncomes([incomeData(own, { _id: existing._id })] as any, USER);
-
-      expect(await IncomeModel.countDocuments()).toBe(2);
-      expect(await IncomeModel.findById(existing._id).lean()).toMatchObject({
-        amount: 50,
-        auditable: { createdBy: OTHER_USER },
-      });
     });
   });
 
@@ -164,20 +128,19 @@ describe('referencias de un ingreso a entidades de otro usuario', () => {
       expect(await foreignExpenseRealAmount()).toBe(100);
     });
 
-    it('cambia a otra categoría propia y solo cambia los campos permitidos', async () => {
+    it('cambia a otra categoría propia', async () => {
       const other = (await createCategory('Regalos'))._id;
       const income = await createIncomeDoc({ amount: 10, category: own });
 
       await updateIncome(
         income._id.toString(),
-        incomeData(other, { description: 'Editado', _id: new Types.ObjectId(), extra: 'x' }),
+        incomeData(other, { description: 'Editado' }),
         USER,
       );
 
       const stored = await IncomeModel.findById(income._id).lean();
       expect(stored?.description).toBe('Editado');
       expect(stored?.category.toString()).toBe(other.toString());
-      expect(stored).not.toHaveProperty('extra');
     });
   });
 });

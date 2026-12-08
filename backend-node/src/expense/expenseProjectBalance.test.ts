@@ -24,10 +24,15 @@ describe('saldo del proyecto de ahorro al gestionar gastos', () => {
     project = (await createSavingProject(1000))._id;
   });
 
-  /** Lo que envía ExpenseForm al crear. */
+  /** Lo que envía ExpenseForm al crear, ya validado por `createExpenseSchema`. */
   const addExpense = (amount: number, projectId: Types.ObjectId | null = project) =>
     createExpense(
-      { amount, category: { _id: category, name: '' }, projectId, transactionDate: new Date() },
+      {
+        amount,
+        category: category.toString(),
+        projectId: projectId?.toString() ?? null,
+        transactionDate: new Date(),
+      },
       USER,
     );
 
@@ -58,12 +63,7 @@ describe('saldo del proyecto de ahorro al gestionar gastos', () => {
     const expense = await addExpense(100);
     await createIncomeDoc({ amount: 30, category, linkedExpenseId: expense._id });
 
-    // El cliente envía también el realAmount antiguo: se ignora
-    const updated = await updateExpense(
-      expense._id.toString(),
-      { amount: 150, realAmount: 100 },
-      USER,
-    );
+    const updated = await updateExpense(expense._id.toString(), { amount: 150 }, USER);
 
     expect(updated.realAmount).toBe(120);
     expect(await balance(project)).toBe(880);
@@ -82,7 +82,7 @@ describe('saldo del proyecto de ahorro al gestionar gastos', () => {
     const other = (await createSavingProject(500))._id;
     const expense = await addExpense(100);
 
-    await updateExpense(expense._id.toString(), { projectId: other, amount: 80 }, USER);
+    await updateExpense(expense._id.toString(), { projectId: other.toString(), amount: 80 }, USER);
 
     expect(await balance(project)).toBe(1000);
     expect(await balance(other)).toBe(420);
@@ -94,7 +94,7 @@ describe('saldo del proyecto de ahorro al gestionar gastos', () => {
     await updateExpense(expense._id.toString(), { projectId: null }, USER);
     expect(await balance(project)).toBe(1000);
 
-    await updateExpense(expense._id.toString(), { projectId: project }, USER);
+    await updateExpense(expense._id.toString(), { projectId: project.toString() }, USER);
     expect(await balance(project)).toBe(900);
   });
 

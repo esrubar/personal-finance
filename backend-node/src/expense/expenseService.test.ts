@@ -29,16 +29,16 @@ describe('createExpenses', () => {
           amount: 200,
           description: 'Hotel',
           transactionDate: new Date(),
-          category: { _id: category._id.toString() },
-          savingProject: { _id: project._id.toString() },
+          category: category._id.toString(),
+          projectId: project._id.toString(),
         },
         {
           amount: 50,
           description: 'Cena',
           transactionDate: new Date(),
-          category: { _id: category._id.toString() },
+          category: category._id.toString(),
         },
-      ] as any,
+      ],
       USER,
     );
 
@@ -51,14 +51,6 @@ describe('createExpenses', () => {
 
     const updatedProject = await SavingProjectModel.findById(project._id).lean();
     expect(updatedProject?.amount).toBe(800);
-  });
-
-  it('rechaza un gasto sin categoría', async () => {
-    await expect(
-      createExpenses([{ amount: 10, category: { _id: '' } }] as any, USER),
-    ).rejects.toThrow('posición 0');
-
-    expect(await ExpenseModel.countDocuments()).toBe(0);
   });
 
   it('deshace la inserción si falla la actualización del proyecto (transacción)', async () => {
@@ -77,10 +69,10 @@ describe('createExpenses', () => {
         [
           {
             amount: 20,
-            category: { _id: category._id.toString() },
-            savingProject: { _id: projectId.toString() },
+            category: category._id.toString(),
+            projectId: projectId.toString(),
           },
-        ] as any,
+        ],
         USER,
       ),
     ).rejects.toMatchObject({ name: expect.stringMatching(/^Mongo/) });
@@ -89,15 +81,15 @@ describe('createExpenses', () => {
   });
 
   it('descuenta varios gastos del mismo proyecto sin acumular decimales', async () => {
-    const category = { _id: (await createCategory())._id.toString() };
+    const category = (await createCategory())._id.toString();
     const project = await createSavingProject(1);
-    const savingProject = { _id: project._id.toString() };
+    const projectId = project._id.toString();
 
     await createExpenses(
       [
-        { amount: 0.1, category, savingProject },
-        { amount: 0.2, category, savingProject },
-      ] as any,
+        { amount: 0.1, category, projectId },
+        { amount: 0.2, category, projectId },
+      ],
       USER,
     );
 
@@ -108,7 +100,7 @@ describe('createExpenses', () => {
     ['es de otro usuario', async () => (await createSavingProject(500, OTHER_USER))._id],
     ['no existe', async () => new Types.ObjectId()],
   ])('no guarda ningún gasto si un proyecto %s', async (_case, getProjectId) => {
-    const category = { _id: (await createCategory())._id.toString() };
+    const category = (await createCategory())._id.toString();
     const own = await createSavingProject(1000);
     const invalidId = await getProjectId();
     const before = await SavingProjectModel.find().sort({ _id: 1 }).lean();
@@ -116,33 +108,15 @@ describe('createExpenses', () => {
     const error = await createExpenses(
       [
         { amount: 10, category },
-        { amount: 20, category, savingProject: { _id: own._id.toString() } },
-        { amount: 30, category, savingProject: { _id: invalidId.toString() } },
-      ] as any,
+        { amount: 20, category, projectId: own._id.toString() },
+        { amount: 30, category, projectId: invalidId.toString() },
+      ],
       USER,
     ).catch((e) => e);
 
     expect(await SavingProjectModel.find().sort({ _id: 1 }).lean()).toEqual(before);
     expect(await ExpenseModel.countDocuments()).toBe(0);
     expect(error).toMatchObject({ status: 400 });
-  });
-
-  it('ignora el auditable que envía el cliente', async () => {
-    const category = { _id: (await createCategory())._id.toString() };
-
-    await createExpenses(
-      [
-        {
-          amount: 10,
-          category,
-          auditable: { createdBy: OTHER_USER },
-          'auditable.createdBy': OTHER_USER,
-        },
-      ] as any,
-      USER,
-    );
-
-    expect((await ExpenseModel.findOne().lean())?.auditable.createdBy).toBe(USER);
   });
 });
 
