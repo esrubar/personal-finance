@@ -5,6 +5,7 @@ import { CategoryBudgetModel } from './categoryBudgetModel';
 import { assertOwnCategory } from '../category/categoryOwnership';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { isDuplicateKeyError } from '../errors/mongoErrors';
+import { CreateCategoryBudgetInput, UpdateCategoryBudgetInput } from './categoryBudgetSchema';
 
 export const DUPLICATE_BUDGET_MESSAGE = 'Ya existe un presupuesto para esta categoría en ese mes';
 
@@ -13,19 +14,13 @@ export const toBudgetConflict = (err: unknown): unknown =>
   isDuplicateKeyError(err) ? new ConflictError(DUPLICATE_BUDGET_MESSAGE) : err;
 
 /**
- * Crea un presupuesto con los campos permitidos; la categoría tiene que ser del usuario. Si ya hay
- * uno para esa categoría y mes, lanza `ConflictError` (409).
+ * Crea un presupuesto con los campos ya validados por `createCategoryBudgetSchema`; la categoría
+ * tiene que ser del usuario. Si ya hay uno para esa categoría y mes, lanza `ConflictError` (409).
  */
-export const create = async (data: any, userName: string) => {
-  const categoryId = await assertOwnCategory(data.categoryId, userName);
+export const create = async (data: CreateCategoryBudgetInput, userName: string) => {
+  await assertOwnCategory(data.categoryId, userName);
   try {
-    return await CategoryBudgetModel.create({
-      categoryId,
-      month: data.month,
-      year: data.year,
-      budgetAmount: data.budgetAmount,
-      auditable: createAuditable(userName),
-    });
+    return await CategoryBudgetModel.create({ ...data, auditable: createAuditable(userName) });
   } catch (err) {
     throw toBudgetConflict(err);
   }
@@ -42,19 +37,20 @@ const findOwnCategoryBudget = async (id: string, userName: string) => {
 };
 
 /**
- * Actualiza un presupuesto propio. Solo se aceptan `categoryId` (que tiene que ser del usuario),
- * `month`, `year` y `budgetAmount`; el resto (`_id`, `auditable`...) se ignora. Si el cambio choca
- * con otro presupuesto de la misma categoría y mes, lanza `ConflictError` (409).
+ * Actualiza un presupuesto propio con los campos ya validados por `updateCategoryBudgetSchema`,
+ * que descarta los de control (`_id`, `auditable`...). Si cambia la categoría, tiene que ser del
+ * usuario. Si el cambio choca con otro presupuesto de la misma categoría y mes, lanza
+ * `ConflictError` (409).
  */
-export const updateCategoryBudget = async (id: string, data: any, userName: string) => {
+export const updateCategoryBudget = async (
+  id: string,
+  data: UpdateCategoryBudgetInput,
+  userName: string,
+) => {
   const budget = await findOwnCategoryBudget(id, userName);
 
-  if (data.categoryId !== undefined) {
-    budget.categoryId = await assertOwnCategory(data.categoryId, userName);
-  }
-  if (data.month !== undefined) budget.month = data.month;
-  if (data.year !== undefined) budget.year = data.year;
-  if (data.budgetAmount !== undefined) budget.budgetAmount = data.budgetAmount;
+  if (data.categoryId !== undefined) await assertOwnCategory(data.categoryId, userName);
+  budget.set(data);
   Object.assign(budget.auditable, updateAuditable(budget.auditable, userName));
 
   try {

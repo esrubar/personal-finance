@@ -2,12 +2,23 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt, { VerifyErrors, JwtPayload } from 'jsonwebtoken';
 import { UserRole } from '../user/user.js';
+import { UnauthorizedError } from '../errors/errors';
 
 // Interfaz para extender el payload si guardas datos personalizados (ej. 'role')
 export interface CustomJwtPayload extends JwtPayload {
   _id: string;
+  name: string;
   role: UserRole;
 }
+
+/**
+ * Nombre del usuario de la sesión, con el que se filtran y auditan sus datos. Solo se usa en rutas
+ * que van detrás de `authMiddleware`; si no hay sesión, responde 401.
+ */
+export const getUserName = (req: Pick<Request, 'user'>): string => {
+  if (!req.user) throw new UnauthorizedError('Token de acceso no proporcionado');
+  return req.user.name;
+};
 
 export const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
   const token = req.cookies?.access_token;

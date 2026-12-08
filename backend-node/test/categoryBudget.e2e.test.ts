@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../src/app';
 import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
 import { Types } from 'mongoose';
-import { OTHER_USER, authCookie, createCategory } from './helpers';
+import { OTHER_USER, USER, authCookie, createCategory } from './helpers';
 
 beforeAll(() => CategoryBudgetModel.init());
 
@@ -121,5 +121,99 @@ describe('DELETE /api/categoryBudgets/:id', () => {
     const res = await request(app).delete(`/api/categoryBudgets/${new Types.ObjectId()}`);
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe('validación del cuerpo en /api/categoryBudgets', () => {
+  const valid = async () => ({
+    categoryId: (await createCategory())._id.toString(),
+    month: 1,
+    year: 2026,
+    budgetAmount: 100,
+  });
+
+  it('POST ignora _id, auditable y otros campos', async () => {
+    const _id = new Types.ObjectId().toString();
+
+    const res = await post({
+      ...(await valid()),
+      _id,
+      extra: 'x',
+      auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
+      'auditable.createdBy': OTHER_USER,
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body._id).not.toBe(_id);
+    const saved = await CategoryBudgetModel.findOne().lean();
+    expect(saved).not.toHaveProperty('extra');
+    expect(saved?.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+  });
+
+  it.each([
+    [{ categoryId: undefined }, 'La categoría es obligatoria'],
+    [{ categoryId: 'no-es-un-id' }, 'La categoría no es válida'],
+    [{ categoryId: { $ne: null } }, 'La categoría no es válida'],
+    [{ budgetAmount: '100' }, 'El importe debe ser un número'],
+    [{ budgetAmount: -1 }, 'El importe no puede ser negativo'],
+    [{ month: 13 }, 'El mes debe estar entre 1 y 12'],
+    [{ month: 1.5 }, 'El mes debe estar entre 1 y 12'],
+    [{ month: 'enero' }, 'El mes debe ser un número'],
+    [{ year: 1999 }, 'El año debe estar entre 2000 y 2100'],
+    [{ year: undefined }, 'El año es obligatorio'],
+  ])('POST responde 400 con %j y no guarda nada', async (change, message) => {
+    const res = await post({ ...(await valid()), ...change });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message });
+    expect(await CategoryBudgetModel.countDocuments()).toBe(0);
+  });
+
+  it('PUT solo cambia los campos enviados e ignora _id, auditable y otros', async () => {
+    const { categoryId, id } = await createBudget();
+
+    const res = await request(app)
+      .put(`/api/categoryBudgets/${id}`)
+      .set('Cookie', authCookie())
+      .send({
+        budgetAmount: 150,
+        _id: new Types.ObjectId().toString(),
+        auditable: { createdBy: OTHER_USER },
+        extra: 'x',
+      });
+
+    expect(res.status).toBe(200);
+    const saved = await CategoryBudgetModel.findById(id).lean();
+    expect(saved).toMatchObject({ categoryId, month: 1, year: 2026, budgetAmount: 150 });
+    expect(saved?.auditable.createdBy).toBe(USER);
+    expect(saved).not.toHaveProperty('extra');
+  });
+
+  it.each([
+    [{ budgetAmount: 'mucho' }, 'El importe debe ser un número'],
+    [{ month: 0 }, 'El mes debe estar entre 1 y 12'],
+    [{ categoryId: '123' }, 'La categoría no es válida'],
+  ])('PUT responde 400 con %j y no cambia nada', async (body, message) => {
+    const { id } = await createBudget();
+    const before = await CategoryBudgetModel.findById(id).lean();
+
+    const res = await request(app)
+      .put(`/api/categoryBudgets/${id}`)
+      .set('Cookie', authCookie())
+      .send(body);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message });
+    expect(await CategoryBudgetModel.findById(id).lean()).toEqual(before);
+  });
+
+  it.each(['put', 'delete'] as const)('%s con un id mal formado responde 400', async (method) => {
+    const res = await request(app)
+      [method]('/api/categoryBudgets/abc')
+      .set('Cookie', authCookie())
+      .send({ budgetAmount: 1 });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message: 'El id no es válido' });
   });
 });
