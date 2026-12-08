@@ -10,7 +10,7 @@ import { BankTransaction } from './bankTransaction';
  * Normaliza cualquier celda de fecha a formato DD/MM/YYYY.
  * Maneja cadenas, números de serie de Excel y objetos Date.
  */
-export const formatExcelDate = (cellValue: any): string | null => {
+export const formatExcelDate = (cellValue: unknown): string | null => {
   if (cellValue == null) return null;
 
   // 1. Si ya es una cadena en formato DD/MM/YYYY
@@ -57,7 +57,7 @@ export const parseAmount = (str: string): number | null => {
   if (cleaned.includes('.') && cleaned.includes(',')) {
     const lastDot = cleaned.lastIndexOf('.');
     const lastComma = cleaned.lastIndexOf(',');
-    
+
     if (lastComma > lastDot) {
       // Formato europeo (ej: 1.093,06)
       cleaned = cleaned.replace(/\./g, '').replace(',', '.');
@@ -92,7 +92,7 @@ const isCurrency = (str: string): boolean => /^[A-Z]{3}$/.test(str);
 // FUNCIONES PRINCIPALES EXPORTADAS
 // ==========================================
 
-export const parseRowToTransaction = (row: any[]): BankTransaction => {
+export const parseRowToTransaction = (row: unknown[]): BankTransaction => {
   let date: string | null = null;
   let amount: number | null = null;
   let currency: string | null = null;
@@ -136,16 +136,14 @@ export const extractValidTransactionsFromExcel = (fileBuffer: Buffer): BankTrans
   const sheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
 
-  const allRows: any[][] = XLSX.utils.sheet_to_json(sheet, {
+  const allRows: unknown[][] = XLSX.utils.sheet_to_json(sheet, {
     header: 1,
     blankrows: false,
     raw: false,
   });
 
-  const isValidRow = (row: any[]) => {
-    const nonEmptyCells = row.filter(
-      (cell) => cell != null && String(cell).trim() !== '',
-    );
+  const isValidRow = (row: unknown[]) => {
+    const nonEmptyCells = row.filter((cell) => cell != null && String(cell).trim() !== '');
     const hasDate = nonEmptyCells.some((cell) => formatExcelDate(cell) !== null);
 
     return nonEmptyCells.length >= 3 && hasDate;

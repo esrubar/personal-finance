@@ -254,59 +254,22 @@ describe('saveMonthPlan', () => {
         budgets: [
           { categoryId: (await createCategory('Ajena', OTHER_USER))._id.toString(), amount: 1 },
         ],
+        savings: [],
       }),
       message: 'La categoría no existe',
     },
     {
       name: 'un proyecto de otro usuario',
       data: async () => ({
+        budgets: [],
         savings: [
           { projectId: (await createSavingProject(0, OTHER_USER))._id.toString(), amount: 1 },
         ],
       }),
       message: 'El proyecto de ahorro no existe',
     },
-    {
-      name: 'un proyecto con id mal formado',
-      data: async () => ({ savings: [{ projectId: 'abc', amount: 1 }] }),
-      message: 'El proyecto de ahorro no existe',
-    },
-    {
-      name: 'un importe negativo',
-      data: async () => ({ savings: [{ projectId: new Types.ObjectId().toString(), amount: -5 }] }),
-      message: 'Los importes del plan tienen que ser números mayores o iguales que 0',
-    },
-    {
-      name: 'una categoría repetida',
-      data: async () => {
-        const categoryId = (await createCategory())._id.toString();
-        return {
-          budgets: [
-            { categoryId, amount: 1 },
-            { categoryId, amount: 2 },
-          ],
-        };
-      },
-      message: 'Hay categorías repetidas en el plan',
-    },
-    {
-      name: 'un proyecto repetido',
-      data: async () => {
-        const projectId = (await createSavingProject())._id.toString();
-        return {
-          savings: [
-            { projectId, amount: 1 },
-            { projectId, amount: 2 },
-          ],
-        };
-      },
-      message: 'Hay proyectos repetidos en el plan',
-    },
-    {
-      name: 'una lista que no es una lista',
-      data: async () => ({ budgets: 'nada' }),
-      message: 'El plan no es válido',
-    },
+    // El formato del plan (ids, importes, repetidos) lo valida el esquema: ver
+    // test/monthlyPlan.e2e.test.ts
   ])('rechaza $name con 400 y no guarda nada', async ({ data, message }) => {
     await expect(saveMonthPlan(period, await data())).rejects.toMatchObject({
       status: 400,
@@ -315,15 +278,6 @@ describe('saveMonthPlan', () => {
 
     expect(await CategoryBudgetModel.countDocuments()).toBe(0);
     expect(await SavingEntryModel.countDocuments()).toBe(0);
-  });
-
-  it('rechaza un mes no válido', async () => {
-    await expect(saveMonthPlan({ ...period, month: 13 }, {})).rejects.toMatchObject({
-      status: 400,
-    });
-    await expect(getMonthPlan({ ...period, month: Number.NaN })).rejects.toMatchObject({
-      status: 400,
-    });
   });
 });
 

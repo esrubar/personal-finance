@@ -1,21 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
-import { assertOwnCategories, assertOwnCategory, readCategoryId } from './categoryOwnership';
+import { assertOwnCategories, assertOwnCategory } from './categoryOwnership';
 import { BadRequestError } from '../errors/errors';
 import { OTHER_USER, USER, createCategory } from '../../test/helpers';
 
 const notFound = new BadRequestError('La categoría no existe');
-
-describe('readCategoryId', () => {
-  it('lee category._id o category directamente', () => {
-    const id = new Types.ObjectId();
-
-    expect(readCategoryId({ category: { _id: id.toString(), name: '' } })).toBe(id.toString());
-    expect(readCategoryId({ category: id.toString() })).toBe(id.toString());
-    expect(readCategoryId({ category: id })).toEqual(id);
-    expect(readCategoryId({})).toBeUndefined();
-  });
-});
 
 describe('assertOwnCategories', () => {
   it('acepta categorías propias, aunque se repitan, y devuelve sus ids en orden', async () => {

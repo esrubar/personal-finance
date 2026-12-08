@@ -8,9 +8,3 @@ export interface MonthPlanLineDto {
   projectId?: string;
   amount?: number;
 }
-
-/** Cuerpo de `PUT /api/monthlyPlan/:month/:year`: el plan completo del mes. */
-export interface SaveMonthPlanDto {
-  budgets: { categoryId: string; amount: number }[];
-  savings: { projectId: string; amount: number }[];
-}

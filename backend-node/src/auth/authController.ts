@@ -34,7 +34,7 @@ export const logout = (_req: Request, res: Response) => {
   res.clearCookie(ACCESS_TOKEN_COOKIE, getCookieOptions()).json({ message: 'Logout successfully' });
 };
 
-export const getMe = async (req: any, res: any) => {
+export const getMe = async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.status(200).json({ authenticated: true, user: req.user });
 };

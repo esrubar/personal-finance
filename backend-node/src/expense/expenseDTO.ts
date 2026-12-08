@@ -1,17 +1,5 @@
-import { CategoryDTO } from '../category/categoryDTO';
-import { AuditableDTO } from '../auditable/auditableDTO';
 import { Types } from 'mongoose';
 import { MinimalIncome } from '../income/income';
-
-export interface ExpenseDTO {
-  _id?: string;
-  amount: number;
-  category: CategoryDTO;
-  auditable?: AuditableDTO;
-  transactionDate?: Date;
-  description?: string;
-  tempId?: string;
-}
 
 export interface PaginatedExpense {
   _id: Types.ObjectId;
@@ -22,7 +10,7 @@ export interface PaginatedExpense {
   /** Con `_id`, como el resto de entidades que recibe el frontend. */
   category: { _id: Types.ObjectId | string; name: string };
   savingProject?: { _id: Types.ObjectId | string; name: string; amount: number };
-  transactionDate?: string;
+  transactionDate?: Date;
   description?: string;
 }
 

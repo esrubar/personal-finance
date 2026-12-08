@@ -1,8 +1,7 @@
 import { createAuditable, updateAuditable } from '../auditable/auditableService';
 import { IncomeModel } from './incomeModel';
-import { IncomeDTO } from './incomeDTO';
 import { ExpenseModel } from '../expense/expenseModel';
-import { IncomeGroupedByLinkedExpense } from './income';
+import { Income, IncomeGroupedByLinkedExpense } from './income';
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { isObjectId } from '../utils/objectIdValidator';
 import { CategoryModel } from '../category/categoryModel';
@@ -12,42 +11,8 @@ import { paginatedAggregate } from '../utils/list/paginatedAggregate';
 import { ListResponse } from '../utils/list/listResponse';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { syncExpenseBalance } from '../expense/expenseBalance';
-import { Income } from './income';
-import {
-  assertOwnCategories,
-  assertOwnCategory,
-  readCategoryId,
-} from '../category/categoryOwnership';
-
-type IncomeInput = Partial<Pick<Income, 'amount' | 'transactionDate' | 'description'>>;
-
-/**
- * Campos simples de un ingreso que puede enviar el cliente (lista blanca). El resto (`_id`,
- * `auditable`...) los pone el servidor; la categoría y el gasto vinculado se leen y validan aparte.
- */
-const pickIncomeFields = (data: any): IncomeInput => {
-  const fields: IncomeInput = {};
-  if (data.amount !== undefined) fields.amount = data.amount;
-  if (data.transactionDate !== undefined) fields.transactionDate = data.transactionDate;
-  if (data.description !== undefined) fields.description = data.description;
-  return fields;
-};
-
-/**
- * Gasto vinculado que llega en el cuerpo de la petición: `undefined` si no se menciona (no cambia) y
- * `null` si se quita. Falla si no es un id válido; que sea del usuario lo comprueba
- * `syncLinkedExpense`.
- */
-const readLinkedExpenseId = (data: any): string | null | undefined => {
-  const { linkedExpenseId } = data;
-  if (linkedExpenseId === undefined) return undefined;
-  if (!linkedExpenseId) return null;
-  if (linkedExpenseId instanceof Types.ObjectId) return linkedExpenseId.toString();
-  if (typeof linkedExpenseId !== 'string' || !isObjectId(linkedExpenseId)) {
-    throw new BadRequestError('El gasto vinculado no existe');
-  }
-  return linkedExpenseId;
-};
+import { assertOwnCategories, assertOwnCategory } from '../category/categoryOwnership';
+import { CreateIncomeInput, CreateIncomesInput, UpdateIncomeInput } from './incomeSchema';
 
 /** Aplica al gasto (y a su proyecto) un ingreso recién vinculado; falla si el gasto no es válido. */
 const syncLinkedExpense = async (
@@ -75,15 +40,17 @@ const findOwnIncome = async (
 };
 
 /** Crea un ingreso y, si está vinculado a un gasto, ajusta el gasto y su proyecto de ahorro. */
-export const createIncome = async (data: any, userName: string) =>
+export const createIncome = async (data: CreateIncomeInput, userName: string) =>
   mongoose.connection.transaction(async (session) => {
-    const category = await assertOwnCategory(readCategoryId(data), userName, session);
+    const { category: categoryId, linkedExpenseId = null, ...fields } = data;
+    const category = await assertOwnCategory(categoryId, userName, session);
     const [income] = await IncomeModel.create(
       [
         {
-          ...pickIncomeFields(data),
+          ...fields,
+          description: fields.description ?? undefined,
           category,
-          linkedExpenseId: readLinkedExpenseId(data) ?? null,
+          linkedExpenseId,
           auditable: createAuditable(userName),
         },
       ],
@@ -94,7 +61,7 @@ export const createIncome = async (data: any, userName: string) =>
     return income;
   });
 
-export const createIncomes = async (data: IncomeDTO[], userName: string) => {
+export const createIncomes = async (data: CreateIncomesInput, userName: string) => {
   // 1. Iniciar la sesión
   const session = await mongoose.startSession();
 
@@ -107,9 +74,8 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       const uuidSet = new Set<string>();
 
       // --- Tu lógica actual de procesamiento de IDs ---
-      data.forEach((item: any) => {
-        const id = item.linkedExpenseId;
-        if (typeof id !== 'string' || !id) return;
+      data.forEach(({ linkedExpenseId: id }) => {
+        if (!id) return;
         if (isObjectId(id)) {
           objectIds.push(new Types.ObjectId(id));
         } else {
@@ -133,24 +99,20 @@ export const createIncomes = async (data: IncomeDTO[], userName: string) => {
       });
 
       // --- Mapeo de ingresos ---
-      data.forEach((income: any, index: number) => {
-        if (!income.category || !income.category._id || income.category._id === '') {
-          throw new BadRequestError(
-            `El ingreso en la posición ${index} tiene un category._id vacío.`,
-          );
-        }
-      });
-      const categories = await assertOwnCategories(data.map(readCategoryId), userName, session);
+      const categories = await assertOwnCategories(
+        data.map((income) => income.category),
+        userName,
+        session,
+      );
 
-      const incomes = data.map((income: any, index: number) => {
+      const incomes = data.map(({ category: _category, linkedExpenseId, ...fields }, index) => {
         // Un gasto que no es del usuario (o no existe) no está en el lookup: el ingreso queda sin
         // vincular, como al importar un ingreso cuyo gasto no se ha guardado
-        const linkedId = income.linkedExpenseId;
-        const finalExpenseId =
-          typeof linkedId === 'string' ? expenseLookup.get(linkedId) || null : null;
+        const finalExpenseId = linkedExpenseId ? expenseLookup.get(linkedExpenseId) || null : null;
 
         return {
-          ...pickIncomeFields(income),
+          ...fields,
+          description: fields.description ?? undefined,
           category: categories[index],
           linkedExpenseId: finalExpenseId,
           auditable: createAuditable(userName),
@@ -189,6 +151,12 @@ const linkedConditions = {
   exclude: [{ $or: [{ linkedExpenseId: { $exists: false } }, { linkedExpenseId: null }] }],
 };
 
+/** Ingreso del listado, con su categoría (`_id` y `name`). */
+export interface IncomeListRow extends Omit<Income, 'category'> {
+  _id: Types.ObjectId;
+  category: { _id: Types.ObjectId; name: string };
+}
+
 export type IncomeListSummary = {
   /** Total ingresado en el periodo, sin filtros de categoría/texto/vinculación. */
   periodTotal: number;
@@ -204,11 +172,11 @@ export type IncomeListSummary = {
 export const getIncomes = async (
   rawQuery: Record<string, unknown>,
   userName: string,
-): Promise<ListResponse<unknown, IncomeListSummary>> => {
+): Promise<ListResponse<IncomeListRow, IncomeListSummary>> => {
   const query = parseListQuery(rawQuery, { linked: linkedFilter });
 
   const [list, [period]] = await Promise.all([
-    paginatedAggregate<unknown, 'filteredTotal'>(IncomeModel, {
+    paginatedAggregate<IncomeListRow, 'filteredTotal'>(IncomeModel, {
       match: buildListMatch(query, {
         userName,
         extraConditions: linkedConditions[query.linked],
@@ -284,18 +252,16 @@ export const getIncomesById = async (id: string, userName: string) => findOwnInc
  * Actualiza un ingreso y ajusta el gasto vinculado y su proyecto; si cambia de gasto, los dos.
  * `linkedExpenseId`: si no se envía no cambia; `null` quita el vínculo.
  */
-export const updateIncome = async (id: string, data: any, userName: string) =>
+export const updateIncome = async (id: string, data: UpdateIncomeInput, userName: string) =>
   mongoose.connection.transaction(async (session) => {
     const income = await findOwnIncome(id, userName, session);
     const oldExpenseId = income.linkedExpenseId?.toString();
 
-    // Solo los campos permitidos: los de control no se aceptan del cliente
-    income.set(pickIncomeFields(data));
-    const category = readCategoryId(data);
+    const { category, linkedExpenseId, ...fields } = data;
+    income.set(fields);
     if (category !== undefined) {
       income.category = await assertOwnCategory(category, userName, session);
     }
-    const linkedExpenseId = readLinkedExpenseId(data);
     if (linkedExpenseId !== undefined) income.set('linkedExpenseId', linkedExpenseId);
     Object.assign(income.auditable, updateAuditable(income.auditable, userName));
     await income.save({ session });

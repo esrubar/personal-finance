@@ -1,7 +1,7 @@
 import { ExpenseModel } from './expenseModel';
 import { createAuditable, updateAuditable } from '../auditable/auditableService';
-import { ExpenseDTO, MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
-import { mapToPaginatedExpense } from './expenseMapper';
+import { MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
+import { ExpenseListRow, mapToPaginatedExpense } from './expenseMapper';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import mongoose, { ClientSession, PipelineStage, Types } from 'mongoose';
 import { ListRange, MAX_SEARCH_LENGTH, oneOf, parseListQuery } from '../utils/list/listQuery';
@@ -15,37 +15,8 @@ import { IncomeModel } from '../income/incomeModel';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { adjustProjectBalance } from '../savingProject/projectBalance';
 import { calculateRealAmount } from './expenseBalance';
-import { Expense } from './expense';
-import {
-  assertOwnCategories,
-  assertOwnCategory,
-  readCategoryId,
-} from '../category/categoryOwnership';
-
-type ExpenseInput = Partial<Pick<Expense, 'amount' | 'transactionDate' | 'description'>>;
-
-/**
- * Campos simples de un gasto que puede enviar el cliente (lista blanca). El resto (`_id`,
- * `realAmount`, `auditable`...) los pone el servidor; la categoría y el proyecto se leen y validan
- * aparte (`readCategoryId`, `readProjectId`).
- */
-const pickExpenseFields = (data: any): ExpenseInput => {
-  const fields: ExpenseInput = {};
-  if (data.amount !== undefined) fields.amount = data.amount;
-  if (data.transactionDate !== undefined) fields.transactionDate = data.transactionDate;
-  if (data.description !== undefined) fields.description = data.description;
-  return fields;
-};
-
-/**
- * Proyecto de ahorro que llega en el cuerpo de la petición (`projectId` o `savingProject._id`):
- * `undefined` si no se menciona (no cambia) y `null` si se quita.
- */
-const readProjectId = (data: any): string | null | undefined => {
-  if (data.projectId !== undefined) return data.projectId || null;
-  if (data.savingProject !== undefined) return data.savingProject?._id || null;
-  return undefined;
-};
+import { assertOwnCategories, assertOwnCategory } from '../category/categoryOwnership';
+import { CreateExpenseInput, CreateExpensesInput, UpdateExpenseInput } from './expenseSchema';
 
 /** Resta un gasto del saldo del proyecto al que se asigna; falla si el proyecto no es válido. */
 const chargeProject = async (
@@ -59,15 +30,20 @@ const chargeProject = async (
   }
 };
 
-/** Crea un gasto y, si va a un proyecto de ahorro, lo resta de su saldo. */
-export const createExpense = async (data: any, userName: string) =>
+/**
+ * Crea un gasto con los campos ya validados por `createExpenseSchema` y, si va a un proyecto de
+ * ahorro, lo resta de su saldo. La categoría y el proyecto tienen que ser del usuario.
+ */
+export const createExpense = async (data: CreateExpenseInput, userName: string) =>
   mongoose.connection.transaction(async (session) => {
-    const category = await assertOwnCategory(readCategoryId(data), userName, session);
-    const projectId = readProjectId(data) ?? null;
+    const { category: categoryId, projectId = null, ...fields } = data;
+    const category = await assertOwnCategory(categoryId, userName, session);
     const [expense] = await ExpenseModel.create(
       [
         {
-          ...pickExpenseFields(data),
+          ...fields,
+          // `null` es una descripción vacía: al crear, basta con no guardarla
+          description: fields.description ?? undefined,
           category,
           projectId,
           realAmount: data.amount,
@@ -85,33 +61,28 @@ export const createExpense = async (data: any, userName: string) =>
  * Crea varios gastos y resta de su saldo los que van a un proyecto de ahorro. Si algún proyecto no
  * existe o es de otro usuario no se guarda ninguno.
  */
-export const createExpenses = async (body: ExpenseDTO[], userName: string) => {
+export const createExpenses = async (body: CreateExpensesInput, userName: string) => {
   const session = await mongoose.startSession();
 
   try {
     let insertedExpenses;
 
     await session.withTransaction(async () => {
-      body.forEach((expense: any, index: number) => {
-        if (!expense.category || !expense.category._id || expense.category._id === '') {
-          throw new BadRequestError(
-            `El gasto en la posición ${index} tiene un category._id vacío o inválido.`,
-          );
-        }
-      });
-      const categories = await assertOwnCategories(body.map(readCategoryId), userName, session);
+      const categories = await assertOwnCategories(
+        body.map((expense) => expense.category),
+        userName,
+        session,
+      );
 
-      const expenses = body.map((expense: any, index: number) => {
-        // `tempId` solo al importar: permite vincular después los ingresos a este gasto
-        return {
-          ...pickExpenseFields(expense),
-          category: categories[index],
-          tempId: expense.tempId,
-          projectId: expense.savingProject?._id || null,
-          realAmount: expense.amount,
-          auditable: createAuditable(userName),
-        };
-      });
+      // `tempId` solo al importar: permite vincular después los ingresos a este gasto
+      const expenses = body.map(({ category: _category, projectId, ...fields }, index) => ({
+        ...fields,
+        description: fields.description ?? undefined,
+        category: categories[index],
+        projectId: projectId ?? null,
+        realAmount: fields.amount,
+        auditable: createAuditable(userName),
+      }));
 
       const inserted = await ExpenseModel.insertMany(expenses, { session });
       insertedExpenses = inserted;
@@ -202,7 +173,7 @@ export const getFilteredExpenses = async (
   const isProjectExpense = { $ifNull: ['$projectId', false] };
 
   const [list, periodTotal] = await Promise.all([
-    paginatedAggregate<any, 'filteredTotal' | 'projectTotal'>(ExpenseModel, {
+    paginatedAggregate<ExpenseListRow, 'filteredTotal' | 'projectTotal'>(ExpenseModel, {
       match: buildListMatch(query, { userName, extraConditions: projectConditions }),
       prePipeline: incomesLookupStages,
       dataPipeline: displayLookupStages,
@@ -258,24 +229,23 @@ const findOwnExpense = async (
 export const getExpenseById = async (id: string, userName: string) => findOwnExpense(id, userName);
 
 /**
- * Actualiza un gasto. `realAmount` se recalcula aquí (importe menos ingresos vinculados) y el
- * saldo del proyecto se corrige: se devuelve lo que restaba el gasto y se resta el valor nuevo.
+ * Actualiza un gasto con los campos ya validados por `updateExpenseSchema`. `realAmount` se
+ * recalcula aquí (importe menos ingresos vinculados) y el saldo del proyecto se corrige: se
+ * devuelve lo que restaba el gasto y se resta el valor nuevo.
  */
-export const updateExpense = async (id: string, data: any, userName: string) =>
+export const updateExpense = async (id: string, data: UpdateExpenseInput, userName: string) =>
   mongoose.connection.transaction(async (session) => {
     const expense = await findOwnExpense(id, userName, session);
     const oldProjectId = expense.projectId;
     const oldRealAmount = expense.realAmount;
 
-    // Solo los campos permitidos: los calculados y de control no se aceptan del cliente
-    expense.set(pickExpenseFields(data));
-    const category = readCategoryId(data);
+    const { category, projectId, ...fields } = data;
+    expense.set(fields);
     if (category !== undefined) {
       expense.category = await assertOwnCategory(category, userName, session);
     }
-
-    const newProjectId = readProjectId(data);
-    if (newProjectId !== undefined) expense.set('projectId', newProjectId);
+    // `undefined`: no se menciona y no cambia; `null`: se quita
+    if (projectId !== undefined) expense.set('projectId', projectId);
 
     expense.realAmount = await calculateRealAmount(expense, session);
 

@@ -27,10 +27,26 @@ describe('ingresos vinculados a un gasto de un proyecto de ahorro', () => {
   });
 
   const addExpense = (amount: number) =>
-    createExpense({ amount, category, projectId: project, transactionDate: new Date() }, USER);
+    createExpense(
+      {
+        amount,
+        category: category.toString(),
+        projectId: project.toString(),
+        transactionDate: new Date(),
+      },
+      USER,
+    );
 
   const addIncome = (amount: number, linkedExpenseId: Types.ObjectId | null = expense) =>
-    createIncome({ amount, category, linkedExpenseId, transactionDate: new Date() }, USER);
+    createIncome(
+      {
+        amount,
+        category: category.toString(),
+        linkedExpenseId: linkedExpenseId?.toString() ?? null,
+        transactionDate: new Date(),
+      },
+      USER,
+    );
 
   /** `realAmount` del gasto, saldo del proyecto y línea del gasto en la tabla del proyecto. */
   const state = async (id = expense) => ({
@@ -54,9 +70,9 @@ describe('ingresos vinculados a un gasto de un proyecto de ahorro', () => {
     await createIncomes(
       [20, 30].map((amount) => ({
         amount,
-        category: { _id: category.toString() },
+        category: category.toString(),
         linkedExpenseId: expense.toString(),
-      })) as any,
+      })),
       USER,
     );
 

@@ -1,4 +1,4 @@
-import { Model, PipelineStage } from 'mongoose';
+import { Aggregate, PipelineStage } from 'mongoose';
 import { buildListMeta, ListMeta } from './listResponse';
 
 /** Acumulador de `$group` (p. ej. `{ $sum: '$amount' }`) para un total del resumen. */
@@ -26,13 +26,20 @@ export interface PaginatedAggregateResult<T, S extends string> {
   summary: Record<S, number>;
 }
 
+/** Lo que devuelve el `$facet`: la página, el número de documentos y los totales. */
+interface FacetResult<T> {
+  data: T[];
+  total: { count: number }[];
+  summary?: Record<string, number>[];
+}
+
 /**
  * Ejecuta en un único aggregate la página, el total de documentos y los totales del resumen:
  * `$match → prePipeline → $facet { data, total, summary }`.
  * Los totales del resumen valen 0 cuando no hay documentos.
  */
 export const paginatedAggregate = async <T, S extends string = never>(
-  model: Model<any>,
+  model: { aggregate: <R>(pipeline: PipelineStage[]) => Aggregate<R[]> },
   {
     match,
     prePipeline = [],
@@ -54,7 +61,11 @@ export const paginatedAggregate = async <T, S extends string = never>(
     facet.summary = [{ $group: { _id: null, ...summary } }];
   }
 
-  const [result] = await model.aggregate([{ $match: match }, ...prePipeline, { $facet: facet }]);
+  const [result] = await model.aggregate<FacetResult<T>>([
+    { $match: match },
+    ...prePipeline,
+    { $facet: facet },
+  ]);
 
   const total: number = result?.total[0]?.count ?? 0;
   const summaryValues = result?.summary?.[0] ?? {};

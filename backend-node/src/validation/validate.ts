@@ -12,9 +12,15 @@ interface RequestSchemas {
   params?: z.ZodType;
 }
 
-/** Mensajes de error sin repetir; un error en la raíz es que el cuerpo no es un objeto. */
+/**
+ * Mensajes de error de cada campo. Un error en la raíz es que el cuerpo no tiene la forma esperada;
+ * si el cuerpo es una lista (p. ej. `create-many`), se indica la posición del elemento.
+ */
 const toMessages = (error: z.ZodError): string[] =>
-  error.issues.map((issue) => (issue.path.length === 0 ? INVALID_BODY : issue.message));
+  error.issues.map(({ path, message }) => {
+    if (path.length === 0) return INVALID_BODY;
+    return typeof path[0] === 'number' ? `En la posición ${path[0]}: ${message}` : message;
+  });
 
 /**
  * Valida los parámetros de ruta y el cuerpo de la petición. Si algo no vale, lanza

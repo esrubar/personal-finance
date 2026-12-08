@@ -4,16 +4,6 @@ import { BadRequestError } from '../errors/errors';
 
 const CATEGORY_NOT_FOUND = 'La categoría no existe';
 
-/**
- * Categoría que llega en el cuerpo de la petición: `category._id` (lo que envía el frontend) o
- * `category` directamente como id. Se devuelve sin validar.
- */
-export const readCategoryId = (data: { category?: unknown }): unknown => {
-  const { category } = data;
-  if (category && typeof category === 'object' && '_id' in category) return category._id;
-  return category;
-};
-
 const isValidId = (id: unknown): id is string | Types.ObjectId =>
   (typeof id === 'string' || id instanceof Types.ObjectId) && Types.ObjectId.isValid(id);
 
