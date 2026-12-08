@@ -18,12 +18,6 @@ export interface Expense {
   incomes?: MinimalIncome[];
 }
 
-export interface MensualExpense {
-  categoryId: string;
-  totalAmount: number;
-  categoryName: string;
-}
-
 /** Totales de `GET /api/expenses`. */
 export interface ExpenseListSummary {
   /** Gasto real del periodo, sin filtros de categoría/texto/proyecto y sin gastos de proyecto. */

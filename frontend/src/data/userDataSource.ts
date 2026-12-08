@@ -8,11 +8,6 @@ export const getUsers = async (): Promise<User[]> => {
   return data;
 };
 
-export const getUser = async (id: string): Promise<User> => {
-  const { data } = await axios.get<User>(`${API_URL}/${id}`);
-  return data;
-};
-
 export const updateUser = async (id: string, user: User): Promise<User> => {
   const { data } = await axios.put<User>(`${API_URL}/${id}`, user);
   return data;
