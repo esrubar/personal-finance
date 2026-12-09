@@ -61,87 +61,71 @@ export const createIncome = async (data: CreateIncomeInput, userName: string) =>
     return income;
   });
 
-export const createIncomes = async (data: CreateIncomesInput, userName: string) => {
-  // 1. Iniciar la sesión
-  const session = await mongoose.startSession();
+/**
+ * Crea varios ingresos (al importar) y ajusta cada gasto vinculado y el saldo de su proyecto. El
+ * gasto se indica por su `_id` o, si se acaba de importar, por su `tempId`.
+ */
+export const createIncomes = async (data: CreateIncomesInput, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const objectIds: Types.ObjectId[] = [];
+    const uuidSet = new Set<string>();
 
-  try {
-    let insertedIncomes;
-
-    // 2. Ejecutar todo dentro de la transacción
-    await session.withTransaction(async () => {
-      const objectIds: Types.ObjectId[] = [];
-      const uuidSet = new Set<string>();
-
-      // --- Tu lógica actual de procesamiento de IDs ---
-      data.forEach(({ linkedExpenseId: id }) => {
-        if (!id) return;
-        if (isObjectId(id)) {
-          objectIds.push(new Types.ObjectId(id));
-        } else {
-          uuidSet.add(id);
-        }
-      });
-
-      const expensesFound = await ExpenseModel.find({
-        'auditable.createdBy': userName,
-        $or: [{ tempId: { $in: Array.from(uuidSet) } }, { _id: { $in: objectIds } }],
-      })
-        .select('_id tempId realAmount')
-        .session(session)
-        .lean<ExpenseDoc[]>();
-
-      const expenseLookup = new Map<string, string>();
-      expensesFound.forEach((doc) => {
-        const idStr = doc._id.toString();
-        if (doc.tempId && uuidSet.has(doc.tempId)) expenseLookup.set(doc.tempId, idStr);
-        expenseLookup.set(idStr, idStr);
-      });
-
-      // --- Mapeo de ingresos ---
-      const categories = await assertOwnCategories(
-        data.map((income) => income.category),
-        userName,
-        session,
-      );
-
-      const incomes = data.map(({ category: _category, linkedExpenseId, ...fields }, index) => {
-        // Un gasto que no es del usuario (o no existe) no está en el lookup: el ingreso queda sin
-        // vincular, como al importar un ingreso cuyo gasto no se ha guardado
-        const finalExpenseId = linkedExpenseId ? expenseLookup.get(linkedExpenseId) || null : null;
-
-        return {
-          ...fields,
-          description: fields.description ?? undefined,
-          category: categories[index],
-          linkedExpenseId: finalExpenseId,
-          auditable: createAuditable(userName),
-        };
-      });
-
-      // 3. Insertar ingresos dentro de la sesión
-      insertedIncomes = await IncomeModel.insertMany(incomes, { session });
-
-      // 4. Ajustar cada gasto vinculado y el saldo de su proyecto (en serie: comparten sesión)
-      const linkedIds = new Set(
-        incomes.map((inc) => inc.linkedExpenseId).filter((id) => id !== null),
-      );
-      for (const expenseId of linkedIds) {
-        await syncExpenseBalance(expenseId, userName, session);
+    data.forEach(({ linkedExpenseId: id }) => {
+      if (!id) return;
+      if (isObjectId(id)) {
+        objectIds.push(new Types.ObjectId(id));
+      } else {
+        uuidSet.add(id);
       }
     });
 
-    // Si llegamos aquí, withTransaction ya hizo el commit automáticamente
-    return insertedIncomes;
-  } catch (error) {
-    // Si hay error, withTransaction hace el abort automáticamente
-    console.error('Error en la transacción de ingresos:', error);
-    throw error;
-  } finally {
-    // 5. Siempre cerrar la sesión
-    await session.endSession();
-  }
-};
+    const expensesFound = await ExpenseModel.find({
+      'auditable.createdBy': userName,
+      $or: [{ tempId: { $in: Array.from(uuidSet) } }, { _id: { $in: objectIds } }],
+    })
+      .select('_id tempId realAmount')
+      .session(session)
+      .lean<ExpenseDoc[]>();
+
+    const expenseLookup = new Map<string, string>();
+    expensesFound.forEach((doc) => {
+      const idStr = doc._id.toString();
+      if (doc.tempId && uuidSet.has(doc.tempId)) expenseLookup.set(doc.tempId, idStr);
+      expenseLookup.set(idStr, idStr);
+    });
+
+    const categories = await assertOwnCategories(
+      data.map((income) => income.category),
+      userName,
+      session,
+    );
+
+    const incomes = data.map(({ category: _category, linkedExpenseId, ...fields }, index) => {
+      // Un gasto que no es del usuario (o no existe) no está en el lookup: el ingreso queda sin
+      // vincular, como al importar un ingreso cuyo gasto no se ha guardado
+      const finalExpenseId = linkedExpenseId ? expenseLookup.get(linkedExpenseId) || null : null;
+
+      return {
+        ...fields,
+        description: fields.description ?? undefined,
+        category: categories[index],
+        linkedExpenseId: finalExpenseId,
+        auditable: createAuditable(userName),
+      };
+    });
+
+    const inserted = await IncomeModel.insertMany(incomes, { session });
+
+    // Ajusta cada gasto vinculado y el saldo de su proyecto (en serie: comparten sesión)
+    const linkedIds = new Set(
+      incomes.map((inc) => inc.linkedExpenseId).filter((id) => id !== null),
+    );
+    for (const expenseId of linkedIds) {
+      await syncExpenseBalance(expenseId, userName, session);
+    }
+
+    return inserted;
+  });
 
 const linkedFilter = oneOf(['all', 'only', 'exclude'] as const, 'all');
 
