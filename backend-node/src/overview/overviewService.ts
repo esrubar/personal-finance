@@ -314,10 +314,29 @@ async function fetchMonthlyBudgets(
         amount: { $sum: '$budgetAmount' },
       },
     },
+    // categoryId se guarda como String y el _id de la categoría es un ObjectId: se convierte
+    // antes de comparar. Si no es un ObjectId válido, el lookup no encuentra nada en vez de fallar.
+    {
+      $lookup: {
+        from: 'categories',
+        let: {
+          categoryObjectId: {
+            $convert: { input: '$_id', to: 'objectId', onError: null, onNull: null },
+          },
+        },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$_id', '$$categoryObjectId'] } } },
+          { $project: { name: 1 } },
+        ],
+        as: 'cat',
+      },
+    },
     {
       $project: {
         _id: 0,
         categoryId: { $toString: '$_id' }, // Importante para el matching en el Map
+        // Sin $unwind: un presupuesto cuya categoría ya no existe se conserva (sale "Sin nombre")
+        categoryName: { $first: '$cat.name' },
         amount: 1,
       },
     },
