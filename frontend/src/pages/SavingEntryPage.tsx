@@ -1,10 +1,12 @@
 import { Table, Typography, Card, Statistic, Row, Col, Button, Progress, Space, Tag } from 'antd';
 import { ArrowLeftOutlined, CheckCircleOutlined, CalculatorOutlined } from '@ant-design/icons';
+import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useSavingProjectDetails } from '../hooks/useSavingProjects.ts';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
+import type { SavingEntryDto } from '../models/savingEntries.ts';
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -21,7 +23,7 @@ export const SavingEntryPage = () => {
 
   const percent = project?.goal ? Math.round(((project.amount || 0) / project.goal) * 100) : 0;
 
-  const columns = [
+  const columns: ColumnsType<SavingEntryDto> = [
     {
       title: 'Date',
       dataIndex: 'date',

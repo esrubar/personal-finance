@@ -38,7 +38,7 @@ export const MainLayout = () => {
   }, []);
 
   const userName = user?.name || 'Guest';
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = import.meta.env.PROD;
 
   const menuItems = useMemo(
     () => [

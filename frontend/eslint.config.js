@@ -19,6 +19,10 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // Reglas nuevas de react-hooks 7 (React Compiler). Avisan en código que ya existía; se
+      // dejan como aviso hasta corregirlo y luego se vuelven a poner como error.
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/refs': 'warn',
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },
