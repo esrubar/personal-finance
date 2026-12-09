@@ -78,7 +78,10 @@ Backend:
 
 Viven en `.env` (ignorados por git, no leerlos ni commitearlos):
 
-- Backend: `MONGODB_URI`, `JWT_SECRET`, `NEXT_PUBLIC_PORT`, `NODE_ENV`/`VERCEL`.
+- Backend: `MONGODB_URI`, `JWT_SECRET`, `NEXT_PUBLIC_PORT`, `NODE_ENV`/`VERCEL`, `CORS_ORIGINS`.
+- `CORS_ORIGINS`: orígenes del frontend separados por comas (`https://a.app,https://b.app`). Sin
+  ella solo se permiten `http://localhost:5173` y `http://localhost:3000`, así que en producción
+  (Vercel) es obligatoria. Se lee en `backend-node/src/config/cors.ts`.
 - Frontend: `VITE_API_URL` (por defecto `http://localhost:3000`).
 
 ## Arquitectura del backend (`backend-node/src`)
