@@ -7,9 +7,9 @@ import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
 import { SavingEntryModel } from '../src/savingEntry/savingEntryModel';
 import { authCookie, createCategory, createSavingProject } from './helpers';
 
-const URL = '/api/monthlyPlan/12/2026';
+const URL = '/api/monthly-plan?month=12&year=2026';
 
-describe('/api/monthlyPlan/:month/:year', () => {
+describe('/api/monthly-plan?month=&year=', () => {
   it('PUT guarda el plan, GET lo devuelve y al reemplazarlo el proyecto sube la diferencia', async () => {
     const categoryId = (await createCategory())._id.toString();
     const project = await createSavingProject(1000);
@@ -87,10 +87,11 @@ describe('/api/monthlyPlan/:month/:year', () => {
   });
 
   it.each([
-    ['get', '/api/monthlyPlan/13/2026', 'El mes debe estar entre 1 y 12'],
-    ['get', '/api/monthlyPlan/0/2026/previous', 'El mes debe estar entre 1 y 12'],
-    ['put', '/api/monthlyPlan/1.5/2026', 'El mes debe estar entre 1 y 12'],
-    ['get', '/api/monthlyPlan/12/abc', 'El año no es válido'],
+    ['get', '/api/monthly-plan?month=13&year=2026', 'El mes debe estar entre 1 y 12'],
+    ['get', '/api/monthly-plan/previous?month=0&year=2026', 'El mes debe estar entre 1 y 12'],
+    ['put', '/api/monthly-plan?month=1.5&year=2026', 'El mes debe estar entre 1 y 12'],
+    ['get', '/api/monthly-plan?month=12&year=abc', 'El año no es válido'],
+    ['get', '/api/monthly-plan', 'El mes debe estar entre 1 y 12. El año no es válido'],
   ] as const)('%s %s responde 400: %s', async (method, url, message) => {
     const res = await request(app)[method](url).set('Cookie', authCookie()).send({});
 
@@ -101,7 +102,7 @@ describe('/api/monthlyPlan/:month/:year', () => {
   it.each([
     ['GET', URL],
     ['PUT', URL],
-    ['GET', `${URL}/previous`],
+    ['GET', '/api/monthly-plan/previous?month=12&year=2026'],
   ])('%s %s pide sesión', async (method, url) => {
     const res = await request(app)[method === 'GET' ? 'get' : 'put'](url);
 

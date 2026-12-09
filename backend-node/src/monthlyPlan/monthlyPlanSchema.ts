@@ -43,7 +43,7 @@ const savingLines = z
   .default([]);
 
 /**
- * Cuerpo de `PUT /api/monthlyPlan/:month/:year`: el plan completo del mes. Que las categorías y los
+ * Cuerpo de `PUT /api/monthly-plan?month=&year=`: el plan completo del mes. Que las categorías y los
  * proyectos sean del usuario lo comprueba el service.
  */
 export const saveMonthPlanSchema = z.object(

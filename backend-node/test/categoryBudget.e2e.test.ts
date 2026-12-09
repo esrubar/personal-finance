@@ -8,9 +8,9 @@ import { OTHER_USER, USER, authCookie, createCategory } from './helpers';
 beforeAll(() => CategoryBudgetModel.init());
 
 const post = (body: object) =>
-  request(app).post('/api/categoryBudgets').set('Cookie', authCookie()).send(body);
+  request(app).post('/api/category-budgets').set('Cookie', authCookie()).send(body);
 
-describe('POST /api/categoryBudgets', () => {
+describe('POST /api/category-budgets', () => {
   it('responde 409 en español si ya hay un presupuesto para esa categoría y mes', async () => {
     const categoryId = (await createCategory())._id.toString();
     const budget = { categoryId, month: 3, year: 2026, budgetAmount: 100 };
@@ -30,7 +30,7 @@ describe('POST /api/categoryBudgets', () => {
 const createBudget = async (userName?: string) => {
   const categoryId = (await createCategory('Comida', userName))._id.toString();
   const res = await request(app)
-    .post('/api/categoryBudgets')
+    .post('/api/category-budgets')
     .set('Cookie', authCookie(userName))
     .send({ categoryId, month: 1, year: 2026, budgetAmount: 100 });
   return { categoryId, id: res.body._id as string };
@@ -39,9 +39,9 @@ const createBudget = async (userName?: string) => {
 const forbidden = { message: 'No tienes permiso para acceder a este presupuesto' };
 const notFound = { message: 'El presupuesto no existe' };
 
-describe('PUT /api/categoryBudgets/:id', () => {
+describe('PUT /api/category-budgets/:id', () => {
   const put = (id: string, body: object) =>
-    request(app).put(`/api/categoryBudgets/${id}`).set('Cookie', authCookie()).send(body);
+    request(app).put(`/api/category-budgets/${id}`).set('Cookie', authCookie()).send(body);
 
   it('actualiza el presupuesto propio y lo devuelve', async () => {
     const { id } = await createBudget();
@@ -81,15 +81,15 @@ describe('PUT /api/categoryBudgets/:id', () => {
   });
 
   it('responde 401 sin sesión', async () => {
-    const res = await request(app).put(`/api/categoryBudgets/${new Types.ObjectId()}`).send({});
+    const res = await request(app).put(`/api/category-budgets/${new Types.ObjectId()}`).send({});
 
     expect(res.status).toBe(401);
   });
 });
 
-describe('DELETE /api/categoryBudgets/:id', () => {
+describe('DELETE /api/category-budgets/:id', () => {
   const del = (id: string) =>
-    request(app).delete(`/api/categoryBudgets/${id}`).set('Cookie', authCookie());
+    request(app).delete(`/api/category-budgets/${id}`).set('Cookie', authCookie());
 
   it('borra el presupuesto propio y responde 204', async () => {
     const { id } = await createBudget();
@@ -118,13 +118,13 @@ describe('DELETE /api/categoryBudgets/:id', () => {
   });
 
   it('responde 401 sin sesión', async () => {
-    const res = await request(app).delete(`/api/categoryBudgets/${new Types.ObjectId()}`);
+    const res = await request(app).delete(`/api/category-budgets/${new Types.ObjectId()}`);
 
     expect(res.status).toBe(401);
   });
 });
 
-describe('validación del cuerpo en /api/categoryBudgets', () => {
+describe('validación del cuerpo en /api/category-budgets', () => {
   const valid = async () => ({
     categoryId: (await createCategory())._id.toString(),
     month: 1,
@@ -173,7 +173,7 @@ describe('validación del cuerpo en /api/categoryBudgets', () => {
     const { categoryId, id } = await createBudget();
 
     const res = await request(app)
-      .put(`/api/categoryBudgets/${id}`)
+      .put(`/api/category-budgets/${id}`)
       .set('Cookie', authCookie())
       .send({
         budgetAmount: 150,
@@ -198,7 +198,7 @@ describe('validación del cuerpo en /api/categoryBudgets', () => {
     const before = await CategoryBudgetModel.findById(id).lean();
 
     const res = await request(app)
-      .put(`/api/categoryBudgets/${id}`)
+      .put(`/api/category-budgets/${id}`)
       .set('Cookie', authCookie())
       .send(body);
 
@@ -209,7 +209,7 @@ describe('validación del cuerpo en /api/categoryBudgets', () => {
 
   it.each(['put', 'delete'] as const)('%s con un id mal formado responde 400', async (method) => {
     const res = await request(app)
-      [method]('/api/categoryBudgets/abc')
+      [method]('/api/category-budgets/abc')
       .set('Cookie', authCookie())
       .send({ budgetAmount: 1 });
 

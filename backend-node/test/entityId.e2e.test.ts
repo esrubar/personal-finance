@@ -18,10 +18,10 @@ const createBudget = async () =>
   });
 
 describe('las respuestas identifican las entidades con _id', () => {
-  it('GET /api/categoryBudgets', async () => {
+  it('GET /api/category-budgets', async () => {
     const budget = await createBudget();
 
-    const res = await get('/api/categoryBudgets');
+    const res = await get('/api/category-budgets');
 
     expect(res.body).toHaveLength(1);
     expect(res.body[0]).toMatchObject({ _id: budget._id.toString(), categoryName: 'Comida' });
@@ -37,10 +37,10 @@ describe('las respuestas identifican las entidades con _id', () => {
     expect(res.body).not.toHaveProperty('id');
   });
 
-  it('GET /api/monthlyPlan/:month/:year/previous', async () => {
+  it('GET /api/monthly-plan/previous?month=&year=', async () => {
     const budget = await createBudget();
 
-    const res = await get('/api/monthlyPlan/6/2026/previous');
+    const res = await get('/api/monthly-plan/previous?month=6&year=2026');
 
     expect(res.body).toEqual([
       { _id: budget._id.toString(), categoryId: budget.categoryId, amount: 100 },

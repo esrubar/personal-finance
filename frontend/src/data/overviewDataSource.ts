@@ -1,9 +1,9 @@
 import axios from '../api/axios';
 import type { OverviewData } from '../models/overview';
 
-const API_URL = '/api/resume';
+const API_URL = '/api/overview';
 
 export const getStats = async (year: number, month: number): Promise<OverviewData> => {
-  const { data } = await axios.get<OverviewData>(`${API_URL}/stats/${month}/${year}`);
+  const { data } = await axios.get<OverviewData>(API_URL, { params: { month, year } });
   return data;
 };

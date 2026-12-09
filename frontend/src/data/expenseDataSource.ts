@@ -41,13 +41,13 @@ export const deleteExpense = async (id: string): Promise<void> => {
 };
 
 export const getExpensesByDescription = async (description: string): Promise<Expense[]> => {
-  const { data } = await axios.get<Expense[]>(
-    `${API_URL}/byDescription/${encodeURIComponent(description)}`
-  );
+  const { data } = await axios.get<Expense[]>(`${API_URL}/by-description`, {
+    params: { description },
+  });
   return data;
 };
 
 export const getExpensesByCategory = async (categoryId: string): Promise<Expense[]> => {
-  const { data } = await axios.get<Expense[]>(`${API_URL}/byCategory/${categoryId}`);
+  const { data } = await axios.get<Expense[]>(`${API_URL}/by-category/${categoryId}`);
   return data;
 };

@@ -10,6 +10,7 @@ const INVALID_BODY = 'El cuerpo de la petición no es válido';
 interface RequestSchemas {
   body?: z.ZodType;
   params?: z.ZodType;
+  query?: z.ZodType;
 }
 
 /**
@@ -23,10 +24,11 @@ const toMessages = (error: z.ZodError): string[] =>
   });
 
 /**
- * Valida los parámetros de ruta y el cuerpo de la petición. Si algo no vale, lanza
+ * Valida los parámetros de ruta, la query y el cuerpo de la petición. Si algo no vale, lanza
  * `BadRequestError` (400) con los mensajes en español y no llega al controlador. Si vale,
  * `req.body` pasa a ser el resultado del esquema: con los tipos ya convertidos y sin los campos
- * que el esquema no conoce (`_id`, `auditable`...).
+ * que el esquema no conoce (`_id`, `auditable`...). Los parámetros y la query solo se validan (en
+ * Express 5 `req.query` no se puede reasignar): el controlador sigue leyéndolos como texto.
  */
 export const validate =
   (schemas: RequestSchemas) => (req: Request, _res: Response, next: NextFunction) => {
@@ -34,6 +36,11 @@ export const validate =
 
     if (schemas.params) {
       const result = schemas.params.safeParse(req.params);
+      if (!result.success) messages.push(...toMessages(result.error));
+    }
+
+    if (schemas.query) {
+      const result = schemas.query.safeParse(req.query);
       if (!result.success) messages.push(...toMessages(result.error));
     }
 

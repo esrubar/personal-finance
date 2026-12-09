@@ -66,12 +66,18 @@ export const createExpensesSchema = z.array(
     .transform(normalizeProject),
 );
 
-/** `/byCategory/:categoryId`. */
+/** `/by-category/:categoryId`. */
 export const categoryParams = z.object({
   categoryId: objectIdField('Falta la categoría', 'La categoría no es válida'),
+});
+
+/** `/by-description?description=`: texto que se busca (vacío, todos los gastos). */
+export const descriptionQuery = z.object({
+  description: z.string({ error: 'Falta el texto de búsqueda' }),
 });
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export type UpdateExpenseInput = z.infer<typeof updateExpenseSchema>;
 export type CreateExpensesInput = z.infer<typeof createExpensesSchema>;
 export type CategoryParams = z.infer<typeof categoryParams>;
+export type DescriptionQuery = z.infer<typeof descriptionQuery>;

@@ -2,20 +2,21 @@ import { Router } from 'express';
 import * as ExpenseController from './expenseController';
 import { authMiddleware } from '../middlewares/authMiddleware';
 import { validate } from '../validation/validate';
-import { idParams, periodParams } from '../validation/common';
+import { idParams, periodQuery } from '../validation/common';
 import {
   categoryParams,
   createExpenseSchema,
   createExpensesSchema,
+  descriptionQuery,
   updateExpenseSchema,
 } from './expenseSchema';
 
 const router = Router();
 
 router.get(
-  '/getMensualExpenses/:month/:year',
+  '/monthly-totals',
   authMiddleware,
-  validate({ params: periodParams }),
+  validate({ query: periodQuery }),
   ExpenseController.getMensualExpenses,
 );
 router.post(
@@ -25,14 +26,15 @@ router.post(
   ExpenseController.createMany,
 );
 router.get(
-  '/byDescription/:description',
+  '/by-description',
   authMiddleware,
+  validate({ query: descriptionQuery }),
   ExpenseController.getExpensesByDescription,
 );
 router.get('/', authMiddleware, ExpenseController.getFiltered);
 router.get('/:id', authMiddleware, validate({ params: idParams }), ExpenseController.getById);
 router.get(
-  '/byCategory/:categoryId',
+  '/by-category/:categoryId',
   authMiddleware,
   validate({ params: categoryParams }),
   ExpenseController.getExpensesByCategory,

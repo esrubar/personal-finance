@@ -53,12 +53,12 @@ app.use('/api/users', userRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/saving-projects', savingProjectRoutes);
-app.use('/api/categoryBudgets', categoryBudgetRoutes);
+app.use('/api/category-budgets', categoryBudgetRoutes);
 app.use('/api/incomes', incomeRoutes);
 app.use('/api/import-transactions', importTransactionRoutes);
 app.use('/api/saving-entries', savingEntryRoutes);
-app.use('/api/resume', overviewRoutes);
-app.use('/api/monthlyPlan', monthlyPlanRoutes);
+app.use('/api/overview', overviewRoutes);
+app.use('/api/monthly-plan', monthlyPlanRoutes);
 
 // Siempre el último: convierte los errores en respuestas JSON
 app.use(errorMiddleware);
