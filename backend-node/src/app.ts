@@ -4,6 +4,7 @@ import { config } from 'dotenv';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import connectDB from './config/db';
+import { buildCorsOptions, parseCorsOrigins } from './config/cors';
 import authRoutes, { sessionRoutes } from './auth/authRoutes';
 import userRoutes from './user/userRoutes';
 import expenseRoutes from './expense/expenseRoutes';
@@ -31,19 +32,8 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(express.json());
 app.use(cookieParser());
 
-const corsOptions = {
-  origin: [
-    'https://personal-finance-app-coral.vercel.app',
-    'https://personal-finance-frontend-six.vercel.app',
-    'http://localhost:3000',
-    'http://localhost:5173',
-  ],
-  methods: 'GET,POST,PUT,DELETE,OPTIONS',
-  allowedHeaders: 'Content-Type,Authorization',
-  credentials: true,
-};
-
-app.use(cors(corsOptions));
+// Orígenes del frontend: `CORS_ORIGINS` en producción; sin ella, solo los de local
+app.use(cors(buildCorsOptions(parseCorsOrigins(process.env.CORS_ORIGINS))));
 
 // Asegura la conexión a MongoDB antes de atender cada petición. Necesario en Vercel, donde la
 // entrada es este fichero y no index.ts; si ya hay conexión (local o tests) no hace nada.
