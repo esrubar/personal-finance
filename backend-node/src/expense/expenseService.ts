@@ -61,46 +61,33 @@ export const createExpense = async (data: CreateExpenseInput, userName: string) 
  * Crea varios gastos y resta de su saldo los que van a un proyecto de ahorro. Si algún proyecto no
  * existe o es de otro usuario no se guarda ninguno.
  */
-export const createExpenses = async (body: CreateExpensesInput, userName: string) => {
-  const session = await mongoose.startSession();
+export const createExpenses = async (body: CreateExpensesInput, userName: string) =>
+  mongoose.connection.transaction(async (session) => {
+    const categories = await assertOwnCategories(
+      body.map((expense) => expense.category),
+      userName,
+      session,
+    );
 
-  try {
-    let insertedExpenses;
+    // `tempId` solo al importar: permite vincular después los ingresos a este gasto
+    const expenses = body.map(({ category: _category, projectId, ...fields }, index) => ({
+      ...fields,
+      description: fields.description ?? undefined,
+      category: categories[index],
+      projectId: projectId ?? null,
+      realAmount: fields.amount,
+      auditable: createAuditable(userName),
+    }));
 
-    await session.withTransaction(async () => {
-      const categories = await assertOwnCategories(
-        body.map((expense) => expense.category),
-        userName,
-        session,
-      );
+    const inserted = await ExpenseModel.insertMany(expenses, { session });
 
-      // `tempId` solo al importar: permite vincular después los ingresos a este gasto
-      const expenses = body.map(({ category: _category, projectId, ...fields }, index) => ({
-        ...fields,
-        description: fields.description ?? undefined,
-        category: categories[index],
-        projectId: projectId ?? null,
-        realAmount: fields.amount,
-        auditable: createAuditable(userName),
-      }));
+    // En serie: comparten sesión
+    for (const { projectId, realAmount } of inserted) {
+      if (projectId) await chargeProject(projectId, realAmount, userName, session);
+    }
 
-      const inserted = await ExpenseModel.insertMany(expenses, { session });
-      insertedExpenses = inserted;
-
-      // En serie: comparten sesión
-      for (const { projectId, realAmount } of inserted) {
-        if (projectId) await chargeProject(projectId, realAmount, userName, session);
-      }
-    });
-
-    return insertedExpenses;
-  } catch (error) {
-    console.error('Error al crear los gastos masivos:', error);
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-};
+    return inserted;
+  });
 
 const projectFilter = oneOf(['all', 'only', 'exclude'] as const, 'all');
 
