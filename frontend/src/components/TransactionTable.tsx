@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Button,
   DatePicker,
@@ -19,6 +19,8 @@ import { ListModal } from './ListModal.tsx';
 import type { SavingProject } from '../models/savingProject.ts';
 
 const { Paragraph, Text } = Typography;
+
+type SelectOption = { label: string; value: string };
 
 interface Props {
   transactions: BankTransaction[];
@@ -43,7 +45,8 @@ export const TransactionTable: React.FC<Props> = ({
   onDelete,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectOptions, setSelectOptions] = useState<{ label: string; value: string }[]>([]);
+  // Gastos ya guardados elegidos en el modal: no están en `transactions` ni en `savedExpenses`
+  const [pickedOptions, setPickedOptions] = useState<SelectOption[]>([]);
   const [activeRecord, setActiveRecord] = useState<BankTransaction | null>(null);
 
   const handleCloseModal = () => {
@@ -53,9 +56,9 @@ export const TransactionTable: React.FC<Props> = ({
   const onSelectExpense = (expenseId: string, description?: string | undefined) => {
     if (!description || !activeRecord) return;
 
-    setSelectOptions((prev) => {
-      const isAlreadySelected = prev.some((option) => option.value === expenseId);
-      if (isAlreadySelected) return prev;
+    setPickedOptions((prev) => {
+      const isAlreadyPicked = prev.some((option) => option.value === expenseId);
+      if (isAlreadyPicked) return prev;
       return [...prev, { label: description, value: expenseId }];
     });
 
@@ -64,15 +67,16 @@ export const TransactionTable: React.FC<Props> = ({
     setIsModalOpen(false);
   };
 
-  useEffect(() => {
-    const options = [...savedExpenses, ...transactions]
+  const selectOptions = useMemo(() => {
+    const options: SelectOption[] = [...savedExpenses, ...transactions]
       .filter((t) => t.type === 'expense')
       .map((item) => ({
         label: item.description,
         value: item.tempId,
       }));
-    setSelectOptions(options);
-  }, [transactions, savedExpenses]);
+    const values = new Set(options.map((option) => option.value));
+    return [...options, ...pickedOptions.filter((option) => !values.has(option.value))];
+  }, [transactions, savedExpenses, pickedOptions]);
 
   const columns: ColumnsType<BankTransaction> = [
     {

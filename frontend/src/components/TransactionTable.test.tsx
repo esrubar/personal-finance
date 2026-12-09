@@ -1,10 +1,22 @@
-import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { TransactionTable } from './TransactionTable';
 import type { BankTransaction } from '../models/bankTransaction';
 import type { SavingProject } from '../models/savingProject';
 
-// El modal busca gastos en la API; aquí solo se prueba la tabla
-vi.mock('./ListModal.tsx', () => ({ ListModal: () => null }));
+// El modal busca gastos en la API; aquí se sustituye por un botón que elige un gasto ya guardado
+vi.mock('./ListModal.tsx', () => ({
+  ListModal: ({
+    isModalOpen,
+    onSelectExpense,
+  }: {
+    isModalOpen: boolean;
+    onSelectExpense: (expenseId: string, description?: string) => void;
+  }) =>
+    isModalOpen ? (
+      <button onClick={() => onSelectExpense('db-1', 'Cena')}>Pick expense</button>
+    ) : null,
+}));
 
 const savingProjects = [
   { _id: 'proj-1', name: 'Viaje', amount: 100, status: 'active' },
@@ -74,5 +86,44 @@ describe('TransactionTable', () => {
 
     expect(screen.getByTitle('Vuelos')).toBeInTheDocument();
     expect(screen.queryByTitle('temp-1')).not.toBeInTheDocument();
+  });
+
+  it('un gasto elegido en el modal sigue entre las opciones tras vincularlo', () => {
+    const income: BankTransaction = {
+      ...expense,
+      tempId: 'temp-2',
+      description: 'Bizum de Ana',
+      type: 'income',
+      raw: ['05/03/2025', 'Bizum de Ana', '40'],
+    };
+    // Como la página: al cambiar un campo, `transactions` pasa a ser un array nuevo
+    const Page = () => {
+      const [transactions, setTransactions] = useState([income]);
+      return (
+        <TransactionTable
+          transactions={transactions}
+          savedExpenses={[]}
+          categories={[]}
+          savingProjects={savingProjects}
+          onChange={(value, record, field) =>
+            setTransactions((prev) =>
+              prev.map((t) => (t.tempId === record.tempId ? { ...t, [field]: value } : t))
+            )
+          }
+          onDelete={vi.fn()}
+        />
+      );
+    };
+    render(<Page />);
+
+    // El último desplegable de la fila es el de "Linked Expense"
+    const comboboxes = screen.getAllByRole('combobox');
+    fireEvent.mouseDown(comboboxes[comboboxes.length - 1]);
+    fireEvent.click(screen.getByText('Add new item'));
+    fireEvent.click(screen.getByText('Pick expense'));
+
+    // Sigue entre las opciones del desplegable (antes se perdía al cambiar `transactions`)
+    expect(document.querySelector('.ant-select-item-option[title="Cena"]')).not.toBeNull();
+    expect(screen.queryByTitle('db-1')).not.toBeInTheDocument();
   });
 });

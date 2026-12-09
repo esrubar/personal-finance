@@ -23,13 +23,22 @@ export const SearchFilter: React.FC<SearchFilterProps> = ({
   const committed = useRef(value);
   // Referencia a la última `onChange` para que un render del padre no reinicie la espera
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
-  // Si el valor cambia desde fuera (p. ej. "Clear filters" o atrás en el navegador), se sincroniza.
-  // Se compara sin espacios para no comerse un espacio final mientras se escribe.
+  // Si el valor cambia desde fuera (p. ej. "Clear filters" o atrás en el navegador), se sincroniza
+  // en el mismo render. Se compara sin espacios para no comerse un espacio final mientras se escribe.
+  const [prevValue, setPrevValue] = useState(value);
+  if (prevValue !== value) {
+    setPrevValue(value);
+    if (text.trim() !== value.trim()) setText(value);
+  }
+
+  // Este efecto va antes que el de la espera: así, cuando el texto se acaba de sincronizar con
+  // `value`, la espera ya lo ve confirmado y no avisa de un cambio que no es tal.
   useEffect(() => {
     committed.current = value;
-    setText((prev) => (prev.trim() === value.trim() ? prev : value));
   }, [value]);
 
   useEffect(() => {

@@ -27,9 +27,20 @@ export function useQuery<R>(
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<Error | null>(null);
 
-  useEffect(() => {
+  // Al cambiar lo que se pide, se reinician carga y error en el mismo render (no en el efecto), así
+  // no hay un render intermedio con el estado de la petición anterior.
+  const [request, setRequest] = useState({ fetcher, enabled, refreshKey });
+  if (
+    request.fetcher !== fetcher ||
+    request.enabled !== enabled ||
+    request.refreshKey !== refreshKey
+  ) {
+    setRequest({ fetcher, enabled, refreshKey });
     setLoading(enabled);
     setError(null);
+  }
+
+  useEffect(() => {
     if (!enabled) return;
 
     const controller = new AbortController();

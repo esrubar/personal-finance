@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Button,
@@ -79,10 +79,16 @@ export const MonthlyPlanPage = () => {
   const hasSavedPlan = !loadingPlan && monthPlan.length > 0;
 
   // Al abrir la página, cambiar de mes o guardar, el formulario muestra el plan guardado del mes
-  // (vacío si no tiene)
-  useEffect(() => {
+  // (vacío si no tiene). Se hace en el render al cambiar el plan cargado, no en un efecto.
+  // Empieza en `null` para que el primer render también cargue el plan si ya está disponible
+  const [loadedPlan, setLoadedPlan] = useState<{
+    monthPlan: MonthPlanLine[];
+    loadingPlan: boolean;
+  } | null>(null);
+  if (loadedPlan?.monthPlan !== monthPlan || loadedPlan.loadingPlan !== loadingPlan) {
+    setLoadedPlan({ monthPlan, loadingPlan });
     if (!loadingPlan) setPlanItems(toPlanItems(monthPlan));
-  }, [monthPlan, loadingPlan]);
+  }
 
   const handleSavePlan = async () => {
     // Un plan vacío solo tiene sentido para borrar el que ya estaba guardado
