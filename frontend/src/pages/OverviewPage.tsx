@@ -44,16 +44,17 @@ export const OverviewPage: React.FC = () => {
       ...d,
       value: roundTo2(d.value),
     })),
-    isGroup: true,
     xField: 'month',
     yField: 'value',
-    seriesField: 'type',
-    color: ['#52c41a', '#ff4d4f'],
-    columnStyle: { radius: [4, 4, 0, 0] },
+    colorField: 'type',
+    group: true,
+    // Color fijo por tipo, sin depender del orden en que lleguen los datos
+    scale: { color: { domain: ['income', 'expense'], range: ['#52c41a', '#ff4d4f'] } },
+    style: { radiusTopLeft: 4, radiusTopRight: 4 },
   };
 
   const categoryConfig = {
-    appendPadding: 10,
+    inset: 10,
     data: (overviewData.monthlyComparison.spentByNames ?? []).map((d: { spentAmount: number }) => ({
       ...d,
       spentAmount: roundTo2(d.spentAmount),
