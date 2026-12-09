@@ -3,7 +3,7 @@ import express, { Request, Response } from 'express';
 import request from 'supertest';
 import { z } from 'zod';
 import { errorMiddleware } from '../errors/httpError';
-import { idParams, numberField, objectIdField, textField } from './common';
+import { idParams, numberField, objectIdField, periodQuery, textField } from './common';
 import { validate } from './validate';
 
 const VALID_ID = '64b7f0c2a1b2c3d4e5f60718';
@@ -22,6 +22,7 @@ const buildApp = () => {
   app.use(express.json());
   app.post('/items', validate({ body: bodySchema }), handler);
   app.put('/items/:id', validate({ params: idParams, body: bodySchema }), handler);
+  app.get('/period', validate({ query: periodQuery }), handler);
   app.use(errorMiddleware);
   return { app, handler };
 };
@@ -103,6 +104,35 @@ describe('validate', () => {
     const { app } = buildApp();
 
     const res = await request(app).put(`/items/${VALID_ID}`).send({ name: 'Coche', amount: 2 });
+
+    expect(res.status).toBe(200);
+  });
+
+  it('valida la query y no llega al controlador si no vale', async () => {
+    const { app, handler } = buildApp();
+
+    const res = await request(app).get('/period?month=13&year=abc');
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('El mes debe estar entre 1 y 12. El año no es válido');
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('responde 400 si falta la query o un parámetro llega repetido', async () => {
+    const { app } = buildApp();
+
+    const missing = await request(app).get('/period');
+    const repeated = await request(app).get('/period?month=1&month=2&year=2026');
+
+    expect(missing.status).toBe(400);
+    expect(repeated.status).toBe(400);
+    expect(repeated.body.message).toBe('El mes debe estar entre 1 y 12');
+  });
+
+  it('deja pasar una query válida', async () => {
+    const { app } = buildApp();
+
+    const res = await request(app).get('/period?month=12&year=2026');
 
     expect(res.status).toBe(200);
   });

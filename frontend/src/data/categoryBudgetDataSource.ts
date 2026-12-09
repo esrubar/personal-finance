@@ -1,7 +1,7 @@
 import axios from '../api/axios.ts';
 import type { CategoryBudget } from '../models/categoryBudget.ts';
 
-const API_URL = '/api/categoryBudgets';
+const API_URL = '/api/category-budgets';
 
 export const createCategoryBudget = async (
   categoryBudget: CategoryBudget

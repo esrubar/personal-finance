@@ -9,11 +9,15 @@ import {
 } from './overviewService';
 import { Request, Response } from 'express';
 import { getUserName } from '../middlewares/authMiddleware';
+import { PeriodQuery } from '../validation/common';
 
-export const getStats = async (req: Request<{ month: string; year: string }>, res: Response) => {
+export const getStats = async (
+  req: Request<object, unknown, unknown, Record<keyof PeriodQuery, string>>,
+  res: Response,
+) => {
   const overviewParams = {
-    month: parseInt(req.params.month),
-    year: parseInt(req.params.year),
+    month: Number(req.query.month),
+    year: Number(req.query.year),
     userName: getUserName(req),
   };
 

@@ -1,14 +1,16 @@
 import axios from '../api/axios';
 import type { MonthPlanLine, SaveMonthPlan } from '../models/monthlyPlan';
 
-const API_URL = '/api/monthlyPlan';
+const API_URL = '/api/monthly-plan';
 
 /** Plan del mes anterior al indicado, para copiarlo. */
 export const getPreviousPlanning = async (
   year: number,
   month: number
 ): Promise<MonthPlanLine[]> => {
-  const { data } = await axios.get<MonthPlanLine[]>(`${API_URL}/${month}/${year}/previous`);
+  const { data } = await axios.get<MonthPlanLine[]>(`${API_URL}/previous`, {
+    params: { month, year },
+  });
   return data;
 };
 
@@ -18,7 +20,10 @@ export const getMonthPlan = async (
   month: number,
   signal?: AbortSignal
 ): Promise<MonthPlanLine[]> => {
-  const { data } = await axios.get<MonthPlanLine[]>(`${API_URL}/${month}/${year}`, { signal });
+  const { data } = await axios.get<MonthPlanLine[]>(API_URL, {
+    params: { month, year },
+    signal,
+  });
   return data;
 };
 
@@ -28,6 +33,8 @@ export const saveMonthPlan = async (
   month: number,
   plan: SaveMonthPlan
 ): Promise<MonthPlanLine[]> => {
-  const { data } = await axios.put<MonthPlanLine[]>(`${API_URL}/${month}/${year}`, plan);
+  const { data } = await axios.put<MonthPlanLine[]>(API_URL, plan, {
+    params: { month, year },
+  });
   return data;
 };

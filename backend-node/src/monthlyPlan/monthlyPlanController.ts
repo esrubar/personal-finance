@@ -1,15 +1,20 @@
 import { Request, Response } from 'express';
 import { getLastMonthPlan, getMonthPlan, saveMonthPlan } from './monthlyPlanService';
 import { getUserName } from '../middlewares/authMiddleware';
-import { PeriodParams } from '../validation/common';
+import { PeriodQuery } from '../validation/common';
 import { SaveMonthPlanInput } from './monthlyPlanSchema';
 
-type PeriodRequest<Body = unknown> = Request<Record<keyof PeriodParams, string>, unknown, Body>;
+type PeriodRequest<Body = unknown> = Request<
+  object,
+  unknown,
+  Body,
+  Record<keyof PeriodQuery, string>
+>;
 
-/** Mes, año (ya validados por la ruta) y usuario de la petición (`/:month/:year`). */
+/** Mes, año (ya validados por la ruta) y usuario de la petición (`?month=&year=`). */
 const readParams = (req: PeriodRequest) => ({
-  month: Number(req.params.month),
-  year: Number(req.params.year),
+  month: Number(req.query.month),
+  year: Number(req.query.year),
   userName: getUserName(req),
 });
 

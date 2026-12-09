@@ -173,22 +173,24 @@ describe('/api/expenses', () => {
     expect(res.body).not.toHaveProperty('amount');
   });
 
-  it('GET /byDescription responde 400 si la búsqueda es demasiado larga', async () => {
+  it('GET /by-description responde 400 si la búsqueda es demasiado larga', async () => {
     const res = await request(app)
-      .get(`/api/expenses/byDescription/${'a'.repeat(101)}`)
+      .get('/api/expenses/by-description')
+      .query({ description: 'a'.repeat(101) })
       .set('Cookie', authCookie(USER));
 
     expect(res.status).toBe(400);
     expect(res.body.message).toContain('100 caracteres');
   });
 
-  it('GET /byDescription busca literalmente un texto con caracteres especiales', async () => {
+  it('GET /by-description busca literalmente un texto con caracteres especiales', async () => {
     const category = await createCategory();
     await createExpenseDoc({ amount: 10, category: category._id, description: 'Cena' });
     await createExpenseDoc({ amount: 20, category: category._id, description: 'Pago .* raro' });
 
     const res = await request(app)
-      .get(`/api/expenses/byDescription/${encodeURIComponent('.*')}`)
+      .get('/api/expenses/by-description')
+      .query({ description: '.*' })
       .set('Cookie', authCookie(USER));
 
     expect(res.status).toBe(200);
@@ -380,9 +382,10 @@ describe('validación de /api/expenses', () => {
     ['get', '/api/expenses/abc', 'El id no es válido'],
     ['put', '/api/expenses/abc', 'El id no es válido'],
     ['delete', '/api/expenses/abc', 'El id no es válido'],
-    ['get', '/api/expenses/byCategory/abc', 'La categoría no es válida'],
-    ['get', '/api/expenses/getMensualExpenses/13/2026', 'El mes debe estar entre 1 y 12'],
-    ['get', '/api/expenses/getMensualExpenses/1/abc', 'El año no es válido'],
+    ['get', '/api/expenses/by-category/abc', 'La categoría no es válida'],
+    ['get', '/api/expenses/monthly-totals?month=13&year=2026', 'El mes debe estar entre 1 y 12'],
+    ['get', '/api/expenses/monthly-totals?month=1&year=abc', 'El año no es válido'],
+    ['get', '/api/expenses/by-description', 'Falta el texto de búsqueda'],
   ] as const)('%s %s responde 400', async (method, url, message) => {
     const res = await request(app)[method](url).set('Cookie', cookie()).send({});
 

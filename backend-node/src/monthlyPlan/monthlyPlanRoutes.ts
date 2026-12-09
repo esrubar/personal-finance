@@ -2,27 +2,22 @@ import { Router } from 'express';
 import { authMiddleware } from '../middlewares/authMiddleware';
 import * as MonthlyPlanController from './monthlyPlanController';
 import { validate } from '../validation/validate';
-import { periodParams } from '../validation/common';
+import { periodQuery } from '../validation/common';
 import { saveMonthPlanSchema } from './monthlyPlanSchema';
 
 const router = Router();
 
-router.get(
-  '/:month/:year',
-  authMiddleware,
-  validate({ params: periodParams }),
-  MonthlyPlanController.getPlan,
-);
+router.get('/', authMiddleware, validate({ query: periodQuery }), MonthlyPlanController.getPlan);
 router.put(
-  '/:month/:year',
+  '/',
   authMiddleware,
-  validate({ params: periodParams, body: saveMonthPlanSchema }),
+  validate({ query: periodQuery, body: saveMonthPlanSchema }),
   MonthlyPlanController.savePlan,
 );
 router.get(
-  '/:month/:year/previous',
+  '/previous',
   authMiddleware,
-  validate({ params: periodParams }),
+  validate({ query: periodQuery }),
   MonthlyPlanController.getPreviousPlan,
 );
 

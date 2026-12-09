@@ -47,8 +47,8 @@ export const refField = (required: string, invalid: string) =>
 export const optionalTextField = (invalid: string) =>
   z.string({ error: invalid }).nullable().optional();
 
-/** Mes (1-12) y año de las rutas `/:month/:year`, que llegan como texto. */
-export const periodParams = z.object({
+/** Mes (1-12) y año de la query `?month=&year=`, que llegan como texto. */
+export const periodQuery = z.object({
   month: z.coerce
     .number({ error: 'El mes debe estar entre 1 y 12' })
     .int('El mes debe estar entre 1 y 12')
@@ -61,7 +61,7 @@ export const periodParams = z.object({
     .max(9999, 'El año no es válido'),
 });
 
-export type PeriodParams = z.infer<typeof periodParams>;
+export type PeriodQuery = z.infer<typeof periodQuery>;
 
 /** Parámetros de las rutas `/:id`. */
 export const idParams = z.object({

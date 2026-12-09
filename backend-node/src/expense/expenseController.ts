@@ -2,11 +2,12 @@ import { Request, Response } from 'express';
 import * as expenseService from './expenseService';
 import { MensualExpenseDTO } from './expenseDTO';
 import { getUserName } from '../middlewares/authMiddleware';
-import { IdParams, PeriodParams } from '../validation/common';
+import { IdParams, PeriodQuery } from '../validation/common';
 import {
   CategoryParams,
   CreateExpenseInput,
   CreateExpensesInput,
+  DescriptionQuery,
   UpdateExpenseInput,
 } from './expenseSchema';
 
@@ -48,23 +49,23 @@ export const remove = async (req: Request<IdParams>, res: Response) => {
 
 /** `validate` ya ha comprobado el mes y el año; llegan como texto en la ruta. */
 export const getMensualExpenses = async (
-  req: Request<Record<keyof PeriodParams, string>>,
+  req: Request<object, unknown, unknown, Record<keyof PeriodQuery, string>>,
   res: Response,
 ) => {
   const expenses: MensualExpenseDTO[] = await expenseService.getMensualExpenses(
-    Number(req.params.month),
-    Number(req.params.year),
+    Number(req.query.month),
+    Number(req.query.year),
     getUserName(req),
   );
   res.json(expenses);
 };
 
 export const getExpensesByDescription = async (
-  req: Request<{ description: string }>,
+  req: Request<object, unknown, unknown, DescriptionQuery>,
   res: Response,
 ) => {
   const expense = await expenseService.getExpensesByDescription(
-    req.params.description,
+    req.query.description,
     getUserName(req),
   );
   res.json(expense);
