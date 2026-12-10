@@ -14,7 +14,7 @@ import { Column, Pie } from '@ant-design/charts';
 import dayjs, { Dayjs } from 'dayjs';
 import { useMensualStats } from '../hooks/useOverview.ts';
 import { useSavingProjects } from '../hooks/useSavingProjects.ts';
-import { formatAmount, roundTo2 } from '../utils/numberUtils';
+import { budgetUsagePercent, formatAmount, roundTo2 } from '../utils/numberUtils';
 
 const { Title, Text } = Typography;
 
@@ -31,7 +31,8 @@ export const OverviewPage: React.FC = () => {
   const income = overviewData?.stats?.income || 0;
   const expenses = overviewData?.stats?.expenses || 0;
   const savings = overviewData?.stats?.savings || 0;
-  const budget = overviewData?.stats?.budget || 1;
+  const budget = overviewData?.stats?.budget ?? 0;
+  const globalPercent = budgetUsagePercent(expenses, budget);
 
   const monthlyRemainder = income - expenses - savings;
   const totalHistoricalSavings = savingProjects.reduce((acc, proj) => acc + (proj.amount || 0), 0);
@@ -183,19 +184,29 @@ export const OverviewPage: React.FC = () => {
                 <Text strong>
                   <DashboardOutlined style={styles.dashboardIcon} /> Monthly Global Efficiency
                 </Text>
-                <Text strong style={{ color: expenses > budget ? '#f5222d' : '#faad14' }}>
-                  {Math.round((expenses / budget) * 100)}%
-                </Text>
+                {globalPercent !== null && (
+                  <Text strong style={{ color: expenses > budget ? '#f5222d' : '#faad14' }}>
+                    {globalPercent}%
+                  </Text>
+                )}
               </div>
-              <Progress
-                percent={Math.round((expenses / budget) * 100)}
-                size="small"
-                status={expenses > budget ? 'exception' : 'active'}
-                strokeColor={expenses > budget ? '#f5222d' : '#faad14'}
-              />
-              <Text type="secondary" style={styles.microText}>
-                Spent {formatAmount(expenses)}€ of a total budget of {formatAmount(budget)}€
-              </Text>
+              {globalPercent !== null ? (
+                <>
+                  <Progress
+                    percent={globalPercent}
+                    size="small"
+                    status={expenses > budget ? 'exception' : 'active'}
+                    strokeColor={expenses > budget ? '#f5222d' : '#faad14'}
+                  />
+                  <Text type="secondary" style={styles.microText}>
+                    Spent {formatAmount(expenses)}€ of a total budget of {formatAmount(budget)}€
+                  </Text>
+                </>
+              ) : (
+                <Text type="secondary" style={styles.microText}>
+                  Este mes no tiene presupuesto. Gastado: {formatAmount(expenses)}€
+                </Text>
+              )}
             </div>
 
             {budgetComparison.length === 0 && (
@@ -206,23 +217,31 @@ export const OverviewPage: React.FC = () => {
             <ul style={styles.list}>
               {budgetComparison.map((item, index) => {
                 const actual = roundTo2(item.spentAmount);
-                const planned = item.budgetAmount || 1;
-                const percent = Math.round((actual / planned) * 100);
+                const planned = item.budgetAmount;
+                const percent = budgetUsagePercent(actual, planned);
 
                 return (
                   <li key={index} style={index > 0 ? styles.separatedListItem : styles.listItem}>
                     <div style={styles.categoryRow}>
                       <Text strong>{item.categoryName}</Text>
-                      <Text>
-                        {formatAmount(actual)}€ /{' '}
-                        <Text type="secondary">{formatAmount(planned)}€</Text>
-                      </Text>
+                      {percent !== null ? (
+                        <Text>
+                          {formatAmount(actual)}€ /{' '}
+                          <Text type="secondary">{formatAmount(planned)}€</Text>
+                        </Text>
+                      ) : (
+                        <Text>
+                          {formatAmount(actual)}€ <Text type="secondary">· Sin presupuesto</Text>
+                        </Text>
+                      )}
                     </div>
-                    <Progress
-                      percent={percent}
-                      size="small"
-                      strokeColor={actual > planned ? '#ff4d4f' : '#1890ff'}
-                    />
+                    {percent !== null && (
+                      <Progress
+                        percent={percent}
+                        size="small"
+                        strokeColor={actual > planned ? '#ff4d4f' : '#1890ff'}
+                      />
+                    )}
                   </li>
                 );
               })}
