@@ -70,7 +70,7 @@ export const SavingsTrend: React.FC<SavingsTrendProps> = ({ history }) => {
       </svg>
       <Text style={{ ...styles.caption, color: changeColor }}>
         {sign}
-        {formatAmount(Math.abs(change))}€ since {first.month} {first.year}
+        {formatAmount(Math.abs(change))}€ desde {first.month} {first.year}
       </Text>
     </div>
   );

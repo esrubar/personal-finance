@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+// Mismo idioma de fechas que la app (main.tsx)
+import '../config/locale';
 
 afterEach(() => {
   cleanup();

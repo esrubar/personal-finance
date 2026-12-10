@@ -22,8 +22,8 @@ interface CategoryBudgetChartProps {
 /** Lo que queda del presupuesto o lo que se ha pasado, como texto. */
 const remainderText = (spent: number, budget: number) =>
   spent > budget
-    ? `+${formatAmount(spent - budget)}€ over budget`
-    : `${formatAmount(budget - spent)}€ left`;
+    ? `+${formatAmount(spent - budget)}€ sobre el presupuesto`
+    : `Quedan ${formatAmount(budget - spent)}€`;
 
 /**
  * Gasto del mes frente al presupuesto: el total arriba y una barra por categoría, de mayor a menor
@@ -47,12 +47,13 @@ export const CategoryBudgetChart: React.FC<CategoryBudgetChartProps> = ({
   const widthOf = (value: number) => (scale > 0 ? `${(Math.max(0, value) / scale) * 100}%` : '0%');
 
   return (
-    <Card title="Spending by Category vs Budget" variant="borderless" style={styles.fullHeight}>
+    <Card title="Gasto por categoría vs presupuesto" variant="borderless" style={styles.fullHeight}>
       <AsyncContent loading={loading} error={error} rows={8}>
         <div style={{ ...styles.summary, borderLeftColor: BUDGET_COLORS[globalStatus] }}>
           <div style={styles.summaryHeader}>
             <Text strong>
-              <DashboardOutlined style={{ color: BUDGET_COLORS[globalStatus] }} /> Monthly Budget
+              <DashboardOutlined style={{ color: BUDGET_COLORS[globalStatus] }} /> Presupuesto del
+              mes
             </Text>
             {globalPercent !== null && (
               <Text strong style={{ color: BUDGET_COLORS[globalStatus] }}>
@@ -69,7 +70,7 @@ export const CategoryBudgetChart: React.FC<CategoryBudgetChartProps> = ({
                 strokeColor={BUDGET_COLORS[globalStatus]}
               />
               <Text type="secondary" style={styles.microText}>
-                Spent {formatAmount(expenses)}€ of {formatAmount(budget)}€ ·{' '}
+                Gastado {formatAmount(expenses)}€ de {formatAmount(budget)}€ ·{' '}
                 {remainderText(expenses, budget)}
               </Text>
             </>
@@ -83,7 +84,7 @@ export const CategoryBudgetChart: React.FC<CategoryBudgetChartProps> = ({
         {rows.length === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No expenses or budgets this month"
+            description="Este mes no hay gastos ni presupuestos"
           />
         ) : (
           <ul style={styles.list}>

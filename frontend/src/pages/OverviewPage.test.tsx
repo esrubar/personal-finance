@@ -65,9 +65,7 @@ describe('OverviewPage', () => {
     act(() => evolutionChartProps().onSelectMonth(2));
 
     const february = dayjs().month(1);
-    expect(
-      screen.getByText(`Viewing data for ${february.format('MMMM YYYY')}`)
-    ).toBeInTheDocument();
+    expect(screen.getByText(`Datos de ${february.format('MMMM [de] YYYY')}`)).toBeInTheDocument();
     expect(evolutionChartProps().selectedMonth).toBe(2);
     expect(useMensualStats).toHaveBeenLastCalledWith(2, february.year());
   });
@@ -90,10 +88,10 @@ describe('OverviewPage', () => {
 
     render(<OverviewPage />);
 
-    expect(screen.getByText('Spending by Category vs Budget')).toBeInTheDocument();
+    expect(screen.getByText('Gasto por categoría vs presupuesto')).toBeInTheDocument();
     expect(screen.getByText('Ocio').closest('li')).toHaveTextContent('120€ · Sin presupuesto');
     expect(screen.getByText('Comida').closest('li')).toHaveTextContent('31€ / 50€');
-    expect(screen.getByText(/Spent 31€ of 100€/)).toBeInTheDocument();
+    expect(screen.getByText(/Gastado 31€ de 100€/)).toBeInTheDocument();
   });
 
   it('muestra la evolución del saldo ahorrado bajo el total ahorrado', () => {
@@ -111,8 +109,8 @@ describe('OverviewPage', () => {
 
     render(<OverviewPage />);
 
-    const savingsCard = screen.getByText('Total Saved (Historical)').closest('.ant-card')!;
-    expect(savingsCard).toHaveTextContent('+100€ since Nov 2026');
+    const savingsCard = screen.getByText('Total ahorrado').closest('.ant-card')!;
+    expect(savingsCard).toHaveTextContent('+100€ desde Nov 2026');
   });
 
   it('no muestra la evolución del ahorro si falla el resumen', () => {
@@ -130,12 +128,12 @@ describe('OverviewPage', () => {
 
     render(<OverviewPage />);
 
-    expect(screen.queryByText(/since Nov/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/desde Nov/)).not.toBeInTheDocument();
   });
 
   describe('comparación con el mes anterior', () => {
     const cardOf = (title: string) => screen.getByText(title).closest('.ant-card')!;
-    const previousLabel = dayjs().subtract(1, 'month').format('MMM');
+    const previousLabel = dayjs().subtract(1, 'month').format('MMMM');
 
     beforeEach(() => {
       vi.mocked(useMensualStats).mockReturnValue({
@@ -158,11 +156,11 @@ describe('OverviewPage', () => {
     it('muestra en cada tarjeta la variación frente al mes anterior', () => {
       render(<OverviewPage />);
 
-      expect(cardOf('Monthly Income')).toHaveTextContent(`↑ 10% vs ${previousLabel}`);
+      expect(cardOf('Ingresos del mes')).toHaveTextContent(`↑ 10% vs ${previousLabel}`);
       // Gasto total: 900 + 300 frente a 1000 + 200
-      expect(cardOf('Total Spending')).toHaveTextContent(`= 0% vs ${previousLabel}`);
-      expect(cardOf('Savings This Month')).toHaveTextContent(`↓ 20% vs ${previousLabel}`);
-      expect(cardOf('Free Remainder')).not.toHaveTextContent('% vs');
+      expect(cardOf('Gasto total')).toHaveTextContent(`= 0% vs ${previousLabel}`);
+      expect(cardOf('Ahorro del mes')).toHaveTextContent(`↓ 20% vs ${previousLabel}`);
+      expect(cardOf('Remanente libre')).not.toHaveTextContent('% vs');
     });
 
     it('pinta en verde lo que mejora y en rojo lo que empeora', () => {
@@ -197,7 +195,7 @@ describe('OverviewPage', () => {
 
       render(<OverviewPage />);
 
-      expect(screen.getByText('Monthly Income')).toBeInTheDocument();
+      expect(screen.getByText('Ingresos del mes')).toBeInTheDocument();
       expect(screen.queryByText(/% vs /)).not.toBeInTheDocument();
     });
 
@@ -234,8 +232,8 @@ describe('OverviewPage', () => {
       expect(container.querySelector('.ant-skeleton')).not.toBeNull();
       expect(screen.queryByText(/€/)).not.toBeInTheDocument();
       expect(screen.queryByText('0')).not.toBeInTheDocument();
-      expect(screen.queryByText(/presupuesto/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/no tiene presupuesto|Sin presupuesto/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/No hay proyectos de ahorro/)).not.toBeInTheDocument();
       expect(MonthlyEvolutionChart).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
@@ -269,10 +267,10 @@ describe('OverviewPage', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         'No se pudieron cargar los proyectos de ahorro.'
       );
-      expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
-      expect(screen.queryByText('Total Saved (Historical)')).not.toBeInTheDocument();
+      expect(screen.queryByText(/No hay proyectos de ahorro/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Total ahorrado')).not.toBeInTheDocument();
       expect(MonthlyEvolutionChart).toHaveBeenCalled();
-      expect(screen.getByText(/Spent 31€ of 100€/)).toBeInTheDocument();
+      expect(screen.getByText(/Gastado 31€ de 100€/)).toBeInTheDocument();
     });
   });
 
@@ -303,19 +301,19 @@ describe('OverviewPage', () => {
     it('agrupa gastos y lo apartado para gastos en el gasto total, con el desglose', () => {
       render(<OverviewPage />);
 
-      const spending = cardOf('Total Spending');
+      const spending = cardOf('Gasto total');
       expect(spending).toHaveTextContent('1,200');
-      expect(spending).toHaveTextContent('Expenses: 1,000€');
-      expect(spending).toHaveTextContent('Set aside for bills: 200€');
-      expect(cardOf('Savings This Month')).toHaveTextContent('300');
-      expect(screen.queryByText('Spent from Savings')).not.toBeInTheDocument();
+      expect(spending).toHaveTextContent('Gastos: 1,000€');
+      expect(spending).toHaveTextContent('Apartado para facturas: 200€');
+      expect(cardOf('Ahorro del mes')).toHaveTextContent('300');
+      expect(screen.queryByText('Gastado de ahorros')).not.toBeInTheDocument();
     });
 
     it('muestra el gasto desde ahorros como línea secundaria con el desglose en un tooltip', async () => {
       render(<OverviewPage />);
 
-      const line = screen.getByText('Spent from savings: 900€');
-      expect(cardOf('Savings This Month')).toContainElement(line);
+      const line = screen.getByText('Gastado de ahorros: 900€');
+      expect(cardOf('Ahorro del mes')).toContainElement(line);
 
       fireEvent.mouseEnter(line);
       expect(await screen.findByText('Amueblar casa · Hogar: 900€')).toBeInTheDocument();
@@ -333,14 +331,14 @@ describe('OverviewPage', () => {
 
       render(<OverviewPage />);
 
-      expect(screen.queryByText(/Spent from savings/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Gastado de ahorros/)).not.toBeInTheDocument();
     });
 
     it('el remanente resta lo apartado para gastos pero no el gasto desde ahorros', () => {
       render(<OverviewPage />);
 
       // 2000 - 1000 - 200 - 300
-      expect(cardOf('Free Remainder')).toHaveTextContent('500');
+      expect(cardOf('Remanente libre')).toHaveTextContent('500');
     });
 
     it('separa los fondos para gastos del total ahorrado', () => {
@@ -357,8 +355,8 @@ describe('OverviewPage', () => {
 
       render(<OverviewPage />);
 
-      expect(cardOf('Total Saved (Historical)')).toHaveTextContent('400');
-      expect(screen.getByText('Bills Funds')).toBeInTheDocument();
+      expect(cardOf('Total ahorrado')).toHaveTextContent('400');
+      expect(screen.getByText('Fondos para gastos')).toBeInTheDocument();
       const fund = screen.getByText('Fijos piso').closest('li')!;
       expect(fund).toHaveTextContent('-40€');
       expect(screen.getByText('-40€')).toHaveStyle({ color: '#f5222d' });

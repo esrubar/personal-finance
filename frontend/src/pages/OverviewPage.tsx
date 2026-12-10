@@ -42,23 +42,23 @@ export const OverviewPage: React.FC = () => {
         <Col>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              Financial Dashboard
+              Resumen financiero
             </Title>
-            <Text type="secondary">Viewing data for {selectedDate.format('MMMM YYYY')}</Text>
+            <Text type="secondary">Datos de {selectedDate.format('MMMM [de] YYYY')}</Text>
           </Space>
         </Col>
         <Col>
           <Card size="small" variant="borderless" style={styles.headerCard}>
             <Space>
               <CalendarOutlined style={styles.calendarIcon} />
-              <Text strong>Period:</Text>
+              <Text strong>Periodo:</Text>
               <DatePicker
                 picker="month"
                 value={selectedDate}
                 onChange={(date) => date && setSelectedDate(date)}
                 allowClear={false}
                 format="MMMM YYYY"
-                placeholder="Select month"
+                placeholder="Selecciona un mes"
               />
             </Space>
           </Card>
@@ -85,13 +85,13 @@ export const OverviewPage: React.FC = () => {
       <OverviewStatCards
         stats={overviewData.stats}
         previousStats={overviewData.previousStats ?? NO_PREVIOUS_STATS}
-        previousLabel={selectedDate.subtract(1, 'month').format('MMM')}
+        previousLabel={selectedDate.subtract(1, 'month').format('MMMM')}
         spentFromSavingsDetail={overviewData.spentFromSavingsDetail ?? []}
         loading={overviewLoading}
         error={overviewError}
       />
 
-      <Card title="Monthly Evolution" variant="borderless" style={styles.sectionRow}>
+      <Card title="Evolución mensual" variant="borderless" style={styles.sectionRow}>
         <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
           <MonthlyEvolutionChart
             evolution={overviewData.evolution ?? []}

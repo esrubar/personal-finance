@@ -58,15 +58,15 @@ describe('CategoryBudgetChart', () => {
     renderChart([line('Comida', 31, 50), line('Ocio', 145, 100)]);
 
     expect(rowOf('Comida')).toHaveTextContent('31€ / 50€');
-    expect(rowOf('Comida')).toHaveTextContent('19€ left');
-    expect(rowOf('Ocio')).toHaveTextContent('+45€ over budget');
+    expect(rowOf('Comida')).toHaveTextContent('Quedan 19€');
+    expect(rowOf('Ocio')).toHaveTextContent('+45€ sobre el presupuesto');
   });
 
   it('una categoría sin presupuesto muestra el gasto y "Sin presupuesto", sin marca', () => {
     renderChart([line('Ocio', 120, 0)]);
 
     expect(rowOf('Ocio')).toHaveTextContent('120€ · Sin presupuesto');
-    expect(rowOf('Ocio')).not.toHaveTextContent('left');
+    expect(rowOf('Ocio')).not.toHaveTextContent('Quedan');
     expect(markerOf('Ocio')).toBeNull();
   });
 
@@ -83,14 +83,14 @@ describe('CategoryBudgetChart', () => {
 
     expect(barOf('Ropa')).toHaveStyle({ width: '0%' });
     expect(markerOf('Ropa')).not.toBeNull();
-    expect(rowOf('Ropa')).toHaveTextContent('80€ left');
+    expect(rowOf('Ropa')).toHaveTextContent('Quedan 80€');
   });
 
   it('resume el total del mes frente al presupuesto total', () => {
     renderChart([], { expenses: 90, budget: 100 });
 
     expect(screen.getByText('90%')).toHaveStyle({ color: BUDGET_COLORS.warning });
-    expect(screen.getByText(/Spent 90€ of 100€/)).toHaveTextContent('10€ left');
+    expect(screen.getByText(/Gastado 90€ de 100€/)).toHaveTextContent('Quedan 10€');
   });
 
   it('avisa si el mes no tiene presupuesto', () => {
@@ -103,7 +103,7 @@ describe('CategoryBudgetChart', () => {
   it('muestra un vacío si el mes no tiene gastos ni presupuestos', () => {
     renderChart([]);
 
-    expect(screen.getByText('No expenses or budgets this month')).toBeInTheDocument();
+    expect(screen.getByText('Este mes no hay gastos ni presupuestos')).toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 });
