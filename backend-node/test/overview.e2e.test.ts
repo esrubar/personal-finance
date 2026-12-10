@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app';
 import { createAuditable } from '../src/auditable/auditableService';
 import { CategoryModel } from '../src/category/categoryModel';
 import { CategoryType } from '../src/category/categoryDTO';
 import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
-import { USER, authCookie, createCategory, createExpenseDoc } from './helpers';
+import { USER, authCookie, createCategory, createExpenseDoc, createIncomeDoc } from './helpers';
 
 describe('GET /api/overview?month=&year=', () => {
   it('devuelve las cifras del mes indicado', async () => {
@@ -124,6 +124,42 @@ describe('GET /api/overview?month=&year=', () => {
       expect(res.status).toBe(200);
       expect(res.body.stats).toMatchObject({ budget: 0 });
       expect(res.body.monthlyComparison.comparison).toEqual([]);
+    });
+  });
+
+  describe('gráfico de evolución y tarjetas usan el mismo mes', () => {
+    // Zona horaria con desfase respecto a UTC, como la del servidor en local: así el test falla
+    // aunque se ejecute en una máquina en UTC
+    const originalTz = process.env.TZ;
+    beforeEach(() => {
+      process.env.TZ = 'Europe/Madrid';
+    });
+    afterEach(() => {
+      process.env.TZ = originalTz;
+    });
+
+    it('cuenta en el mismo mes un movimiento de las primeras horas del día 1', async () => {
+      const comida = await createCategory('Comida');
+      await CategoryModel.updateOne({ _id: comida._id }, { type: CategoryType.EXPENSE });
+      const nomina = await createCategory('Nómina');
+      await CategoryModel.updateOne({ _id: nomina._id }, { type: CategoryType.INCOME });
+      // 1 de mayo a las 00:30 en Madrid: 30 de abril en UTC
+      const firstOfMay = new Date(2026, 4, 1, 0, 30);
+      await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: firstOfMay });
+      await createIncomeDoc({ amount: 1000, category: nomina._id, transactionDate: firstOfMay });
+
+      const res = await request(app)
+        .get('/api/overview')
+        .query({ month: 5, year: 2026 })
+        .set('Cookie', authCookie());
+
+      expect(res.status).toBe(200);
+      expect(res.body.stats).toMatchObject({ expenses: 40, income: 1000 });
+      const nonZero = res.body.evolution.filter((e: { value: number }) => e.value !== 0);
+      expect(nonZero).toEqual([
+        { month: 'May', type: 'income', value: 1000 },
+        { month: 'May', type: 'expense', value: 40 },
+      ]);
     });
   });
 
