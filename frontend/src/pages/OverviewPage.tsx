@@ -9,8 +9,12 @@ import { AsyncContent } from '../components/AsyncContent';
 import { OverviewStatCards } from '../components/overview/OverviewStatCards';
 import { CategoryBudgetChart } from '../components/overview/CategoryBudgetChart';
 import { SavingsSummary } from '../components/overview/SavingsSummary';
+import type { MonthTotals } from '../models/overview';
 
 const { Title, Text } = Typography;
+
+// Sin cifras del mes anterior (p. ej. un backend que aún no las envía) no se muestra variación
+const NO_PREVIOUS_STATS: MonthTotals = { income: 0, expenses: 0, savings: 0, provisions: 0 };
 
 // Alto del gráfico de evolución: ocupa todo el ancho de la página
 const EVOLUTION_CHART_HEIGHT = 340;
@@ -80,6 +84,8 @@ export const OverviewPage: React.FC = () => {
 
       <OverviewStatCards
         stats={overviewData.stats}
+        previousStats={overviewData.previousStats ?? NO_PREVIOUS_STATS}
+        previousLabel={selectedDate.subtract(1, 'month').format('MMM')}
         spentFromSavingsDetail={overviewData.spentFromSavingsDetail ?? []}
         loading={overviewLoading}
         error={overviewError}

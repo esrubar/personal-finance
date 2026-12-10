@@ -8,6 +8,7 @@ import {
   getTotalMonthlyBudget,
   getAnualIncomesAndExpenses,
   getMonthlyExpenseComparison,
+  getPreviousMonthTotals,
 } from './overviewService';
 import { Request, Response } from 'express';
 import { getUserName } from '../middlewares/authMiddleware';
@@ -31,6 +32,7 @@ export const getStats = async (
     budget,
     evolution,
     monthlyComparison,
+    previousStats,
   ] = await Promise.all([
     getTotalMonthlyIncome(overviewParams),
     getTotalMonthlyExpense(overviewParams),
@@ -39,6 +41,7 @@ export const getStats = async (
     getTotalMonthlyBudget(overviewParams),
     getAnualIncomesAndExpenses(overviewParams),
     getMonthlyExpenseComparison(overviewParams),
+    getPreviousMonthTotals(overviewParams),
   ]);
 
   const stats: Stats = {
@@ -54,6 +57,7 @@ export const getStats = async (
 
   const overviewData: OverviewData = {
     stats,
+    previousStats,
     evolution,
     monthlyComparison,
     spentFromSavingsDetail,

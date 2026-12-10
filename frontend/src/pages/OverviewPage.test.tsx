@@ -22,6 +22,7 @@ const overviewData: OverviewData = {
     spentFromSavings: 0,
     budget: 100,
   },
+  previousStats: { income: 0, expenses: 0, savings: 0, provisions: 0 },
   evolution: [
     { month: 'Nov', type: 'expense', value: 20.456 },
     { month: 'Nov', type: 'income', value: 1500 },
@@ -92,6 +93,87 @@ describe('OverviewPage', () => {
     expect(screen.getByText('Ocio').closest('li')).toHaveTextContent('120€ · Sin presupuesto');
     expect(screen.getByText('Comida').closest('li')).toHaveTextContent('31€ / 50€');
     expect(screen.getByText(/Spent 31€ of 100€/)).toBeInTheDocument();
+  });
+
+  describe('comparación con el mes anterior', () => {
+    const cardOf = (title: string) => screen.getByText(title).closest('.ant-card')!;
+    const previousLabel = dayjs().subtract(1, 'month').format('MMM');
+
+    beforeEach(() => {
+      vi.mocked(useMensualStats).mockReturnValue({
+        overviewData: {
+          ...overviewData,
+          stats: {
+            ...overviewData.stats,
+            income: 2200,
+            expenses: 900,
+            provisions: 300,
+            savings: 400,
+          },
+          previousStats: { income: 2000, expenses: 1000, provisions: 200, savings: 500 },
+        },
+        loading: false,
+        error: null,
+      });
+    });
+
+    it('muestra en cada tarjeta la variación frente al mes anterior', () => {
+      render(<OverviewPage />);
+
+      expect(cardOf('Monthly Income')).toHaveTextContent(`↑ 10% vs ${previousLabel}`);
+      // Gasto total: 900 + 300 frente a 1000 + 200
+      expect(cardOf('Total Spending')).toHaveTextContent(`= 0% vs ${previousLabel}`);
+      expect(cardOf('Savings This Month')).toHaveTextContent(`↓ 20% vs ${previousLabel}`);
+      expect(cardOf('Free Remainder')).not.toHaveTextContent('% vs');
+    });
+
+    it('pinta en verde lo que mejora y en rojo lo que empeora', () => {
+      render(<OverviewPage />);
+
+      expect(screen.getByText(`↑ 10% vs ${previousLabel}`)).toHaveStyle({ color: '#52c41a' });
+      expect(screen.getByText(`↓ 20% vs ${previousLabel}`)).toHaveStyle({ color: '#f5222d' });
+    });
+
+    it('subir el gasto es malo', () => {
+      vi.mocked(useMensualStats).mockReturnValue({
+        overviewData: {
+          ...overviewData,
+          stats: { ...overviewData.stats, expenses: 1500, provisions: 0 },
+          previousStats: { income: 0, expenses: 1000, provisions: 0, savings: 0 },
+        },
+        loading: false,
+        error: null,
+      });
+
+      render(<OverviewPage />);
+
+      expect(screen.getByText(`↑ 50% vs ${previousLabel}`)).toHaveStyle({ color: '#f5222d' });
+    });
+
+    it('no falla ni muestra variación si la respuesta no trae el mes anterior', () => {
+      vi.mocked(useMensualStats).mockReturnValue({
+        overviewData: { ...overviewData, previousStats: undefined } as never,
+        loading: false,
+        error: null,
+      });
+
+      render(<OverviewPage />);
+
+      expect(screen.getByText('Monthly Income')).toBeInTheDocument();
+      expect(screen.queryByText(/% vs /)).not.toBeInTheDocument();
+    });
+
+    it('no muestra variación si el mes anterior no tiene cifras', () => {
+      vi.mocked(useMensualStats).mockReturnValue({
+        overviewData: { ...overviewData, stats: { ...overviewData.stats, savings: 100 } },
+        loading: false,
+        error: null,
+      });
+
+      render(<OverviewPage />);
+
+      expect(screen.queryByText(/% vs /)).not.toBeInTheDocument();
+    });
   });
 
   describe('estados de carga y error', () => {

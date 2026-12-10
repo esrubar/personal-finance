@@ -16,6 +16,10 @@ export const getMonthRange = (selectedYear: number, selectedMonth: number) => {
  */
 export const serverTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/** Mes (1-12) y año del mes anterior: el de enero es diciembre del año anterior. */
+export const previousMonth = (month: number, year: number) =>
+  month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
+
 export const getFullYear = (selectedYear: number) => {
   const now = new Date();
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getFullYear, getMonthRange } from './dateUtils';
+import { getFullYear, getMonthRange, previousMonth } from './dateUtils';
 
 describe('getMonthRange', () => {
   beforeEach(() => {
@@ -49,5 +49,15 @@ describe('getFullYear', () => {
 
     expect(firstDay).toEqual(new Date(2024, 0, 1));
     expect(lastDay).toEqual(new Date(2024, 11, 31, 23, 59, 59, 999));
+  });
+});
+
+describe('previousMonth', () => {
+  it.each([
+    [5, 2026, { month: 4, year: 2026 }],
+    [12, 2026, { month: 11, year: 2026 }],
+    [1, 2026, { month: 12, year: 2025 }],
+  ])('el anterior a %s/%s es %o', (month, year, expected) => {
+    expect(previousMonth(month, year)).toEqual(expected);
   });
 });

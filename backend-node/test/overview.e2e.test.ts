@@ -302,6 +302,88 @@ describe('GET /api/overview?month=&year=', () => {
     });
   });
 
+  describe('cifras del mes anterior', () => {
+    const expenseCategory = async () => {
+      const category = await createCategory('Comida');
+      await CategoryModel.updateOne({ _id: category._id }, { type: CategoryType.EXPENSE });
+      return category;
+    };
+    const incomeCategory = async () => {
+      const category = await createCategory('Nómina');
+      await CategoryModel.updateOne({ _id: category._id }, { type: CategoryType.INCOME });
+      return category;
+    };
+    const getOverview = (month: number, year: number) =>
+      request(app).get('/api/overview').query({ month, year }).set('Cookie', authCookie());
+
+    it('devuelve ingresos, gastos y aportaciones del mes anterior', async () => {
+      const comida = await expenseCategory();
+      const nomina = await incomeCategory();
+      const viaje = await createSavingProject(0);
+      const fijos = await createSavingProject(0);
+      await SavingProjectModel.updateOne({ _id: fijos._id }, { kind: 'provision' });
+      // Abril: mes anterior
+      await createExpenseDoc({
+        amount: 40,
+        category: comida._id,
+        transactionDate: new Date(2026, 3, 10),
+      });
+      await createIncomeDoc({
+        amount: 2000,
+        category: nomina._id,
+        transactionDate: new Date(2026, 3, 1),
+      });
+      await SavingEntryModel.create({
+        projectId: viaje._id,
+        amount: 300,
+        date: new Date(2026, 3, 3),
+        auditable: createAuditable(USER),
+      });
+      await SavingEntryModel.create({
+        projectId: fijos._id,
+        amount: 100,
+        date: new Date(2026, 3, 3),
+        auditable: createAuditable(USER),
+      });
+      // Mayo: mes seleccionado, no cuenta en el anterior
+      await createExpenseDoc({
+        amount: 70,
+        category: comida._id,
+        transactionDate: new Date(2026, 4, 10),
+      });
+
+      const res = await getOverview(5, 2026);
+
+      expect(res.status).toBe(200);
+      expect(res.body.previousStats).toEqual({
+        income: 2000,
+        expenses: 40,
+        savings: 300,
+        provisions: 100,
+      });
+      expect(res.body.stats).toMatchObject({ expenses: 70, income: 0 });
+    });
+
+    it('en enero compara con diciembre del año anterior', async () => {
+      const comida = await expenseCategory();
+      await createExpenseDoc({
+        amount: 25,
+        category: comida._id,
+        transactionDate: new Date(2025, 11, 20),
+      });
+
+      const res = await getOverview(1, 2026);
+
+      expect(res.body.previousStats).toMatchObject({ expenses: 25 });
+    });
+
+    it('devuelve ceros si el mes anterior no tiene movimientos', async () => {
+      const res = await getOverview(5, 2026);
+
+      expect(res.body.previousStats).toEqual({ income: 0, expenses: 0, savings: 0, provisions: 0 });
+    });
+  });
+
   it.each([
     ['?month=13&year=2026', 'El mes debe estar entre 1 y 12'],
     ['?month=5&year=abc', 'El año no es válido'],
