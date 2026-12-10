@@ -16,6 +16,14 @@ export interface Stats {
 /** Cifras de un mes que se comparan con las del mes anterior en las tarjetas del resumen. */
 export type MonthTotals = Pick<Stats, 'income' | 'expenses' | 'savings' | 'provisions'>;
 
+/** Saldo total de los proyectos de ahorro (sin fondos para gastos) al final de un mes. */
+export interface SavingsBalancePoint {
+  month: string;
+  monthNumber: number;
+  year: number;
+  balance: number;
+}
+
 /** Gasto del mes pagado desde un proyecto de ahorro, por proyecto y categoría. */
 export interface SpentFromSavingsLine {
   projectName: string;
@@ -41,6 +49,8 @@ export interface OverviewData {
   stats: Stats;
   // Cifras del mes anterior, para comparar con las del mes seleccionado
   previousStats: MonthTotals;
+  // Saldo ahorrado al final de cada uno de los últimos 12 meses (hasta el seleccionado)
+  savingsHistory: SavingsBalancePoint[];
   evolution: Evolution[];
   monthlyComparison: MonthlyComparisonResponse;
   spentFromSavingsDetail: SpentFromSavingsLine[];

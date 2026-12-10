@@ -1,11 +1,13 @@
 import React from 'react';
 import { Card, Progress, Space, Statistic, Typography } from 'antd';
 import { HomeOutlined, SafetyOutlined, WalletOutlined } from '@ant-design/icons';
+import type { SavingsBalancePoint } from '../../models/overview';
 import type { SavingProject } from '../../models/savingProject';
 import { formatAmount, roundTo2 } from '../../utils/numberUtils';
 import { OVERVIEW_COLORS } from '../../utils/overviewColors';
 import { isProvision } from '../../utils/savingProjectKind';
 import { AsyncContent } from '../AsyncContent';
+import { SavingsTrend } from './SavingsTrend';
 
 const { Text } = Typography;
 
@@ -14,6 +16,8 @@ const GOAL_COLOR = '#52c41a';
 
 interface SavingsSummaryProps {
   savingProjects: SavingProject[];
+  // Saldo ahorrado al final de cada mes; vacío mientras carga o si no se pudo cargar
+  savingsHistory: SavingsBalancePoint[];
   loading: boolean;
   error: Error | null;
 }
@@ -21,6 +25,7 @@ interface SavingsSummaryProps {
 /** Total ahorrado, proyectos de ahorro con saldo y fondos para gastos. */
 export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
   savingProjects,
+  savingsHistory,
   loading,
   error,
 }) => {
@@ -50,6 +55,7 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
             suffix="€"
             styles={{ content: styles.historicalSavingsValue }}
           />
+          <SavingsTrend history={savingsHistory} />
         </div>
 
         <Text type="secondary" strong style={styles.sectionTitle}>

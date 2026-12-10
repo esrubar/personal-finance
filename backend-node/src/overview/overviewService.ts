@@ -4,6 +4,7 @@ import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
+import { roundToCents } from '../savingProject/projectBalance';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import {
   getFullYear,
@@ -22,6 +23,7 @@ import {
   MonthlyContributions,
   MonthTotals,
   OverviewParams,
+  SavingsBalancePoint,
   SpentFromSavingsLine,
 } from './overview';
 
@@ -525,4 +527,71 @@ export const getPreviousMonthTotals = async (
     getMonthlyContributions(params),
   ]);
   return { income, expenses, ...contributions };
+};
+
+// Meses que cubre la evolución del saldo ahorrado
+const SAVINGS_HISTORY_MONTHS = 12;
+
+/**
+ * Saldo total de los proyectos de ahorro (`saving`; los fondos para gastos no cuentan) al final de
+ * cada uno de los últimos 12 meses, terminando en el seleccionado o en el actual si el
+ * seleccionado es futuro.
+ *
+ * Se reconstruye hacia atrás desde el saldo actual: al final de un mes, el saldo es el actual
+ * menos las aportaciones posteriores más los gastos pagados desde el proyecto posteriores. Así la
+ * serie siempre termina en el total real; un saldo editado a mano en un proyecto cuenta como si
+ * siempre hubiera estado ahí.
+ */
+export const getSavingsBalanceHistory = async (
+  overviewParams: OverviewParams,
+  today: Date = new Date(),
+): Promise<SavingsBalancePoint[]> => {
+  const { userName } = overviewParams;
+  const isFuture =
+    overviewParams.year * 12 + overviewParams.month >
+    today.getFullYear() * 12 + today.getMonth() + 1;
+  let { month, year } = isFuture
+    ? { month: today.getMonth() + 1, year: today.getFullYear() }
+    : overviewParams;
+
+  const months: { month: number; year: number }[] = [];
+  for (let i = 0; i < SAVINGS_HISTORY_MONTHS; i++) {
+    months.unshift({ month, year });
+    ({ month, year } = previousMonth(month, year));
+  }
+  const ends = months.map((m) => getMonthRange(m.year, m.month).lastDay);
+
+  const projects = await SavingProjectModel.find(
+    { 'auditable.createdBy': userName, kind: { $ne: 'provision' } },
+    { amount: 1 },
+  ).lean();
+  const projectIds = projects.map((p) => p._id);
+  const currentBalance = projects.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+
+  // Solo hacen falta los movimientos posteriores al final del primer mes
+  const after = { $gt: ends[0] };
+  const [entries, expenses] = await Promise.all([
+    SavingEntryModel.find(
+      { 'auditable.createdBy': userName, projectId: { $in: projectIds }, date: after },
+      { amount: 1, date: 1 },
+    ).lean(),
+    ExpenseModel.find(
+      { 'auditable.createdBy': userName, projectId: { $in: projectIds }, transactionDate: after },
+      { realAmount: 1, transactionDate: 1 },
+    ).lean(),
+  ]);
+
+  return months.map((m, index) => {
+    const end = ends[index];
+    const laterEntries = entries.filter((e) => e.date > end).reduce((sum, e) => sum + e.amount, 0);
+    const laterExpenses = expenses
+      .filter((e) => e.transactionDate != null && e.transactionDate > end)
+      .reduce((sum, e) => sum + (e.realAmount ?? 0), 0);
+    return {
+      month: monthNames[m.month],
+      monthNumber: m.month,
+      year: m.year,
+      balance: roundToCents(currentBalance - laterEntries + laterExpenses),
+    };
+  });
 };
