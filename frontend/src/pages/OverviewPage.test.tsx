@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import dayjs from 'dayjs';
 import { Pie } from '@ant-design/charts';
 import { OverviewPage } from './OverviewPage';
@@ -163,7 +163,7 @@ describe('OverviewPage', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar el resumen del mes.');
       expect(screen.queryByText('0')).not.toBeInTheDocument();
-      expect(screen.getAllByText('–')).toHaveLength(6);
+      expect(screen.getAllByText('–')).toHaveLength(5);
       expect(MonthlyEvolutionChart).not.toHaveBeenCalled();
       expect(screen.getByText('Viaje')).toBeInTheDocument();
     });
@@ -211,19 +211,37 @@ describe('OverviewPage', () => {
       });
     });
 
-    it('muestra lo apartado para gastos, el ahorro y el gasto desde ahorros', () => {
+    it('muestra lo apartado para gastos y el ahorro, sin tarjeta propia para el gasto desde ahorros', () => {
       render(<OverviewPage />);
 
       expect(cardOf('Set Aside for Bills')).toHaveTextContent('200');
       expect(cardOf('Savings This Month')).toHaveTextContent('300');
-      expect(cardOf('Spent from Savings')).toHaveTextContent('900');
-      expect(cardOf('Spent from Savings')).toHaveTextContent('Amueblar casa · Hogar: 900€');
+      expect(screen.queryByText('Spent from Savings')).not.toBeInTheDocument();
     });
 
-    it('muestra el ahorro neto (ahorro menos gasto desde ahorros)', () => {
+    it('muestra el gasto desde ahorros como línea secundaria con el desglose en un tooltip', async () => {
       render(<OverviewPage />);
 
-      expect(cardOf('Savings This Month')).toHaveTextContent('Net: -600€');
+      const line = screen.getByText('Spent from savings: 900€');
+      expect(cardOf('Savings This Month')).toContainElement(line);
+
+      fireEvent.mouseEnter(line);
+      expect(await screen.findByText('Amueblar casa · Hogar: 900€')).toBeInTheDocument();
+    });
+
+    it('no muestra la línea de gasto desde ahorros si ese mes no se ha gastado nada', () => {
+      vi.mocked(useMensualStats).mockReturnValue({
+        overviewData: {
+          ...overviewData,
+          stats: { ...overviewData.stats, savings: 300, spentFromSavings: 0 },
+        },
+        loading: false,
+        error: null,
+      });
+
+      render(<OverviewPage />);
+
+      expect(screen.queryByText(/Spent from savings/)).not.toBeInTheDocument();
     });
 
     it('el remanente resta lo apartado para gastos pero no el gasto desde ahorros', () => {
