@@ -73,7 +73,7 @@ describe('OverviewPage', () => {
       screen.getByText(`Viewing data for ${february.format('MMMM YYYY')}`)
     ).toBeInTheDocument();
     expect(evolutionChartProps().selectedMonth).toBe(2);
-    expect(useMensualStats).toHaveBeenLastCalledWith(2, february.year(), expect.anything());
+    expect(useMensualStats).toHaveBeenLastCalledWith(2, february.year());
   });
 
   it('no usa opciones de la v1 en los gráficos', () => {

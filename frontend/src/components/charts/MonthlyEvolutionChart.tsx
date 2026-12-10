@@ -10,14 +10,8 @@ import {
   type EvolutionColumn,
   type EvolutionSavingsRate,
 } from '../../utils/evolutionChart';
+import { OVERVIEW_COLORS } from '../../utils/overviewColors';
 
-const COLORS = {
-  income: '#52c41a',
-  expense: '#ff4d4f',
-  provision: '#fa8c16',
-  saving: '#1677ff',
-  savingsRate: '#722ed1',
-};
 // Opacidad de las barras de los meses que no están seleccionados
 const DIMMED_OPACITY = 0.35;
 interface MonthlyEvolutionChartProps {
@@ -68,7 +62,13 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
           SERIES_LABELS.saving,
           SERIES_LABELS.savingsRate,
         ],
-        range: [COLORS.income, COLORS.expense, COLORS.provision, COLORS.saving, COLORS.savingsRate],
+        range: [
+          OVERVIEW_COLORS.income,
+          OVERVIEW_COLORS.expense,
+          OVERVIEW_COLORS.provision,
+          OVERVIEW_COLORS.saving,
+          OVERVIEW_COLORS.savingsRate,
+        ],
       },
     },
     children: [
