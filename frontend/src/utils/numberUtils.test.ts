@@ -1,4 +1,4 @@
-import { formatAmount, roundTo2 } from './numberUtils';
+import { budgetUsagePercent, formatAmount, roundTo2 } from './numberUtils';
 
 describe('roundTo2', () => {
   it.each([
@@ -26,5 +26,22 @@ describe('formatAmount', () => {
     [undefined, '0'],
   ])('formatea %s como %s', (value, expected) => {
     expect(formatAmount(value)).toBe(expected);
+  });
+});
+
+describe('budgetUsagePercent', () => {
+  it.each([
+    [31, 100, 31],
+    [150, 100, 150],
+    [0, 100, 0],
+    [1, 3, 33],
+    [2, 3, 67],
+    [undefined, 100, 0],
+  ])('%s de %s es un %s %%', (spent, budget, expected) => {
+    expect(budgetUsagePercent(spent, budget)).toBe(expected);
+  });
+
+  it.each([0, -50, null, undefined])('devuelve null si el presupuesto es %s', (budget) => {
+    expect(budgetUsagePercent(120, budget)).toBeNull();
   });
 });
