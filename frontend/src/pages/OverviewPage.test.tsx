@@ -23,6 +23,7 @@ const overviewData: OverviewData = {
     budget: 100,
   },
   previousStats: { income: 0, expenses: 0, savings: 0, provisions: 0 },
+  savingsHistory: [],
   evolution: [
     { month: 'Nov', type: 'expense', value: 20.456 },
     { month: 'Nov', type: 'income', value: 1500 },
@@ -93,6 +94,43 @@ describe('OverviewPage', () => {
     expect(screen.getByText('Ocio').closest('li')).toHaveTextContent('120€ · Sin presupuesto');
     expect(screen.getByText('Comida').closest('li')).toHaveTextContent('31€ / 50€');
     expect(screen.getByText(/Spent 31€ of 100€/)).toBeInTheDocument();
+  });
+
+  it('muestra la evolución del saldo ahorrado bajo el total ahorrado', () => {
+    vi.mocked(useMensualStats).mockReturnValue({
+      overviewData: {
+        ...overviewData,
+        savingsHistory: [
+          { month: 'Nov', monthNumber: 11, year: 2026, balance: 200 },
+          { month: 'Dic', monthNumber: 12, year: 2026, balance: 300 },
+        ],
+      },
+      loading: false,
+      error: null,
+    });
+
+    render(<OverviewPage />);
+
+    const savingsCard = screen.getByText('Total Saved (Historical)').closest('.ant-card')!;
+    expect(savingsCard).toHaveTextContent('+100€ since Nov 2026');
+  });
+
+  it('no muestra la evolución del ahorro si falla el resumen', () => {
+    vi.mocked(useMensualStats).mockReturnValue({
+      overviewData: {
+        ...overviewData,
+        savingsHistory: [
+          { month: 'Nov', monthNumber: 11, year: 2026, balance: 200 },
+          { month: 'Dic', monthNumber: 12, year: 2026, balance: 300 },
+        ],
+      },
+      loading: false,
+      error: new Error('boom'),
+    });
+
+    render(<OverviewPage />);
+
+    expect(screen.queryByText(/since Nov/)).not.toBeInTheDocument();
   });
 
   describe('comparación con el mes anterior', () => {

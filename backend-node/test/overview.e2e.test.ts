@@ -384,6 +384,76 @@ describe('GET /api/overview?month=&year=', () => {
     });
   });
 
+  describe('evolución del saldo ahorrado', () => {
+    const getOverview = (month: number, year: number) =>
+      request(app).get('/api/overview').query({ month, year }).set('Cookie', authCookie());
+    const contribute = (projectId: Types.ObjectId, amount: number, date: Date, userName = USER) =>
+      SavingEntryModel.create({ projectId, amount, date, auditable: createAuditable(userName) });
+    const balances = (res: request.Response) =>
+      res.body.savingsHistory.map((p: { balance: number }) => p.balance);
+
+    it('reconstruye el saldo al final de cada uno de los 12 meses hasta el seleccionado', async () => {
+      const viaje = await createSavingProject(1000);
+      const category = await createCategory();
+      await contribute(viaje._id, 300, new Date(2026, 2, 3));
+      await contribute(viaje._id, 200, new Date(2026, 4, 10));
+      // Posterior al mes seleccionado: no estaba en junio
+      await contribute(viaje._id, 500, new Date(2026, 6, 1));
+      // Gasto pagado desde el proyecto en abril: antes de pagarlo había 150 € más
+      await createExpenseDoc({
+        amount: 150,
+        category: category._id,
+        projectId: viaje._id,
+        transactionDate: new Date(2026, 3, 20),
+      });
+
+      const res = await getOverview(6, 2026);
+
+      expect(res.status).toBe(200);
+      expect(res.body.savingsHistory).toHaveLength(12);
+      expect(res.body.savingsHistory[0]).toEqual({
+        month: 'Jul',
+        monthNumber: 7,
+        year: 2025,
+        balance: 150,
+      });
+      expect(res.body.savingsHistory[11]).toMatchObject({ month: 'Jun', year: 2026 });
+      // Jul 2025 … Feb 2026: 150 · Mar: 450 · Abr: 300 · May y Jun: 500
+      expect(balances(res)).toEqual([150, 150, 150, 150, 150, 150, 150, 150, 450, 300, 500, 500]);
+    });
+
+    it('no cuenta los fondos para gastos ni los proyectos de otro usuario', async () => {
+      const viaje = await createSavingProject(400);
+      const fijos = await createSavingProject(900);
+      await SavingProjectModel.updateOne({ _id: fijos._id }, { kind: 'provision' });
+      await contribute(fijos._id, 100, new Date(2026, 4, 1));
+      const ajeno = await createSavingProject(5000, OTHER_USER);
+      await contribute(ajeno._id, 100, new Date(2026, 4, 1), OTHER_USER);
+      await contribute(viaje._id, 100, new Date(2026, 4, 1));
+
+      const res = await getOverview(6, 2026);
+
+      expect(balances(res).slice(-3)).toEqual([300, 400, 400]);
+    });
+
+    it('si el mes seleccionado es futuro termina en el mes actual', async () => {
+      await createSavingProject(250);
+      const today = new Date();
+
+      const res = await getOverview(1, today.getFullYear() + 2);
+
+      const last = res.body.savingsHistory[11];
+      expect(last).toMatchObject({ monthNumber: today.getMonth() + 1, year: today.getFullYear() });
+      expect(last.balance).toBe(250);
+    });
+
+    it('devuelve 12 meses a 0 si no hay proyectos de ahorro', async () => {
+      const res = await getOverview(6, 2026);
+
+      expect(balances(res)).toEqual(Array(12).fill(0));
+    });
+  });
+
   it.each([
     ['?month=13&year=2026', 'El mes debe estar entre 1 y 12'],
     ['?month=5&year=abc', 'El año no es válido'],

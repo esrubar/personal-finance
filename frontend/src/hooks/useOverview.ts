@@ -13,6 +13,7 @@ const EMPTY_OVERVIEW: OverviewData = {
     budget: 0,
   },
   previousStats: { income: 0, expenses: 0, savings: 0, provisions: 0 },
+  savingsHistory: [],
   evolution: [],
   monthlyComparison: {
     comparison: [],

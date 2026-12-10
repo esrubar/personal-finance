@@ -116,6 +116,9 @@ export const OverviewPage: React.FC = () => {
         <Col xs={24} lg={10}>
           <SavingsSummary
             savingProjects={savingProjects}
+            savingsHistory={
+              overviewLoading || overviewError ? [] : (overviewData.savingsHistory ?? [])
+            }
             loading={savingProjectsLoading}
             error={savingProjectsError}
           />
