@@ -28,12 +28,14 @@ import type { FilterValues } from '../hooks/useUrlFilters.ts';
 import { toAntdPagination } from '../utils/tablePagination.ts';
 import { matchesText } from '../utils/textSearch.ts';
 import { FilterBar, SearchFilter, SegmentedFilter } from '../components/filters';
+import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
 
 const { Text, Title } = Typography;
 
 const projectFilterSchema = {
   q: textField(),
   status: enumField(['all', 'active', 'completed', 'paused'] as const, 'all'),
+  kind: enumField(['all', 'saving', 'provision'] as const, 'all'),
 };
 
 type ProjectFilters = FilterValues<typeof projectFilterSchema>;
@@ -45,6 +47,12 @@ const statusOptions: { label: string; value: ProjectFilters['status'] }[] = [
   { label: 'Paused', value: 'paused' },
 ];
 
+const kindOptions: { label: string; value: ProjectFilters['kind'] }[] = [
+  { label: 'All types', value: 'all' },
+  { label: savingProjectKindLabels.saving, value: 'saving' },
+  { label: savingProjectKindLabels.provision, value: 'provision' },
+];
+
 /** Orden de la tabla: los activos primero y los completados al final. */
 const statusOrder: Record<SavingProject['status'], number> = { active: 0, paused: 1, completed: 2 };
 
@@ -52,9 +60,14 @@ const statusOrder: Record<SavingProject['status'], number> = { active: 0, paused
  * Filtra en el navegador: la lista es corta y se carga entera porque la usan otras pantallas.
  * Se ordena por estado; dentro de cada uno se mantiene el orden de la API (por nombre).
  */
-const filterProjects = (projects: SavingProject[], { q, status }: ProjectFilters) =>
+const filterProjects = (projects: SavingProject[], { q, status, kind }: ProjectFilters) =>
   projects
-    .filter((p) => matchesText(p.name, q) && (status === 'all' || p.status === status))
+    .filter(
+      (p) =>
+        matchesText(p.name, q) &&
+        (status === 'all' || p.status === status) &&
+        (kind === 'all' || (kind === 'provision') === isProvision(p))
+    )
     .sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
 export const SavingProjectsPage: React.FC = () => {
@@ -123,11 +136,27 @@ export const SavingProjectsPage: React.FC = () => {
       },
     },
     {
+      title: 'Type',
+      key: 'kind',
+      width: 120,
+      render: (_, record) =>
+        isProvision(record) ? (
+          <Tag color="purple" style={styles.flatTag}>
+            {savingProjectKindLabels.provision.toUpperCase()}
+          </Tag>
+        ) : (
+          <Tag color="cyan" style={styles.flatTag}>
+            {savingProjectKindLabels.saving.toUpperCase()}
+          </Tag>
+        ),
+    },
+    {
       title: 'Saved',
       key: 'amount',
       width: 140,
+      // Un saldo negativo (más gastado que aportado) se resalta en rojo
       render: (_, record) => (
-        <Text strong style={{ color: '#52c41a' }}>
+        <Text strong style={{ color: record.amount < 0 ? '#f5222d' : '#52c41a' }}>
           {formatAmount(record.amount)}€
         </Text>
       ),
@@ -137,6 +166,13 @@ export const SavingProjectsPage: React.FC = () => {
       key: 'progress',
       width: 260,
       render: (_, record) => {
+        // Un fondo para gastos no tiene meta: se va llenando y vaciando
+        if (isProvision(record))
+          return (
+            <Text type="secondary" style={styles.fallbackText}>
+              Bills fund: no goal
+            </Text>
+          );
         if (!record.goal)
           return (
             <Text type="secondary" style={styles.fallbackText}>
@@ -165,7 +201,7 @@ export const SavingProjectsPage: React.FC = () => {
       key: 'remaining',
       width: 140,
       render: (_, record) => {
-        if (!record.goal) return null;
+        if (!record.goal || isProvision(record)) return null;
         const remaining = record.goal - record.amount;
         return remaining > 0 ? (
           <Text type="secondary" style={styles.remainingText}>
@@ -260,6 +296,12 @@ export const SavingProjectsPage: React.FC = () => {
           options={statusOptions}
           value={filters.status}
           onChange={(status) => setFilter('status', status)}
+        />
+        <SegmentedFilter
+          ariaLabel="Type"
+          options={kindOptions}
+          value={filters.kind}
+          onChange={(kind) => setFilter('kind', kind)}
         />
       </FilterBar>
 

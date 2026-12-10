@@ -1,13 +1,14 @@
 import React, { useEffect } from 'react';
-import { Form, Input, InputNumber, Button, message, Select, Divider, Row, Col } from 'antd';
+import { Form, Input, InputNumber, Button, message, Select, Divider, Row, Col, Radio } from 'antd';
 import {
   useCreateSavingProject,
   useUpdateSavingProject,
 } from '../../hooks/useSavingProjectMutations';
 import type { SavingProject } from '../../models/savingProject';
 import { getErrorMessage } from '../../utils/toError';
+import { savingProjectKindLabels } from '../../utils/savingProjectKind';
 
-type SavingProjectFormValues = Pick<SavingProject, 'name' | 'amount' | 'goal' | 'status'>;
+type SavingProjectFormValues = Pick<SavingProject, 'name' | 'amount' | 'goal' | 'status' | 'kind'>;
 
 interface SavingProjectFormProps {
   initialData?: SavingProject;
@@ -48,7 +49,7 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
       form={form}
       layout="vertical"
       onFinish={onFinish}
-      initialValues={{ amount: 0, status: 'active', ...initialData }}
+      initialValues={{ amount: 0, status: 'active', kind: 'saving', ...initialData }}
       style={styles.formContainer}
     >
       <Form.Item
@@ -57,6 +58,21 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
         rules={[{ required: true, message: 'Please enter a name (e.g., New Car, Emergency Fund)' }]}
       >
         <Input placeholder="What are you saving for?" size="large" />
+      </Form.Item>
+
+      <Form.Item
+        name="kind"
+        label="Type"
+        extra="Savings: money you could choose not to spend (a trip, furniture...). Bills fund: money set aside for bills you already have but pay irregularly (electricity, water...). Bills fund contributions don't count as savings."
+      >
+        <Radio.Group
+          optionType="button"
+          buttonStyle="solid"
+          options={[
+            { value: 'saving', label: savingProjectKindLabels.saving },
+            { value: 'provision', label: savingProjectKindLabels.provision },
+          ]}
+        />
       </Form.Item>
 
       <Row gutter={16}>

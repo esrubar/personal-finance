@@ -32,5 +32,6 @@ export interface MinimalSavingProject {
 }
 
 export interface SavingProjectWithEntries extends MinimalSavingProject {
+  kind: SavingProjectKind;
   savingEntries: SavingEntryDto[];
 }
