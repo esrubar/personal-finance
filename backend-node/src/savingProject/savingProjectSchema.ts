@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { numberField, textField } from '../validation/common';
+import { SAVING_PROJECT_KINDS } from './savingProject';
 
 export const SAVING_PROJECT_STATUSES = ['active', 'completed', 'paused'] as const;
 
@@ -17,6 +18,12 @@ export const createSavingProjectSchema = z.object({
   status: z.enum(SAVING_PROJECT_STATUSES, {
     error: 'El estado debe ser "active" (activo), "completed" (completado) o "paused" (pausado)',
   }),
+  // Si no se envía, el modelo lo crea como `saving`
+  kind: z
+    .enum(SAVING_PROJECT_KINDS, {
+      error: 'El tipo debe ser "saving" (ahorro) o "provision" (fondo para gastos)',
+    })
+    .optional(),
 });
 
 /** Cuerpo para editar un proyecto de ahorro: los mismos campos, todos opcionales. */

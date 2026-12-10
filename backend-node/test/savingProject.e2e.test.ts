@@ -9,6 +9,7 @@ const findProject = (id: Types.ObjectId) => SavingProjectModel.findById(id).lean
 
 const STATUS_MESSAGE =
   'El estado debe ser "active" (activo), "completed" (completado) o "paused" (pausado)';
+const KIND_MESSAGE = 'El tipo debe ser "saving" (ahorro) o "provision" (fondo para gastos)';
 
 describe('POST /api/saving-projects', () => {
   it('crea el proyecto con el usuario de la sesión e ignora _id y auditable', async () => {
@@ -46,6 +47,27 @@ describe('POST /api/saving-projects', () => {
     expect(await SavingProjectModel.findOne().lean()).not.toHaveProperty('goal');
   });
 
+  it('crea el proyecto como ahorro (saving) si no se indica el tipo', async () => {
+    const res = await request(app)
+      .post('/api/saving-projects')
+      .set('Cookie', authCookie(USER))
+      .send({ name: 'Viaje', amount: 0, status: 'active' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.kind).toBe('saving');
+    expect((await SavingProjectModel.findOne().lean())?.kind).toBe('saving');
+  });
+
+  it('crea un fondo para gastos (provision)', async () => {
+    const res = await request(app)
+      .post('/api/saving-projects')
+      .set('Cookie', authCookie(USER))
+      .send({ name: 'Fijos piso', amount: 0, status: 'active', kind: 'provision' });
+
+    expect(res.status).toBe(201);
+    expect((await SavingProjectModel.findOne().lean())?.kind).toBe('provision');
+  });
+
   it.each([
     [{}, `El nombre es obligatorio. El saldo es obligatorio. ${STATUS_MESSAGE}`],
     [{ name: '', amount: 10, status: 'active' }, 'El nombre es obligatorio'],
@@ -59,6 +81,7 @@ describe('POST /api/saving-projects', () => {
       'El objetivo no puede ser negativo',
     ],
     [{ name: 'Coche', amount: 10, status: 'cerrado' }, STATUS_MESSAGE],
+    [{ name: 'Coche', amount: 10, status: 'active', kind: 'gasto' }, KIND_MESSAGE],
   ])('responde 400 con %j y no guarda nada', async (body, message) => {
     const res = await request(app)
       .post('/api/saving-projects')
@@ -113,10 +136,23 @@ describe('PUT /api/saving-projects/:id', () => {
     expect((await findProject(project._id))?.goal).toBeNull();
   });
 
+  it('cambia el tipo del proyecto', async () => {
+    const project = await createSavingProject(1000);
+
+    const res = await request(app)
+      .put(`/api/saving-projects/${project._id}`)
+      .set('Cookie', authCookie(USER))
+      .send({ kind: 'provision' });
+
+    expect(res.status).toBe(200);
+    expect((await findProject(project._id))?.kind).toBe('provision');
+  });
+
   it.each([
     [{ amount: 'mil' }, 'El saldo debe ser un número'],
     [{ status: 'cerrado' }, STATUS_MESSAGE],
     [{ name: '   ' }, 'El nombre es obligatorio'],
+    [{ kind: 'gasto' }, KIND_MESSAGE],
   ])('responde 400 con %j y no cambia nada', async (body, message) => {
     const project = await createSavingProject(1000);
     const before = await findProject(project._id);
@@ -129,6 +165,46 @@ describe('PUT /api/saving-projects/:id', () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ message });
     expect(await findProject(project._id)).toEqual(before);
+  });
+});
+
+describe('proyectos creados antes del campo kind', () => {
+  // Se insertan sin pasar por mongoose para que no se aplique el valor por defecto
+  const insertLegacyProject = async () => {
+    const { insertedId } = await SavingProjectModel.collection.insertOne({
+      name: 'Antiguo',
+      amount: 500,
+      status: 'active',
+      auditable: {
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: USER,
+        updatedBy: USER,
+      },
+    });
+    return insertedId;
+  };
+
+  it('se listan sin error aunque no tengan tipo', async () => {
+    await insertLegacyProject();
+
+    const res = await request(app).get('/api/saving-projects').set('Cookie', authCookie(USER));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0]).toMatchObject({ name: 'Antiguo', amount: 500 });
+  });
+
+  it('se guardan como ahorro (saving) al editarlos sin indicar el tipo', async () => {
+    const id = await insertLegacyProject();
+
+    const res = await request(app)
+      .put(`/api/saving-projects/${id}`)
+      .set('Cookie', authCookie(USER))
+      .send({ name: 'Renombrado' });
+
+    expect(res.status).toBe(200);
+    expect((await SavingProjectModel.findById(id).lean())?.kind).toBe('saving');
   });
 });
 
