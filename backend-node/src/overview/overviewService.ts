@@ -1,3 +1,4 @@
+import { PipelineStage } from 'mongoose';
 import { CategoryType } from '../category/categoryDTO';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { ExpenseModel } from '../expense/expenseModel';
@@ -109,6 +110,39 @@ export const getTotalMonthlySavingEntry = async (
   return result.length > 0 ? result[0].totalAmount : 0;
 };
 
+/**
+ * Enlaza cada presupuesto con su categoría (en `cat`) y descarta los que no son de una categoría
+ * calculable de tipo gasto, el mismo filtro que se aplica a los gastos. También se descartan los
+ * presupuestos cuya categoría ya no existe, igual que sus gastos.
+ * @param categoryIdField campo con el id de la categoría, guardado como String (p. ej. '$categoryId')
+ */
+const calculableExpenseCategoryStages = (categoryIdField: string): PipelineStage[] => [
+  // categoryId se guarda como String y el _id de la categoría es un ObjectId: se convierte
+  // antes de comparar. Si no es un ObjectId válido, el lookup no encuentra nada en vez de fallar.
+  {
+    $lookup: {
+      from: 'categories',
+      let: {
+        categoryObjectId: {
+          $convert: { input: categoryIdField, to: 'objectId', onError: null, onNull: null },
+        },
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: { $eq: ['$_id', '$$categoryObjectId'] },
+            isCalculable: true,
+            type: CategoryType.EXPENSE,
+          },
+        },
+        { $project: { name: 1 } },
+      ],
+      as: 'cat',
+    },
+  },
+  { $unwind: '$cat' },
+];
+
 export const getTotalMonthlyBudget = async (overviewParams: OverviewParams): Promise<number> => {
   const result = await CategoryBudgetModel.aggregate([
     {
@@ -118,6 +152,7 @@ export const getTotalMonthlyBudget = async (overviewParams: OverviewParams): Pro
         year: overviewParams.year,
       },
     },
+    ...calculableExpenseCategoryStages('$categoryId'),
     {
       $group: {
         _id: null,
@@ -314,29 +349,12 @@ async function fetchMonthlyBudgets(
         amount: { $sum: '$budgetAmount' },
       },
     },
-    // categoryId se guarda como String y el _id de la categoría es un ObjectId: se convierte
-    // antes de comparar. Si no es un ObjectId válido, el lookup no encuentra nada en vez de fallar.
-    {
-      $lookup: {
-        from: 'categories',
-        let: {
-          categoryObjectId: {
-            $convert: { input: '$_id', to: 'objectId', onError: null, onNull: null },
-          },
-        },
-        pipeline: [
-          { $match: { $expr: { $eq: ['$_id', '$$categoryObjectId'] } } },
-          { $project: { name: 1 } },
-        ],
-        as: 'cat',
-      },
-    },
+    ...calculableExpenseCategoryStages('$_id'),
     {
       $project: {
         _id: 0,
         categoryId: { $toString: '$_id' }, // Importante para el matching en el Map
-        // Sin $unwind: un presupuesto cuya categoría ya no existe se conserva (sale "Sin nombre")
-        categoryName: { $first: '$cat.name' },
+        categoryName: '$cat.name',
         amount: 1,
       },
     },
