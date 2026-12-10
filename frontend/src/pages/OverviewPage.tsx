@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { Row, Col, Card, Statistic, Progress, Typography, Space, Empty, DatePicker } from 'antd';
+import {
+  Row,
+  Col,
+  Card,
+  Statistic,
+  Progress,
+  Typography,
+  Space,
+  Empty,
+  DatePicker,
+  Alert,
+} from 'antd';
 import {
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -15,6 +26,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import { useMensualStats } from '../hooks/useOverview.ts';
 import { useSavingProjects } from '../hooks/useSavingProjects.ts';
 import { budgetUsagePercent, formatAmount, roundTo2 } from '../utils/numberUtils';
+import { AsyncContent } from '../components/AsyncContent';
 
 const { Title, Text } = Typography;
 
@@ -25,8 +37,20 @@ export const OverviewPage: React.FC = () => {
   const month = selectedDate.month() + 1;
   const year = selectedDate.year();
 
-  const { overviewData } = useMensualStats(month, year, refreshKey);
-  const { savingProjects = [] } = useSavingProjects(refreshKey);
+  const {
+    overviewData,
+    loading: overviewLoading,
+    error: overviewError,
+  } = useMensualStats(month, year, refreshKey);
+  const {
+    savingProjects = [],
+    loading: savingProjectsLoading,
+    error: savingProjectsError,
+  } = useSavingProjects(refreshKey);
+
+  // Si falla el resumen, las tarjetas muestran un guion en vez de importes a 0
+  const statValue = (value: number) => (overviewError ? '–' : roundTo2(value));
+  const statSuffix = overviewError ? undefined : '€';
 
   const income = overviewData?.stats?.income || 0;
   const expenses = overviewData?.stats?.expenses || 0;
@@ -112,14 +136,32 @@ export const OverviewPage: React.FC = () => {
         </Col>
       </Row>
 
+      {overviewError && (
+        <Alert
+          type="error"
+          showIcon
+          style={styles.alert}
+          title="No se pudo cargar el resumen del mes."
+        />
+      )}
+      {savingProjectsError && (
+        <Alert
+          type="error"
+          showIcon
+          style={styles.alert}
+          title="No se pudieron cargar los proyectos de ahorro."
+        />
+      )}
+
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} md={6}>
           <Card variant="borderless" hoverable>
             <Statistic
               title="Monthly Income"
-              value={roundTo2(income)}
+              value={statValue(income)}
+              loading={overviewLoading}
               prefix={<ArrowUpOutlined />}
-              suffix="€"
+              suffix={statSuffix}
               styles={{ content: styles.incomeValue }}
             />
           </Card>
@@ -128,9 +170,10 @@ export const OverviewPage: React.FC = () => {
           <Card variant="borderless" hoverable>
             <Statistic
               title="Total Expenses"
-              value={roundTo2(expenses)}
+              value={statValue(expenses)}
+              loading={overviewLoading}
               prefix={<ArrowDownOutlined />}
-              suffix="€"
+              suffix={statSuffix}
               styles={{ content: styles.expensesValue }}
             />
           </Card>
@@ -139,9 +182,10 @@ export const OverviewPage: React.FC = () => {
           <Card variant="borderless" hoverable>
             <Statistic
               title="Savings This Month"
-              value={roundTo2(savings)}
+              value={statValue(savings)}
+              loading={overviewLoading}
               prefix={<RocketOutlined />}
-              suffix="€"
+              suffix={statSuffix}
               styles={{ content: styles.savingsValue }}
             />
           </Card>
@@ -150,9 +194,10 @@ export const OverviewPage: React.FC = () => {
           <Card variant="borderless" hoverable>
             <Statistic
               title="Free Remainder"
-              value={roundTo2(monthlyRemainder)}
+              value={statValue(monthlyRemainder)}
+              loading={overviewLoading}
               prefix={<DollarOutlined />}
-              suffix="€"
+              suffix={statSuffix}
               styles={{ content: { color: monthlyRemainder >= 0 ? '#722ed1' : '#f5222d' } }}
             />
           </Card>
@@ -162,12 +207,16 @@ export const OverviewPage: React.FC = () => {
       <Row gutter={[16, 16]} style={styles.chartsRow}>
         <Col xs={24} lg={16}>
           <Card title="Monthly Balance (Evolution)" variant="borderless">
-            <Column {...evolutionConfig} height={300} />
+            <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
+              <Column {...evolutionConfig} height={300} />
+            </AsyncContent>
           </Card>
         </Col>
         <Col xs={24} lg={8}>
           <Card title="Expenses by Category" variant="borderless">
-            <Pie {...categoryConfig} height={300} />
+            <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
+              <Pie {...categoryConfig} height={300} />
+            </AsyncContent>
           </Card>
         </Col>
       </Row>
@@ -179,139 +228,146 @@ export const OverviewPage: React.FC = () => {
             variant="borderless"
             style={styles.fullHeight}
           >
-            <div style={styles.efficiencyBanner}>
-              <div style={styles.efficiencyHeader}>
-                <Text strong>
-                  <DashboardOutlined style={styles.dashboardIcon} /> Monthly Global Efficiency
-                </Text>
-                {globalPercent !== null && (
-                  <Text strong style={{ color: expenses > budget ? '#f5222d' : '#faad14' }}>
-                    {globalPercent}%
+            <AsyncContent loading={overviewLoading} error={overviewError} rows={6}>
+              <div style={styles.efficiencyBanner}>
+                <div style={styles.efficiencyHeader}>
+                  <Text strong>
+                    <DashboardOutlined style={styles.dashboardIcon} /> Monthly Global Efficiency
+                  </Text>
+                  {globalPercent !== null && (
+                    <Text strong style={{ color: expenses > budget ? '#f5222d' : '#faad14' }}>
+                      {globalPercent}%
+                    </Text>
+                  )}
+                </div>
+                {globalPercent !== null ? (
+                  <>
+                    <Progress
+                      percent={globalPercent}
+                      size="small"
+                      status={expenses > budget ? 'exception' : 'active'}
+                      strokeColor={expenses > budget ? '#f5222d' : '#faad14'}
+                    />
+                    <Text type="secondary" style={styles.microText}>
+                      Spent {formatAmount(expenses)}€ of a total budget of {formatAmount(budget)}€
+                    </Text>
+                  </>
+                ) : (
+                  <Text type="secondary" style={styles.microText}>
+                    Este mes no tiene presupuesto. Gastado: {formatAmount(expenses)}€
                   </Text>
                 )}
               </div>
-              {globalPercent !== null ? (
-                <>
-                  <Progress
-                    percent={globalPercent}
-                    size="small"
-                    status={expenses > budget ? 'exception' : 'active'}
-                    strokeColor={expenses > budget ? '#f5222d' : '#faad14'}
-                  />
-                  <Text type="secondary" style={styles.microText}>
-                    Spent {formatAmount(expenses)}€ of a total budget of {formatAmount(budget)}€
-                  </Text>
-                </>
-              ) : (
-                <Text type="secondary" style={styles.microText}>
-                  Este mes no tiene presupuesto. Gastado: {formatAmount(expenses)}€
-                </Text>
+
+              {budgetComparison.length === 0 && (
+                <div style={styles.emptyList}>
+                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                </div>
               )}
-            </div>
+              <ul style={styles.list}>
+                {budgetComparison.map((item, index) => {
+                  const actual = roundTo2(item.spentAmount);
+                  const planned = item.budgetAmount;
+                  const percent = budgetUsagePercent(actual, planned);
 
-            {budgetComparison.length === 0 && (
-              <div style={styles.emptyList}>
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
-              </div>
-            )}
-            <ul style={styles.list}>
-              {budgetComparison.map((item, index) => {
-                const actual = roundTo2(item.spentAmount);
-                const planned = item.budgetAmount;
-                const percent = budgetUsagePercent(actual, planned);
-
-                return (
-                  <li key={index} style={index > 0 ? styles.separatedListItem : styles.listItem}>
-                    <div style={styles.categoryRow}>
-                      <Text strong>{item.categoryName}</Text>
-                      {percent !== null ? (
-                        <Text>
-                          {formatAmount(actual)}€ /{' '}
-                          <Text type="secondary">{formatAmount(planned)}€</Text>
-                        </Text>
-                      ) : (
-                        <Text>
-                          {formatAmount(actual)}€ <Text type="secondary">· Sin presupuesto</Text>
-                        </Text>
+                  return (
+                    <li key={index} style={index > 0 ? styles.separatedListItem : styles.listItem}>
+                      <div style={styles.categoryRow}>
+                        <Text strong>{item.categoryName}</Text>
+                        {percent !== null ? (
+                          <Text>
+                            {formatAmount(actual)}€ /{' '}
+                            <Text type="secondary">{formatAmount(planned)}€</Text>
+                          </Text>
+                        ) : (
+                          <Text>
+                            {formatAmount(actual)}€ <Text type="secondary">· Sin presupuesto</Text>
+                          </Text>
+                        )}
+                      </div>
+                      {percent !== null && (
+                        <Progress
+                          percent={percent}
+                          size="small"
+                          strokeColor={actual > planned ? '#ff4d4f' : '#1890ff'}
+                        />
                       )}
-                    </div>
-                    {percent !== null && (
-                      <Progress
-                        percent={percent}
-                        size="small"
-                        strokeColor={actual > planned ? '#ff4d4f' : '#1890ff'}
-                      />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </AsyncContent>
           </Card>
         </Col>
 
         <Col xs={24} md={12}>
           <Card title="Savings Funds & Projects" variant="borderless" style={styles.fullHeight}>
-            <div style={styles.historicalSavingsBanner}>
-              <Statistic
-                title={
-                  <Text strong style={styles.historicalSavingsTitle}>
-                    Total Saved (Historical)
-                  </Text>
-                }
-                value={roundTo2(totalHistoricalSavings)}
-                prefix={<WalletOutlined style={styles.walletIcon} />}
-                suffix="€"
-                styles={{ content: styles.historicalSavingsValue }}
-              />
-            </div>
+            <AsyncContent loading={savingProjectsLoading} error={savingProjectsError} rows={6}>
+              <div style={styles.historicalSavingsBanner}>
+                <Statistic
+                  title={
+                    <Text strong style={styles.historicalSavingsTitle}>
+                      Total Saved (Historical)
+                    </Text>
+                  }
+                  value={roundTo2(totalHistoricalSavings)}
+                  prefix={<WalletOutlined style={styles.walletIcon} />}
+                  suffix="€"
+                  styles={{ content: styles.historicalSavingsValue }}
+                />
+              </div>
 
-            <Text type="secondary" strong style={styles.sectionTitle}>
-              Active Savings Buckets
-            </Text>
+              <Text type="secondary" strong style={styles.sectionTitle}>
+                Active Savings Buckets
+              </Text>
 
-            {activeSavingProjects.length === 0 && (
-              <div style={styles.emptyList}>No active savings projects with positive balance</div>
-            )}
-            <ul style={styles.list}>
-              {activeSavingProjects.map((proj, index) => {
-                const hasGoal = !!proj.goal;
-                const percent = hasGoal ? Math.round((proj.amount / proj.goal!) * 100) : 0;
+              {activeSavingProjects.length === 0 && (
+                <div style={styles.emptyList}>No active savings projects with positive balance</div>
+              )}
+              <ul style={styles.list}>
+                {activeSavingProjects.map((proj, index) => {
+                  const hasGoal = !!proj.goal;
+                  const percent = hasGoal ? Math.round((proj.amount / proj.goal!) * 100) : 0;
 
-                return (
-                  <li key={proj._id} style={index > 0 ? styles.separatedListItem : styles.listItem}>
-                    <div style={{ ...styles.projectRow, marginBottom: hasGoal ? 6 : 0 }}>
-                      <Space size={8}>
-                        <SafetyOutlined style={{ color: hasGoal ? '#52c41a' : '#1890ff' }} />
-                        <Text strong>{proj.name}</Text>
-                        {!hasGoal && (
-                          <Text type="secondary" style={styles.freeBadge}>
-                            No goal set
-                          </Text>
-                        )}
-                      </Space>
-                      <Text strong style={styles.projectAmount}>
-                        {formatAmount(proj.amount)}€
-                      </Text>
-                    </div>
-
-                    {hasGoal && (
-                      <div style={styles.goalProgressRow}>
-                        <Progress
-                          percent={percent}
-                          strokeColor="#52c41a"
-                          size="small"
-                          showInfo={false}
-                          style={styles.progressFlex}
-                        />
-                        <Text type="secondary" style={styles.goalText}>
-                          {percent}% of {formatAmount(proj.goal)}€
+                  return (
+                    <li
+                      key={proj._id}
+                      style={index > 0 ? styles.separatedListItem : styles.listItem}
+                    >
+                      <div style={{ ...styles.projectRow, marginBottom: hasGoal ? 6 : 0 }}>
+                        <Space size={8}>
+                          <SafetyOutlined style={{ color: hasGoal ? '#52c41a' : '#1890ff' }} />
+                          <Text strong>{proj.name}</Text>
+                          {!hasGoal && (
+                            <Text type="secondary" style={styles.freeBadge}>
+                              No goal set
+                            </Text>
+                          )}
+                        </Space>
+                        <Text strong style={styles.projectAmount}>
+                          {formatAmount(proj.amount)}€
                         </Text>
                       </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+
+                      {hasGoal && (
+                        <div style={styles.goalProgressRow}>
+                          <Progress
+                            percent={percent}
+                            strokeColor="#52c41a"
+                            size="small"
+                            showInfo={false}
+                            style={styles.progressFlex}
+                          />
+                          <Text type="secondary" style={styles.goalText}>
+                            {percent}% of {formatAmount(proj.goal)}€
+                          </Text>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </AsyncContent>
           </Card>
         </Col>
       </Row>
@@ -327,6 +383,9 @@ const styles = {
   },
   headerRow: {
     marginBottom: 24,
+  },
+  alert: {
+    marginBottom: 16,
   },
   title: {
     margin: 0,

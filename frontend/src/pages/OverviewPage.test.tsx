@@ -102,4 +102,65 @@ describe('OverviewPage', () => {
     expect(comida).toHaveTextContent('31€ / 50€');
     expect(comida.querySelector('[role="progressbar"]')).not.toBeNull();
   });
+
+  describe('estados de carga y error', () => {
+    const savingProjects = [{ _id: 'p1', name: 'Viaje', amount: 300, goal: 1000 }] as never;
+
+    beforeEach(() => vi.mocked(Column).mockClear());
+
+    it('muestra esqueletos y ningún importe mientras carga', () => {
+      vi.mocked(useMensualStats).mockReturnValue({ overviewData, loading: true, error: null });
+      vi.mocked(useSavingProjects).mockReturnValue({
+        savingProjects: [],
+        loading: true,
+        error: null,
+      });
+
+      const { container } = render(<OverviewPage />);
+
+      expect(container.querySelector('.ant-skeleton')).not.toBeNull();
+      expect(screen.queryByText(/€/)).not.toBeInTheDocument();
+      expect(screen.queryByText('0')).not.toBeInTheDocument();
+      expect(screen.queryByText(/presupuesto/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
+      expect(Column).not.toHaveBeenCalled();
+      expect(Pie).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('avisa si falla el resumen y sigue mostrando los proyectos de ahorro', () => {
+      vi.mocked(useMensualStats).mockReturnValue({
+        overviewData,
+        loading: false,
+        error: new Error('boom'),
+      });
+      vi.mocked(useSavingProjects).mockReturnValue({ savingProjects, loading: false, error: null });
+
+      render(<OverviewPage />);
+
+      expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar el resumen del mes.');
+      expect(screen.queryByText('0')).not.toBeInTheDocument();
+      expect(screen.getAllByText('–')).toHaveLength(4);
+      expect(Column).not.toHaveBeenCalled();
+      expect(screen.getByText('Viaje')).toBeInTheDocument();
+    });
+
+    it('avisa si fallan los proyectos de ahorro y sigue mostrando el resumen', () => {
+      vi.mocked(useSavingProjects).mockReturnValue({
+        savingProjects: [],
+        loading: false,
+        error: new Error('boom'),
+      });
+
+      render(<OverviewPage />);
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'No se pudieron cargar los proyectos de ahorro.'
+      );
+      expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Total Saved (Historical)')).not.toBeInTheDocument();
+      expect(Column).toHaveBeenCalled();
+      expect(screen.getByText('Spent 31€ of a total budget of 100€')).toBeInTheDocument();
+    });
+  });
 });
