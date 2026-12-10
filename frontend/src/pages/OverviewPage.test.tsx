@@ -223,9 +223,7 @@ describe('OverviewPage', () => {
     it('muestra el ahorro neto (ahorro menos gasto desde ahorros)', () => {
       render(<OverviewPage />);
 
-      expect(cardOf('Savings This Month')).toHaveTextContent(
-        'Net (after spending from savings): -600€'
-      );
+      expect(cardOf('Savings This Month')).toHaveTextContent('Net: -600€');
     });
 
     it('el remanente resta lo apartado para gastos pero no el gasto desde ahorros', () => {

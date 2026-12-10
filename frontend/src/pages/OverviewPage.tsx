@@ -159,7 +159,7 @@ export const OverviewPage: React.FC = () => {
       )}
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} md={8} xl={4}>
+        <Col xs={24} sm={12} lg={8} xxl={4}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Monthly Income"
@@ -171,7 +171,7 @@ export const OverviewPage: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} xl={4}>
+        <Col xs={24} sm={12} lg={8} xxl={4}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Total Expenses"
@@ -183,7 +183,7 @@ export const OverviewPage: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} xl={4}>
+        <Col xs={24} sm={12} lg={8} xxl={4}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title={
@@ -199,7 +199,7 @@ export const OverviewPage: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} xl={4}>
+        <Col xs={24} sm={12} lg={8} xxl={4}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Savings This Month"
@@ -210,18 +210,20 @@ export const OverviewPage: React.FC = () => {
               styles={{ content: styles.savingsValue }}
             />
             {!overviewLoading && !overviewError && (
-              <Text type="secondary" style={styles.microText}>
-                Net (after spending from savings):{' '}
-                <Text
-                  style={{ ...styles.microText, color: netSavings < 0 ? '#f5222d' : undefined }}
-                >
-                  {formatAmount(netSavings)}€
+              <Tooltip title="Savings this month minus spent from savings">
+                <Text type="secondary" style={styles.microText}>
+                  Net:{' '}
+                  <Text
+                    style={{ ...styles.microText, color: netSavings < 0 ? '#f5222d' : undefined }}
+                  >
+                    {formatAmount(netSavings)}€
+                  </Text>
                 </Text>
-              </Text>
+              </Tooltip>
             )}
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} xl={4}>
+        <Col xs={24} sm={12} lg={8} xxl={4}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title={
@@ -248,7 +250,7 @@ export const OverviewPage: React.FC = () => {
             )}
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={8} xl={4}>
+        <Col xs={24} sm={12} lg={8} xxl={4}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title={

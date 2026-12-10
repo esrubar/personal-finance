@@ -119,6 +119,8 @@ export const SavingProjectsPage: React.FC = () => {
       title: 'Plan Name',
       dataIndex: 'name',
       key: 'name',
+      // Sin ancho mínimo, las columnas fijas aprietan el nombre hasta partir palabras
+      onCell: () => ({ style: { minWidth: 160 } }),
       render: (text) => <Text style={styles.projectName}>{text}</Text>,
     },
     {
@@ -164,7 +166,7 @@ export const SavingProjectsPage: React.FC = () => {
     {
       title: 'Progress',
       key: 'progress',
-      width: 260,
+      width: 220,
       render: (_, record) => {
         // Un fondo para gastos no tiene meta: se va llenando y vaciando
         if (isProvision(record))
