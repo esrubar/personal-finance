@@ -20,3 +20,10 @@ export const BUDGET_COLORS = {
   over: '#f5222d',
   noBudget: '#bfbfbf',
 } as const;
+
+// Variación frente al mes anterior: buena, mala o sin cambio
+export const CHANGE_COLORS = {
+  good: '#52c41a',
+  bad: '#f5222d',
+  neutral: 'rgba(0, 0, 0, 0.45)',
+} as const;

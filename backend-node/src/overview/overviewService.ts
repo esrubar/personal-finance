@@ -5,7 +5,13 @@ import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
-import { getFullYear, getMonthRange, monthNames, serverTimeZone } from '../utils/dateUtils';
+import {
+  getFullYear,
+  getMonthRange,
+  monthNames,
+  previousMonth,
+  serverTimeZone,
+} from '../utils/dateUtils';
 import { excludeProjectExpenses } from '../utils/queryHelper';
 import {
   AggregatedData,
@@ -14,6 +20,7 @@ import {
   MensualExpenseCompare,
   MonthlyComparisonResponse,
   MonthlyContributions,
+  MonthTotals,
   OverviewParams,
   SpentFromSavingsLine,
 } from './overview';
@@ -499,4 +506,23 @@ const mergeCategoryData = (
   });
 
   return Array.from(resultMap.values());
+};
+
+/**
+ * Ingresos, gastos y aportaciones del mes anterior al indicado (en enero, diciembre del año
+ * anterior), con los mismos criterios que las tarjetas del mes.
+ */
+export const getPreviousMonthTotals = async (
+  overviewParams: OverviewParams,
+): Promise<MonthTotals> => {
+  const params = {
+    ...overviewParams,
+    ...previousMonth(overviewParams.month, overviewParams.year),
+  };
+  const [income, expenses, contributions] = await Promise.all([
+    getTotalMonthlyIncome(params),
+    getTotalMonthlyExpense(params),
+    getMonthlyContributions(params),
+  ]);
+  return { income, expenses, ...contributions };
 };
