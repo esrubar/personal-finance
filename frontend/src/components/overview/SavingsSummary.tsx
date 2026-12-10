@@ -41,13 +41,13 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
   const activeSavingProjects = savingsOnlyProjects.filter((proj) => proj.amount > 0);
 
   return (
-    <Card title="Savings Funds & Projects" variant="borderless" style={styles.fullHeight}>
+    <Card title="Ahorros y fondos" variant="borderless" style={styles.fullHeight}>
       <AsyncContent loading={loading} error={error} rows={6}>
         <div style={styles.historicalSavingsBanner}>
           <Statistic
             title={
               <Text strong style={styles.historicalSavingsTitle}>
-                Total Saved (Historical)
+                Total ahorrado
               </Text>
             }
             value={roundTo2(totalHistoricalSavings)}
@@ -59,11 +59,11 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
         </div>
 
         <Text type="secondary" strong style={styles.sectionTitle}>
-          Active Savings Buckets
+          Proyectos de ahorro activos
         </Text>
 
         {activeSavingProjects.length === 0 && (
-          <div style={styles.emptyList}>No active savings projects with positive balance</div>
+          <div style={styles.emptyList}>No hay proyectos de ahorro con saldo positivo</div>
         )}
         <ul style={styles.list}>
           {activeSavingProjects.map((proj, index) => {
@@ -80,7 +80,7 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
                     <Text strong>{proj.name}</Text>
                     {!hasGoal && (
                       <Text type="secondary" style={styles.freeBadge}>
-                        No goal set
+                        Sin objetivo
                       </Text>
                     )}
                   </Space>
@@ -99,7 +99,7 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
                       style={styles.progressFlex}
                     />
                     <Text type="secondary" style={styles.goalText}>
-                      {percent}% of {formatAmount(proj.goal)}€
+                      {percent}% de {formatAmount(proj.goal)}€
                     </Text>
                   </div>
                 )}
@@ -111,7 +111,7 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
         {billsFunds.length > 0 && (
           <>
             <Text type="secondary" strong style={styles.billsFundsTitle}>
-              Bills Funds
+              Fondos para gastos
             </Text>
             <ul style={styles.list}>
               {billsFunds.map((fund, index) => (

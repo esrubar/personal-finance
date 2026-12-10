@@ -33,7 +33,7 @@ const MonthChangeText: React.FC<{
 
 interface OverviewStatCardsProps {
   stats: Stats;
-  // Cifras del mes anterior y su nombre corto ("Nov")
+  // Cifras del mes anterior y su nombre ("noviembre")
   previousStats: MonthTotals;
   previousLabel: string;
   spentFromSavingsDetail: SpentFromSavingsLine[];
@@ -66,7 +66,7 @@ export const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
       <Col xs={24} sm={12} xl={6}>
         <Card variant="borderless" hoverable style={styles.fullHeight}>
           <Statistic
-            title="Monthly Income"
+            title="Ingresos del mes"
             value={statValue(income)}
             loading={loading}
             prefix={<ArrowUpOutlined />}
@@ -87,8 +87,8 @@ export const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
         <Card variant="borderless" hoverable style={styles.fullHeight}>
           <Statistic
             title={
-              <Tooltip title="Expenses + money set aside for bills">
-                <span>Total Spending</span>
+              <Tooltip title="Gastos + lo apartado para facturas">
+                <span>Gasto total</span>
               </Tooltip>
             }
             value={statValue(totalSpending)}
@@ -106,11 +106,11 @@ export const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
                 previousLabel={previousLabel}
               />
               <Text type="secondary" style={styles.microText}>
-                Expenses: {formatAmount(expenses)}€
+                Gastos: {formatAmount(expenses)}€
               </Text>
-              <Tooltip title="Contributions to bills funds: money set aside for bills, not savings">
+              <Tooltip title="Aportaciones a fondos para gastos: dinero apartado para facturas, no es ahorro">
                 <Text type="secondary" style={styles.microText}>
-                  Set aside for bills: {formatAmount(provisions)}€
+                  Apartado para facturas: {formatAmount(provisions)}€
                 </Text>
               </Tooltip>
             </div>
@@ -120,7 +120,7 @@ export const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
       <Col xs={24} sm={12} xl={6}>
         <Card variant="borderless" hoverable style={styles.fullHeight}>
           <Statistic
-            title="Savings This Month"
+            title="Ahorro del mes"
             value={statValue(savings)}
             loading={loading}
             prefix={<RocketOutlined />}
@@ -142,8 +142,8 @@ export const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
               title={
                 <>
                   <div>
-                    Paid from savings projects: not from this month&apos;s income, so it
-                    doesn&apos;t reduce the free remainder
+                    Pagado desde proyectos de ahorro: no sale de los ingresos del mes, así que no
+                    reduce el remanente libre
                   </div>
                   <ul style={styles.detailList}>
                     {spentFromSavingsDetail.map((line) => (
@@ -156,7 +156,7 @@ export const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
               }
             >
               <Text type="secondary" style={styles.microText}>
-                Spent from savings: {formatAmount(spentFromSavings)}€
+                Gastado de ahorros: {formatAmount(spentFromSavings)}€
               </Text>
             </Tooltip>
           )}
@@ -166,8 +166,8 @@ export const OverviewStatCards: React.FC<OverviewStatCardsProps> = ({
         <Card variant="borderless" hoverable style={styles.fullHeight}>
           <Statistic
             title={
-              <Tooltip title="Income − total spending − savings">
-                <span>Free Remainder</span>
+              <Tooltip title="Ingresos − gasto total − ahorro">
+                <span>Remanente libre</span>
               </Tooltip>
             }
             value={statValue(monthlyRemainder)}
