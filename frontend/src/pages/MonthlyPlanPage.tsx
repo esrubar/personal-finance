@@ -24,6 +24,7 @@ import { useMonthPlan, usePreviousPlanning, useSaveMonthPlan } from '../hooks/us
 import { useMensualStats } from '../hooks/useOverview.ts';
 import type { MonthPlanLine } from '../models/monthlyPlan';
 import { roundTo2 } from '../utils/numberUtils';
+import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
 
 const { Title } = Typography;
 
@@ -69,8 +70,10 @@ export const MonthlyPlanPage = () => {
   const { overviewData } = useMensualStats(month, year, planRefreshKey);
 
   // Cifras reales del mes, como en Overview
-  const { income, expenses, savings } = overviewData.stats;
-  const freeRemainder = income - expenses - savings;
+  const { income, expenses, savings, provisions } = overviewData.stats;
+  // Lo apartado en fondos para gastos sale del sueldo como un gasto más
+  const freeRemainder = income - expenses - provisions - savings;
+  const provisionIds = new Set(savingProjects.filter(isProvision).map((p) => p._id));
 
   // El importe base del plan son los ingresos reales del mes, salvo que se haya cambiado a mano
   const period = `${month}/${year}`;
@@ -136,9 +139,13 @@ export const MonthlyPlanPage = () => {
       title: 'Type',
       dataIndex: 'type',
       width: 120,
-      render: (type: string) => (
-        <Tag color={type === 'expense' ? 'volcano' : 'green'}>{type.toUpperCase()}</Tag>
-      ),
+      render: (type: PlanItemType, record: PlanItem) => {
+        if (type === 'expense') return <Tag color="volcano">EXPENSE</Tag>;
+        // Una aportación a un fondo para gastos no es ahorro
+        if (provisionIds.has(record.targetId))
+          return <Tag color="purple">{savingProjectKindLabels.provision.toUpperCase()}</Tag>;
+        return <Tag color="green">SAVING</Tag>;
+      },
     },
     {
       title: 'Category / Project',
@@ -151,10 +158,16 @@ export const MonthlyPlanPage = () => {
           placeholder="Select..."
           value={record.targetId || undefined}
           onChange={(val) => updateItem(record.key, 'targetId', val)}
-          options={(record.type === 'expense' ? categories : savingProjects)?.map((target) => ({
-            value: target._id,
-            label: target.name,
-          }))}
+          options={
+            record.type === 'expense'
+              ? categories?.map((c) => ({ value: c._id, label: c.name }))
+              : savingProjects?.map((p) => ({
+                  value: p._id,
+                  label: isProvision(p)
+                    ? `${p.name} (${savingProjectKindLabels.provision})`
+                    : p.name,
+                }))
+          }
         />
       ),
     },
@@ -251,6 +264,7 @@ export const MonthlyPlanPage = () => {
         {[
           { title: 'Income This Month', value: income, color: '#52c41a' },
           { title: 'Spent This Month', value: expenses, color: '#ff4d4f' },
+          { title: 'Set Aside for Bills', value: provisions, color: '#fa8c16' },
           { title: 'Saved This Month', value: savings, color: '#1890ff' },
           {
             title: 'Free To Spend Or Save',
@@ -258,7 +272,7 @@ export const MonthlyPlanPage = () => {
             color: freeRemainder >= 0 ? '#722ed1' : '#f5222d',
           },
         ].map(({ title, value, color }) => (
-          <Col key={title} xs={12} md={6}>
+          <Col key={title} xs={12} md={8} xl={{ flex: '20%' }}>
             <Card variant="borderless">
               <Statistic
                 title={title}

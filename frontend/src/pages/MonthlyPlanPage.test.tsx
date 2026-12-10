@@ -26,7 +26,16 @@ const SAVED_PLAN: MonthPlanLine[] = [
 ];
 
 // Cifras reales del mes: disponible = 900 - 300 - 100 = 500
-const STATS = { stats: { income: 900, expenses: 300, savings: 100, budget: 0 } } as OverviewData;
+const STATS = {
+  stats: {
+    income: 900,
+    expenses: 300,
+    savings: 100,
+    provisions: 50,
+    spentFromSavings: 0,
+    budget: 0,
+  },
+} as OverviewData;
 
 /** Texto de la cifra de una tarjeta `Statistic`, buscada por su título. */
 const statistic = (title: string) =>
@@ -187,8 +196,10 @@ describe('MonthlyPlanPage', () => {
     expect(useMensualStats).toHaveBeenCalledWith(currentMonth, currentYear, 0);
     expect(statistic('Income This Month')).toBe('900€');
     expect(statistic('Spent This Month')).toBe('300€');
+    expect(statistic('Set Aside for Bills')).toBe('50€');
     expect(statistic('Saved This Month')).toBe('100€');
-    expect(statistic('Free To Spend Or Save')).toBe('500€');
+    // 900 - 300 - 50 - 100
+    expect(statistic('Free To Spend Or Save')).toBe('450€');
     expect(screen.getByLabelText('Salary')).toHaveValue('900');
     expect(statistic('Available Balance')).toBe('900€');
   });
@@ -205,7 +216,14 @@ describe('MonthlyPlanPage', () => {
   it('Salary se puede cambiar a mano y al cambiar de mes vuelve a los ingresos de ese mes', () => {
     const otherMonth = currentMonth === 12 ? 11 : currentMonth + 1;
     const otherStats = {
-      stats: { income: 700, expenses: 0, savings: 0, budget: 0 },
+      stats: {
+        income: 700,
+        expenses: 0,
+        savings: 0,
+        provisions: 0,
+        spentFromSavings: 0,
+        budget: 0,
+      },
     } as OverviewData;
     vi.mocked(useMensualStats).mockImplementation((month: number) => ({
       overviewData: month === otherMonth ? otherStats : STATS,
@@ -226,5 +244,29 @@ describe('MonthlyPlanPage', () => {
 
     await waitFor(() => expect(success).toHaveBeenCalled());
     expect(useMensualStats).toHaveBeenLastCalledWith(currentMonth, currentYear, 1);
+  });
+
+  it('marca como fondo para gastos las aportaciones a un proyecto de tipo provision', () => {
+    vi.mocked(useSavingProjects).mockReturnValue({
+      savingProjects: [
+        { _id: 'p1', name: 'Japón', kind: 'saving' },
+        { _id: 'p2', name: 'Fijos piso', kind: 'provision' },
+      ],
+      ...idle,
+    } as unknown as ReturnType<typeof useSavingProjects>);
+    mockMonthPlans({
+      [currentMonth]: [
+        { projectId: 'p1', amount: 100 },
+        { projectId: 'p2', amount: 200 },
+      ],
+    });
+
+    render(<MonthlyPlanPage />);
+
+    const tags = [...document.querySelectorAll('tr.ant-table-row .ant-tag')].map(
+      (tag) => tag.textContent
+    );
+    expect(tags).toEqual(['SAVING', 'BILLS FUND']);
+    expect(screen.getByText('Fijos piso (Bills fund)')).toBeInTheDocument();
   });
 });
