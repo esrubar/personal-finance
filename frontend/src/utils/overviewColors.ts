@@ -13,9 +13,10 @@ export const OVERVIEW_COLORS = {
   negative: '#f5222d',
 } as const;
 
-// Estado del gasto frente al presupuesto
+// Color de cada estado del gasto frente al presupuesto (ver `budgetStatus`)
 export const BUDGET_COLORS = {
-  withinBudget: '#1677ff',
+  within: '#52c41a',
   warning: '#faad14',
-  overBudget: '#f5222d',
+  over: '#f5222d',
+  noBudget: '#bfbfbf',
 } as const;

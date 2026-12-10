@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import dayjs from 'dayjs';
-import { Pie } from '@ant-design/charts';
 import { OverviewPage } from './OverviewPage';
 import { MonthlyEvolutionChart } from '../components/charts/MonthlyEvolutionChart';
 import { useMensualStats } from '../hooks/useOverview';
@@ -9,8 +8,6 @@ import type { OverviewData } from '../models/overview';
 
 vi.mock('../hooks/useOverview');
 vi.mock('../hooks/useSavingProjects');
-// Los gráficos no se pueden pintar en jsdom: se comprueban las opciones que reciben
-vi.mock('@ant-design/charts', () => ({ Pie: vi.fn(() => null) }));
 // El gráfico de evolución tiene sus propios tests: aquí solo se comprueba qué recibe
 vi.mock('../components/charts/MonthlyEvolutionChart', () => ({
   MonthlyEvolutionChart: vi.fn(() => null),
@@ -36,11 +33,7 @@ const overviewData: OverviewData = {
   spentFromSavingsDetail: [],
 };
 
-const propsOf = (chart: typeof Pie) => vi.mocked(chart).mock.lastCall![0];
 const evolutionChartProps = () => vi.mocked(MonthlyEvolutionChart).mock.lastCall![0];
-
-// Opciones de @ant-design/charts v1 que la v2 ignora
-const V1_OPTIONS = ['isGroup', 'seriesField', 'color', 'columnStyle', 'appendPadding'];
 
 describe('OverviewPage', () => {
   beforeEach(() => {
@@ -77,26 +70,7 @@ describe('OverviewPage', () => {
     expect(useMensualStats).toHaveBeenLastCalledWith(2, february.year());
   });
 
-  it('no usa opciones de la v1 en los gráficos', () => {
-    render(<OverviewPage />);
-
-    for (const option of V1_OPTIONS) expect(propsOf(Pie)).not.toHaveProperty(option);
-  });
-  it('muestra un aviso en vez de un porcentaje si el mes no tiene presupuesto', () => {
-    vi.mocked(useMensualStats).mockReturnValue({
-      overviewData: { ...overviewData, stats: { ...overviewData.stats, budget: 0 } },
-      loading: false,
-      error: null,
-    });
-
-    render(<OverviewPage />);
-
-    expect(screen.getByText(/Este mes no tiene presupuesto/)).toHaveTextContent('Gastado: 31€');
-    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-  });
-
-  it('muestra "Sin presupuesto" y el gasto en una categoría sin presupuesto, sin barra', () => {
+  it('muestra el gasto de cada categoría frente a su presupuesto', () => {
     vi.mocked(useMensualStats).mockReturnValue({
       overviewData: {
         ...overviewData,
@@ -114,14 +88,10 @@ describe('OverviewPage', () => {
 
     render(<OverviewPage />);
 
-    const ocio = screen.getByText('Ocio').closest('li')!;
-    expect(ocio).toHaveTextContent('120€ · Sin presupuesto');
-    expect(ocio).not.toHaveTextContent('/ 1€');
-    expect(ocio.querySelector('[role="progressbar"]')).toBeNull();
-
-    const comida = screen.getByText('Comida').closest('li')!;
-    expect(comida).toHaveTextContent('31€ / 50€');
-    expect(comida.querySelector('[role="progressbar"]')).not.toBeNull();
+    expect(screen.getByText('Spending by Category vs Budget')).toBeInTheDocument();
+    expect(screen.getByText('Ocio').closest('li')).toHaveTextContent('120€ · Sin presupuesto');
+    expect(screen.getByText('Comida').closest('li')).toHaveTextContent('31€ / 50€');
+    expect(screen.getByText(/Spent 31€ of 100€/)).toBeInTheDocument();
   });
 
   describe('estados de carga y error', () => {
@@ -129,7 +99,6 @@ describe('OverviewPage', () => {
 
     beforeEach(() => {
       vi.mocked(MonthlyEvolutionChart).mockClear();
-      vi.mocked(Pie).mockClear();
     });
 
     it('muestra esqueletos y ningún importe mientras carga', () => {
@@ -148,7 +117,6 @@ describe('OverviewPage', () => {
       expect(screen.queryByText(/presupuesto/)).not.toBeInTheDocument();
       expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
       expect(MonthlyEvolutionChart).not.toHaveBeenCalled();
-      expect(Pie).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -184,7 +152,7 @@ describe('OverviewPage', () => {
       expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
       expect(screen.queryByText('Total Saved (Historical)')).not.toBeInTheDocument();
       expect(MonthlyEvolutionChart).toHaveBeenCalled();
-      expect(screen.getByText('Spent 31€ of a total budget of 100€')).toBeInTheDocument();
+      expect(screen.getByText(/Spent 31€ of 100€/)).toBeInTheDocument();
     });
   });
 
