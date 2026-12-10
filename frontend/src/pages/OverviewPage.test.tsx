@@ -52,7 +52,7 @@ describe('OverviewPage', () => {
     });
   });
 
-  it('pasa al gráfico de evolución los datos del año y el mes seleccionados', () => {
+  it('pasa al gráfico de evolución los datos del año, el mes seleccionado y su alto', () => {
     render(<OverviewPage />);
 
     const today = dayjs();
@@ -60,6 +60,7 @@ describe('OverviewPage', () => {
       evolution: overviewData.evolution,
       year: today.year(),
       selectedMonth: today.month() + 1,
+      height: 340,
     });
   });
 

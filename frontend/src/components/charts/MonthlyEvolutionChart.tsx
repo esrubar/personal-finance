@@ -13,7 +13,7 @@ import {
 import { OVERVIEW_COLORS } from '../../utils/overviewColors';
 
 // Opacidad de las barras de los meses que no están seleccionados
-const DIMMED_OPACITY = 0.35;
+const DIMMED_OPACITY = 0.55;
 interface MonthlyEvolutionChartProps {
   evolution: Evolution[];
   year: number;

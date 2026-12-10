@@ -13,6 +13,9 @@ import { SavingsSummary } from '../components/overview/SavingsSummary';
 
 const { Title, Text } = Typography;
 
+// Alto del gráfico de evolución: ocupa todo el ancho de la página
+const EVOLUTION_CHART_HEIGHT = 340;
+
 export const OverviewPage: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
 
@@ -83,39 +86,37 @@ export const OverviewPage: React.FC = () => {
         error={overviewError}
       />
 
-      <Row gutter={[16, 16]} style={styles.sectionRow}>
-        <Col xs={24} lg={16}>
-          <Card title="Monthly Evolution" variant="borderless">
-            <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
-              <MonthlyEvolutionChart
-                evolution={overviewData.evolution ?? []}
-                year={year}
-                selectedMonth={month}
-                onSelectMonth={(m) => setSelectedDate(selectedDate.month(m - 1))}
-              />
-            </AsyncContent>
-          </Card>
-        </Col>
-        <Col xs={24} lg={8}>
-          <CategoryExpensesChart
-            spentByNames={overviewData.monthlyComparison.spentByNames ?? []}
-            loading={overviewLoading}
-            error={overviewError}
+      <Card title="Monthly Evolution" variant="borderless" style={styles.sectionRow}>
+        <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
+          <MonthlyEvolutionChart
+            evolution={overviewData.evolution ?? []}
+            year={year}
+            selectedMonth={month}
+            onSelectMonth={(m) => setSelectedDate(selectedDate.month(m - 1))}
+            height={EVOLUTION_CHART_HEIGHT}
           />
-        </Col>
-      </Row>
+        </AsyncContent>
+      </Card>
 
       <Row gutter={[16, 16]} style={styles.sectionRow}>
-        <Col xs={24} md={12}>
-          <BudgetControl
-            expenses={overviewData.stats.expenses}
-            budget={overviewData.stats.budget}
-            comparison={overviewData.monthlyComparison.comparison ?? []}
-            loading={overviewLoading}
-            error={overviewError}
-          />
+        {/* Gasto del mes: el donut y el presupuesto se unirán en un único gráfico */}
+        <Col xs={24} lg={14}>
+          <Space orientation="vertical" size={16} style={styles.fullWidth}>
+            <BudgetControl
+              expenses={overviewData.stats.expenses}
+              budget={overviewData.stats.budget}
+              comparison={overviewData.monthlyComparison.comparison ?? []}
+              loading={overviewLoading}
+              error={overviewError}
+            />
+            <CategoryExpensesChart
+              spentByNames={overviewData.monthlyComparison.spentByNames ?? []}
+              loading={overviewLoading}
+              error={overviewError}
+            />
+          </Space>
         </Col>
-        <Col xs={24} md={12}>
+        <Col xs={24} lg={10}>
           <SavingsSummary
             savingProjects={savingProjects}
             loading={savingProjectsLoading}
@@ -150,5 +151,8 @@ const styles = {
   },
   sectionRow: {
     marginTop: 24,
+  },
+  fullWidth: {
+    width: '100%',
   },
 };
