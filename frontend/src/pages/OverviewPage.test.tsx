@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
-import { Column, Pie } from '@ant-design/charts';
+import { act, render, screen } from '@testing-library/react';
+import dayjs from 'dayjs';
+import { Pie } from '@ant-design/charts';
 import { OverviewPage } from './OverviewPage';
+import { MonthlyEvolutionChart } from '../components/charts/MonthlyEvolutionChart';
 import { useMensualStats } from '../hooks/useOverview';
 import { useSavingProjects } from '../hooks/useSavingProjects';
 import type { OverviewData } from '../models/overview';
@@ -8,7 +10,11 @@ import type { OverviewData } from '../models/overview';
 vi.mock('../hooks/useOverview');
 vi.mock('../hooks/useSavingProjects');
 // Los gráficos no se pueden pintar en jsdom: se comprueban las opciones que reciben
-vi.mock('@ant-design/charts', () => ({ Column: vi.fn(() => null), Pie: vi.fn(() => null) }));
+vi.mock('@ant-design/charts', () => ({ Pie: vi.fn(() => null) }));
+// El gráfico de evolución tiene sus propios tests: aquí solo se comprueba qué recibe
+vi.mock('../components/charts/MonthlyEvolutionChart', () => ({
+  MonthlyEvolutionChart: vi.fn(() => null),
+}));
 
 const overviewData: OverviewData = {
   stats: { income: 1500, expenses: 31, savings: 0, budget: 100 },
@@ -22,7 +28,8 @@ const overviewData: OverviewData = {
   },
 };
 
-const propsOf = (chart: typeof Column | typeof Pie) => vi.mocked(chart).mock.lastCall![0];
+const propsOf = (chart: typeof Pie) => vi.mocked(chart).mock.lastCall![0];
+const evolutionChartProps = () => vi.mocked(MonthlyEvolutionChart).mock.lastCall![0];
 
 // Opciones de @ant-design/charts v1 que la v2 ignora
 const V1_OPTIONS = ['isGroup', 'seriesField', 'color', 'columnStyle', 'appendPadding'];
@@ -37,29 +44,34 @@ describe('OverviewPage', () => {
     });
   });
 
-  it('agrupa ingresos y gastos en el gráfico de evolución con un color fijo por tipo', () => {
+  it('pasa al gráfico de evolución los datos del año y el mes seleccionados', () => {
     render(<OverviewPage />);
 
-    const props = propsOf(Column);
-    expect(props).toMatchObject({
-      xField: 'month',
-      yField: 'value',
-      colorField: 'type',
-      group: true,
-      scale: { color: { domain: ['income', 'expense'], range: ['#52c41a', '#ff4d4f'] } },
+    const today = dayjs();
+    expect(evolutionChartProps()).toMatchObject({
+      evolution: overviewData.evolution,
+      year: today.year(),
+      selectedMonth: today.month() + 1,
     });
-    expect(props.data).toEqual([
-      { month: 'Nov', type: 'expense', value: 20.46 },
-      { month: 'Nov', type: 'income', value: 1500 },
-    ]);
+  });
+
+  it('cambia la página al mes en el que se hace clic en el gráfico de evolución', () => {
+    render(<OverviewPage />);
+
+    act(() => evolutionChartProps().onSelectMonth(2));
+
+    const february = dayjs().month(1);
+    expect(
+      screen.getByText(`Viewing data for ${february.format('MMMM YYYY')}`)
+    ).toBeInTheDocument();
+    expect(evolutionChartProps().selectedMonth).toBe(2);
+    expect(useMensualStats).toHaveBeenLastCalledWith(2, february.year(), expect.anything());
   });
 
   it('no usa opciones de la v1 en los gráficos', () => {
     render(<OverviewPage />);
 
-    for (const chart of [Column, Pie]) {
-      for (const option of V1_OPTIONS) expect(propsOf(chart)).not.toHaveProperty(option);
-    }
+    for (const option of V1_OPTIONS) expect(propsOf(Pie)).not.toHaveProperty(option);
   });
   it('muestra un aviso en vez de un porcentaje si el mes no tiene presupuesto', () => {
     vi.mocked(useMensualStats).mockReturnValue({
@@ -106,7 +118,10 @@ describe('OverviewPage', () => {
   describe('estados de carga y error', () => {
     const savingProjects = [{ _id: 'p1', name: 'Viaje', amount: 300, goal: 1000 }] as never;
 
-    beforeEach(() => vi.mocked(Column).mockClear());
+    beforeEach(() => {
+      vi.mocked(MonthlyEvolutionChart).mockClear();
+      vi.mocked(Pie).mockClear();
+    });
 
     it('muestra esqueletos y ningún importe mientras carga', () => {
       vi.mocked(useMensualStats).mockReturnValue({ overviewData, loading: true, error: null });
@@ -123,7 +138,7 @@ describe('OverviewPage', () => {
       expect(screen.queryByText('0')).not.toBeInTheDocument();
       expect(screen.queryByText(/presupuesto/)).not.toBeInTheDocument();
       expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
-      expect(Column).not.toHaveBeenCalled();
+      expect(MonthlyEvolutionChart).not.toHaveBeenCalled();
       expect(Pie).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
@@ -141,7 +156,7 @@ describe('OverviewPage', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar el resumen del mes.');
       expect(screen.queryByText('0')).not.toBeInTheDocument();
       expect(screen.getAllByText('–')).toHaveLength(4);
-      expect(Column).not.toHaveBeenCalled();
+      expect(MonthlyEvolutionChart).not.toHaveBeenCalled();
       expect(screen.getByText('Viaje')).toBeInTheDocument();
     });
 
@@ -159,7 +174,7 @@ describe('OverviewPage', () => {
       );
       expect(screen.queryByText(/No active savings projects/)).not.toBeInTheDocument();
       expect(screen.queryByText('Total Saved (Historical)')).not.toBeInTheDocument();
-      expect(Column).toHaveBeenCalled();
+      expect(MonthlyEvolutionChart).toHaveBeenCalled();
       expect(screen.getByText('Spent 31€ of a total budget of 100€')).toBeInTheDocument();
     });
   });

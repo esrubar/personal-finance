@@ -21,10 +21,11 @@ import {
   DollarOutlined,
   DashboardOutlined,
 } from '@ant-design/icons';
-import { Column, Pie } from '@ant-design/charts';
+import { Pie } from '@ant-design/charts';
 import dayjs, { Dayjs } from 'dayjs';
 import { useMensualStats } from '../hooks/useOverview.ts';
 import { useSavingProjects } from '../hooks/useSavingProjects.ts';
+import { MonthlyEvolutionChart } from '../components/charts/MonthlyEvolutionChart';
 import { budgetUsagePercent, formatAmount, roundTo2 } from '../utils/numberUtils';
 import { AsyncContent } from '../components/AsyncContent';
 
@@ -63,20 +64,6 @@ export const OverviewPage: React.FC = () => {
   const activeSavingProjects = savingProjects.filter((proj) => proj.amount > 0);
 
   const budgetComparison = overviewData.monthlyComparison.comparison ?? [];
-
-  const evolutionConfig = {
-    data: (overviewData.evolution ?? []).map((d: { value: number }) => ({
-      ...d,
-      value: roundTo2(d.value),
-    })),
-    xField: 'month',
-    yField: 'value',
-    colorField: 'type',
-    group: true,
-    // Color fijo por tipo, sin depender del orden en que lleguen los datos
-    scale: { color: { domain: ['income', 'expense'], range: ['#52c41a', '#ff4d4f'] } },
-    style: { radiusTopLeft: 4, radiusTopRight: 4 },
-  };
 
   const categoryConfig = {
     inset: 10,
@@ -208,7 +195,12 @@ export const OverviewPage: React.FC = () => {
         <Col xs={24} lg={16}>
           <Card title="Monthly Balance (Evolution)" variant="borderless">
             <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
-              <Column {...evolutionConfig} height={300} />
+              <MonthlyEvolutionChart
+                evolution={overviewData.evolution ?? []}
+                year={year}
+                selectedMonth={month}
+                onSelectMonth={(m) => setSelectedDate(selectedDate.month(m - 1))}
+              />
             </AsyncContent>
           </Card>
         </Col>
