@@ -1,19 +1,29 @@
 import type { Evolution } from '../models/overview';
 import {
-  amountDomain,
   buildEvolutionData,
   formatEuro,
+  formatPercent,
   lastVisibleMonth,
   SERIES_LABELS,
 } from './evolutionChart';
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
-// Misma forma que devuelve el backend: 12 ingresos y luego 12 gastos
-const fullYear = (income: number[], expense: number[]): Evolution[] => [
-  ...MONTHS.map((month, i) => ({ month, type: 'income', value: income[i] ?? 0 })),
-  ...MONTHS.map((month, i) => ({ month, type: 'expense', value: expense[i] ?? 0 })),
-];
+// Misma forma que devuelve el backend: 12 entradas de cada serie, una serie detrás de otra
+const fullYear = (
+  income: number[],
+  expense: number[],
+  provision: number[] = [],
+  saving: number[] = []
+): Evolution[] =>
+  (
+    [
+      ['income', income],
+      ['expense', expense],
+      ['provision', provision],
+      ['saving', saving],
+    ] as const
+  ).flatMap(([type, values]) => MONTHS.map((month, i) => ({ month, type, value: values[i] ?? 0 })));
 
 const MAR_2026 = new Date(2026, 2, 15);
 
@@ -32,40 +42,57 @@ describe('lastVisibleMonth', () => {
 });
 
 describe('buildEvolutionData', () => {
-  it('genera barras de ingresos y gastos con etiquetas legibles y el número de mes', () => {
-    const { columns } = buildEvolutionData(fullYear([1000], [400]), 2025, MAR_2026);
+  it('genera barras de ingresos, gasto total (gastos + apartado) y ahorro con su grupo', () => {
+    const { columns } = buildEvolutionData(fullYear([1000], [400], [200], [150]), 2025, MAR_2026);
 
-    expect(columns).toHaveLength(24);
-    expect(columns.slice(0, 2)).toEqual([
-      { month: 'Ene', monthNumber: 1, series: SERIES_LABELS.income, value: 1000 },
-      { month: 'Ene', monthNumber: 1, series: SERIES_LABELS.expense, value: 400 },
+    expect(columns).toHaveLength(48);
+    expect(columns.slice(0, 4)).toEqual([
+      { month: 'Ene', monthNumber: 1, group: 'income', series: SERIES_LABELS.income, value: 1000 },
+      {
+        month: 'Ene',
+        monthNumber: 1,
+        group: 'spending',
+        series: SERIES_LABELS.expense,
+        value: 400,
+      },
+      {
+        month: 'Ene',
+        monthNumber: 1,
+        group: 'spending',
+        series: SERIES_LABELS.provision,
+        value: 200,
+      },
+      { month: 'Ene', monthNumber: 1, group: 'saving', series: SERIES_LABELS.saving, value: 150 },
     ]);
     expect(columns[columns.length - 1]).toMatchObject({ month: 'Dic', monthNumber: 12 });
   });
 
-  it('calcula el saldo neto (ingresos − gastos) de cada mes, también negativo', () => {
-    const { balance } = buildEvolutionData(fullYear([1000, 200], [400, 500]), 2025, MAR_2026);
+  it('calcula la tasa de ahorro (ahorro / ingresos) de cada mes y omite los meses sin ingresos', () => {
+    const { savingsRate } = buildEvolutionData(
+      fullYear([1000, 0, 2000], [400, 100, 500], [], [250, 50, 0]),
+      2025,
+      MAR_2026
+    );
 
-    expect(balance.slice(0, 3)).toEqual([
-      { month: 'Ene', monthNumber: 1, value: 600 },
-      { month: 'Feb', monthNumber: 2, value: -300 },
+    expect(savingsRate.slice(0, 2)).toEqual([
+      { month: 'Ene', monthNumber: 1, value: 25 },
       { month: 'Mar', monthNumber: 3, value: 0 },
     ]);
   });
 
   it('no dibuja los meses futuros del año en curso', () => {
-    const { columns, balance } = buildEvolutionData(fullYear([1], [1]), 2026, MAR_2026);
+    const { columns, savingsRate } = buildEvolutionData(fullYear([1, 1, 1, 1], []), 2026, MAR_2026);
 
-    expect(balance.map((b) => b.month)).toEqual(['Ene', 'Feb', 'Mar']);
-    expect(columns).toHaveLength(6);
+    expect(savingsRate.map((r) => r.month)).toEqual(['Ene', 'Feb', 'Mar']);
+    expect(columns).toHaveLength(12);
   });
 
   it('devuelve datos vacíos para un año futuro o sin evolución', () => {
     expect(buildEvolutionData(fullYear([1], [1]), 2027, MAR_2026)).toEqual({
       columns: [],
-      balance: [],
+      savingsRate: [],
     });
-    expect(buildEvolutionData([], 2025, MAR_2026)).toEqual({ columns: [], balance: [] });
+    expect(buildEvolutionData([], 2025, MAR_2026)).toEqual({ columns: [], savingsRate: [] });
   });
 
   it('no redondea los importes (el formato se aplica al mostrarlos)', () => {
@@ -76,14 +103,14 @@ describe('buildEvolutionData', () => {
 
   it('no depende del orden de las entradas ni de los nombres de los meses', () => {
     const evolution: Evolution[] = [
-      { month: 'Jan', type: 'expense', value: 30 },
+      { month: 'Jan', type: 'saving', value: 30 },
       { month: 'Jan', type: 'income', value: 100 },
       { month: 'Feb', type: 'income', value: 50 },
     ];
 
-    expect(buildEvolutionData(evolution, 2025, MAR_2026).balance).toEqual([
-      { month: 'Jan', monthNumber: 1, value: 70 },
-      { month: 'Feb', monthNumber: 2, value: 50 },
+    expect(buildEvolutionData(evolution, 2025, MAR_2026).savingsRate).toEqual([
+      { month: 'Jan', monthNumber: 1, value: 30 },
+      { month: 'Feb', monthNumber: 2, value: 0 },
     ]);
   });
 });
@@ -97,10 +124,10 @@ describe('formatEuro', () => {
   });
 });
 
-describe('amountDomain', () => {
-  it('cubre barras y línea e incluye siempre el 0', () => {
-    expect(amountDomain([{ value: 100 }, { value: 400 }], [{ value: -300 }])).toEqual([-300, 400]);
-    expect(amountDomain([{ value: 50 }], [{ value: 20 }])).toEqual([0, 50]);
-    expect(amountDomain([], [])).toEqual([0, 0]);
+describe('formatPercent', () => {
+  it('formatea con hasta 1 decimal y el símbolo de porcentaje', () => {
+    expect(formatPercent(25)).toBe('25%');
+    expect(formatPercent(33.333)).toBe('33.3%');
+    expect(formatPercent(0)).toBe('0%');
   });
 });

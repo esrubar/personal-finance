@@ -20,9 +20,12 @@ export interface SpentFromSavingsLine {
   amount: number;
 }
 
+// Ingresos, gastos, lo apartado en fondos para gastos y lo aportado a proyectos de ahorro
+export type EvolutionType = 'income' | 'expense' | 'provision' | 'saving';
+
 export interface Evolution {
   month: string;
-  type: string;
+  type: EvolutionType;
   value: number;
 }
 

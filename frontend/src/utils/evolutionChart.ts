@@ -5,25 +5,33 @@ import { formatAmount } from './numberUtils';
 export const SERIES_LABELS = {
   income: 'Ingresos',
   expense: 'Gastos',
-  balance: 'Saldo neto',
+  provision: 'Apartado para facturas',
+  saving: 'Ahorro',
+  savingsRate: 'Tasa de ahorro',
 } as const;
+
+// Grupo de barras de cada serie: los gastos y lo apartado para facturas se apilan en la misma
+// barra (gasto total), igual que en la tarjeta "Total Spending"
+export type EvolutionGroup = 'income' | 'spending' | 'saving';
 
 export interface EvolutionColumn {
   month: string;
   monthNumber: number;
+  group: EvolutionGroup;
   series: string;
   value: number;
 }
 
-export interface EvolutionBalance {
+export interface EvolutionSavingsRate {
   month: string;
   monthNumber: number;
+  // Porcentaje (0-100) de los ingresos del mes que se han aportado a proyectos de ahorro
   value: number;
 }
 
 export interface EvolutionChartData {
   columns: EvolutionColumn[];
-  balance: EvolutionBalance[];
+  savingsRate: EvolutionSavingsRate[];
 }
 
 // Importe en euros para el tooltip y el eje Y
@@ -37,24 +45,30 @@ export const lastVisibleMonth = (year: number, today: Date): number => {
   return today.getMonth() + 1;
 };
 
-// Prepara los datos del gráfico de evolución: barras de ingresos y gastos y línea de saldo neto
-// por mes. El número de mes sale del orden en que aparece cada etiqueta (el backend envía los
-// meses de enero a diciembre), así no depende de los nombres que use la API
+// Porcentaje con hasta 1 decimal para el tooltip y el eje Y de la tasa de ahorro
+export const formatPercent = (value: number): string => `${Math.round(value * 10) / 10}%`;
+
+type MonthTotals = Record<Evolution['type'], number>;
+
+// Prepara los datos del gráfico de evolución: barras de ingresos, gasto total (gastos + apartado
+// para facturas, apilados) y ahorro por mes, y la línea de tasa de ahorro. Los meses sin
+// ingresos no tienen tasa. El número de mes sale del orden en que aparece cada etiqueta (el
+// backend envía los meses de enero a diciembre), así no depende de los nombres que use la API
 export const buildEvolutionData = (
   evolution: Evolution[],
   year: number,
   today: Date = new Date()
 ): EvolutionChartData => {
   const lastMonth = lastVisibleMonth(year, today);
-  const months: { month: string; income: number; expense: number }[] = [];
+  const months: ({ month: string } & MonthTotals)[] = [];
 
   for (const { month, type, value } of evolution) {
     let entry = months.find((m) => m.month === month);
     if (!entry) {
-      entry = { month, income: 0, expense: 0 };
+      entry = { month, income: 0, expense: 0, provision: 0, saving: 0 };
       months.push(entry);
     }
-    if (type === 'income' || type === 'expense') entry[type] += value;
+    if (type in SERIES_LABELS) entry[type] += value;
   }
 
   const visible = months
@@ -62,24 +76,26 @@ export const buildEvolutionData = (
     .filter((m) => m.monthNumber <= lastMonth);
 
   return {
-    columns: visible.flatMap(({ month, monthNumber, income, expense }) => [
-      { month, monthNumber, series: SERIES_LABELS.income, value: income },
-      { month, monthNumber, series: SERIES_LABELS.expense, value: expense },
-    ]),
-    balance: visible.map(({ month, monthNumber, income, expense }) => ({
-      month,
-      monthNumber,
-      value: income - expense,
-    })),
+    columns: visible.flatMap(
+      ({ month, monthNumber, income, expense, provision, saving }): EvolutionColumn[] => [
+        { month, monthNumber, group: 'income', series: SERIES_LABELS.income, value: income },
+        { month, monthNumber, group: 'spending', series: SERIES_LABELS.expense, value: expense },
+        {
+          month,
+          monthNumber,
+          group: 'spending',
+          series: SERIES_LABELS.provision,
+          value: provision,
+        },
+        { month, monthNumber, group: 'saving', series: SERIES_LABELS.saving, value: saving },
+      ]
+    ),
+    savingsRate: visible
+      .filter(({ income }) => income > 0)
+      .map(({ month, monthNumber, income, saving }) => ({
+        month,
+        monthNumber,
+        value: (saving / income) * 100,
+      })),
   };
-};
-
-// Dominio [mínimo, máximo] del eje Y que cubre barras y línea; incluye siempre el 0 para que las
-// barras empiecen en el eje y un saldo negativo quede por debajo
-export const amountDomain = (
-  columns: { value: number }[],
-  balance: { value: number }[]
-): [number, number] => {
-  const values = [0, ...columns.map((c) => c.value), ...balance.map((b) => b.value)];
-  return [Math.min(...values), Math.max(...values)];
 };
