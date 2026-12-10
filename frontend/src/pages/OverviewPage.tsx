@@ -7,8 +7,7 @@ import { useSavingProjects } from '../hooks/useSavingProjects.ts';
 import { MonthlyEvolutionChart } from '../components/charts/MonthlyEvolutionChart';
 import { AsyncContent } from '../components/AsyncContent';
 import { OverviewStatCards } from '../components/overview/OverviewStatCards';
-import { CategoryExpensesChart } from '../components/overview/CategoryExpensesChart';
-import { BudgetControl } from '../components/overview/BudgetControl';
+import { CategoryBudgetChart } from '../components/overview/CategoryBudgetChart';
 import { SavingsSummary } from '../components/overview/SavingsSummary';
 
 const { Title, Text } = Typography;
@@ -99,22 +98,14 @@ export const OverviewPage: React.FC = () => {
       </Card>
 
       <Row gutter={[16, 16]} style={styles.sectionRow}>
-        {/* Gasto del mes: el donut y el presupuesto se unirán en un único gráfico */}
         <Col xs={24} lg={14}>
-          <Space orientation="vertical" size={16} style={styles.fullWidth}>
-            <BudgetControl
-              expenses={overviewData.stats.expenses}
-              budget={overviewData.stats.budget}
-              comparison={overviewData.monthlyComparison.comparison ?? []}
-              loading={overviewLoading}
-              error={overviewError}
-            />
-            <CategoryExpensesChart
-              spentByNames={overviewData.monthlyComparison.spentByNames ?? []}
-              loading={overviewLoading}
-              error={overviewError}
-            />
-          </Space>
+          <CategoryBudgetChart
+            expenses={overviewData.stats.expenses}
+            budget={overviewData.stats.budget}
+            comparison={overviewData.monthlyComparison.comparison ?? []}
+            loading={overviewLoading}
+            error={overviewError}
+          />
         </Col>
         <Col xs={24} lg={10}>
           <SavingsSummary
@@ -151,8 +142,5 @@ const styles = {
   },
   sectionRow: {
     marginTop: 24,
-  },
-  fullWidth: {
-    width: '100%',
   },
 };
