@@ -3,15 +3,21 @@ import { Empty } from 'antd';
 import { DualAxes } from '@ant-design/charts';
 import type { Evolution } from '../../models/overview';
 import {
-  amountDomain,
   buildEvolutionData,
   formatEuro,
+  formatPercent,
   SERIES_LABELS,
-  type EvolutionBalance,
   type EvolutionColumn,
+  type EvolutionSavingsRate,
 } from '../../utils/evolutionChart';
 
-const COLORS = { income: '#52c41a', expense: '#ff4d4f', balance: '#1677ff' };
+const COLORS = {
+  income: '#52c41a',
+  expense: '#ff4d4f',
+  provision: '#fa8c16',
+  saving: '#1677ff',
+  savingsRate: '#722ed1',
+};
 // Opacidad de las barras de los meses que no están seleccionados
 const DIMMED_OPACITY = 0.35;
 interface MonthlyEvolutionChartProps {
@@ -30,7 +36,7 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
   onSelectMonth,
   height = 300,
 }) => {
-  const { columns, balance } = useMemo(
+  const { columns, savingsRate } = useMemo(
     () => buildEvolutionData(evolution, year),
     [evolution, year]
   );
@@ -47,16 +53,22 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
 
   const isSelected = (d: { monthNumber: number }) => d.monthNumber === selectedMonth;
 
-  // DualAxes da a cada serie su propia escala Y; con el mismo dominio en todas, barras y línea
-  // comparten eje (todo son euros y se comparan entre sí)
-  const yScale = { y: { domain: amountDomain(columns, balance), nice: true } };
+  // Barras en euros (eje izquierdo) y tasa de ahorro en % (eje derecho): DualAxes da a cada
+  // serie su propia escala Y. La línea y sus puntos comparten la suya
+  const rateScale = { y: { domain: [0, Math.max(100, ...savingsRate.map((r) => r.value))] } };
 
   const config = {
     xField: 'month',
     scale: {
       color: {
-        domain: [SERIES_LABELS.income, SERIES_LABELS.expense, SERIES_LABELS.balance],
-        range: [COLORS.income, COLORS.expense, COLORS.balance],
+        domain: [
+          SERIES_LABELS.income,
+          SERIES_LABELS.expense,
+          SERIES_LABELS.provision,
+          SERIES_LABELS.saving,
+          SERIES_LABELS.savingsRate,
+        ],
+        range: [COLORS.income, COLORS.expense, COLORS.provision, COLORS.saving, COLORS.savingsRate],
       },
     },
     children: [
@@ -65,19 +77,20 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
         data: columns,
         yField: 'value',
         colorField: 'series',
+        // Una barra por grupo (ingresos, gasto total, ahorro); dentro del gasto total se apilan
+        // los gastos y lo apartado para facturas
+        seriesField: 'group',
         // La leyenda va en una serie: en el nivel superior DualAxes sustituye los `colorField`
         legend: {
           color: {
             position: 'top',
-            itemMarker: (label: string) => (label === SERIES_LABELS.balance ? 'hyphen' : 'square'),
+            itemMarker: (label: string) =>
+              label === SERIES_LABELS.savingsRate ? 'hyphen' : 'square',
           },
         },
-        transform: [{ type: 'dodgeX' }],
-        scale: yScale,
+        transform: [{ type: 'stackY', groupBy: ['x', 'series'] }, { type: 'dodgeX' }],
         axis: { y: { labelFormatter: (v: number) => formatEuro(v) } },
         style: {
-          radiusTopLeft: 4,
-          radiusTopRight: 4,
           cursor: 'pointer',
           fillOpacity: (d: EvolutionColumn) => (isSelected(d) ? 1 : DIMMED_OPACITY),
         },
@@ -87,16 +100,21 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
       },
       {
         type: 'line',
-        data: balance,
+        data: savingsRate,
         yField: 'value',
-        colorField: () => SERIES_LABELS.balance,
-        scale: yScale,
-        axis: { y: false },
+        colorField: () => SERIES_LABELS.savingsRate,
+        scale: rateScale,
+        axis: {
+          y: { position: 'right', labelFormatter: (v: number) => formatPercent(v), grid: false },
+        },
         // La línea no recibe el ratón: si no, tapa las barras y se queda con sus clics
         style: { lineWidth: 2, pointerEvents: 'none' },
         tooltip: {
           items: [
-            (d: EvolutionBalance) => ({ name: SERIES_LABELS.balance, value: formatEuro(d.value) }),
+            (d: EvolutionSavingsRate) => ({
+              name: SERIES_LABELS.savingsRate,
+              value: formatPercent(d.value),
+            }),
           ],
         },
       },
@@ -104,13 +122,13 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
       // línea crea una marca sin datos dentro de DualAxes y G2 falla al pintarla
       {
         type: 'point',
-        data: balance,
+        data: savingsRate,
         yField: 'value',
-        colorField: () => SERIES_LABELS.balance,
-        sizeField: (d: EvolutionBalance) => (isSelected(d) ? 5 : 3),
+        colorField: () => SERIES_LABELS.savingsRate,
+        sizeField: (d: EvolutionSavingsRate) => (isSelected(d) ? 5 : 3),
         shapeField: 'point',
         // El tamaño se usa tal cual (en píxeles), sin escalar
-        scale: { ...yScale, size: { type: 'identity' } },
+        scale: { ...rateScale, size: { type: 'identity' } },
         // Sin leyenda de tamaños
         legend: { size: false },
         axis: { y: false },

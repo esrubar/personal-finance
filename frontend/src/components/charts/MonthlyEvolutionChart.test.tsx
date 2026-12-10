@@ -11,6 +11,10 @@ const evolution: Evolution[] = [
   { month: 'Feb', type: 'income', value: 200 },
   { month: 'Ene', type: 'expense', value: 400.456 },
   { month: 'Feb', type: 'expense', value: 500 },
+  { month: 'Ene', type: 'provision', value: 200 },
+  { month: 'Feb', type: 'provision', value: 200 },
+  { month: 'Ene', type: 'saving', value: 250 },
+  { month: 'Feb', type: 'saving', value: 30 },
 ];
 
 // Año pasado: se muestran todos los meses que llegan
@@ -35,14 +39,23 @@ const renderChart = (overrides: Partial<React.ComponentProps<typeof MonthlyEvolu
 describe('MonthlyEvolutionChart', () => {
   beforeEach(() => vi.mocked(DualAxes).mockClear());
 
-  it('combina barras de ingresos y gastos con una línea de saldo neto', () => {
+  it('agrupa las barras por mes y apila gastos y apartado en el gasto total', () => {
     renderChart();
 
-    expect(bars()).toMatchObject({ type: 'interval', colorField: 'series' });
-    expect(bars().data).toHaveLength(4);
-    expect(bars().transform).toEqual([{ type: 'dodgeX' }]);
+    expect(bars()).toMatchObject({ type: 'interval', colorField: 'series', seriesField: 'group' });
+    expect(bars().data).toHaveLength(8);
+    // Apila solo dentro de cada grupo (mes y barra) y luego separa los grupos
+    expect(bars().transform).toEqual([
+      { type: 'stackY', groupBy: ['x', 'series'] },
+      { type: 'dodgeX' },
+    ]);
+  });
+
+  it('dibuja la tasa de ahorro como línea con puntos', () => {
+    renderChart();
+
     expect(line()).toMatchObject({ type: 'line' });
-    expect(line().data.map((d: { value: number }) => d.value)).toEqual([1000 - 400.456, -300]);
+    expect(line().data.map((d: { value: number }) => d.value)).toEqual([25, 15]);
     // Los puntos son una marca aparte con los mismos datos que la línea
     expect(points()).toMatchObject({ type: 'point', data: line().data });
   });
@@ -51,11 +64,11 @@ describe('MonthlyEvolutionChart', () => {
     renderChart();
 
     expect(props().scale.color).toEqual({
-      domain: ['Ingresos', 'Gastos', 'Saldo neto'],
-      range: ['#52c41a', '#ff4d4f', '#1677ff'],
+      domain: ['Ingresos', 'Gastos', 'Apartado para facturas', 'Ahorro', 'Tasa de ahorro'],
+      range: ['#52c41a', '#ff4d4f', '#fa8c16', '#1677ff', '#722ed1'],
     });
-    expect(line().colorField()).toBe('Saldo neto');
-    expect(points().colorField()).toBe('Saldo neto');
+    expect(line().colorField()).toBe('Tasa de ahorro');
+    expect(points().colorField()).toBe('Tasa de ahorro');
   });
 
   it('pone la leyenda en las barras y no en el nivel superior', () => {
@@ -65,7 +78,7 @@ describe('MonthlyEvolutionChart', () => {
     expect(props()).not.toHaveProperty('legend');
     expect(bars().legend.color.position).toBe('top');
     const marker = bars().legend.color.itemMarker;
-    expect(marker('Saldo neto')).toBe('hyphen');
+    expect(marker('Tasa de ahorro')).toBe('hyphen');
     expect(marker('Ingresos')).toBe('square');
     expect(points().legend).toEqual({ size: false });
   });
@@ -76,25 +89,32 @@ describe('MonthlyEvolutionChart', () => {
     expect(line().style.pointerEvents).toBe('none');
   });
 
-  it('comparte la escala Y entre barras, línea y puntos con un dominio que incluye el 0', () => {
+  it('pinta la tasa de ahorro en su propio eje a la derecha, de 0 a al menos 100%', () => {
     renderChart();
 
-    const domain = [-300, 1000];
-    expect(bars().scale.y.domain).toEqual(domain);
-    expect(line().scale.y.domain).toEqual(domain);
-    expect(points().scale.y.domain).toEqual(domain);
+    expect(line().axis.y.position).toBe('right');
+    expect(line().axis.y.labelFormatter(40)).toBe('40%');
+    expect(line().scale.y.domain).toEqual([0, 100]);
+    expect(points().scale.y.domain).toEqual([0, 100]);
     expect(points().scale.size).toEqual({ type: 'identity' });
+    expect(bars().scale).toBeUndefined();
   });
 
-  it('formatea en euros el tooltip y el eje Y sin redondear los datos', () => {
+  it('amplía el eje de la tasa si se ahorra más de lo ingresado', () => {
+    renderChart({ evolution: [...evolution, { month: 'Ene', type: 'saving', value: 1250 }] });
+
+    expect(line().scale.y.domain).toEqual([0, 150]);
+  });
+
+  it('formatea en euros el tooltip de las barras y en % el de la línea, sin redondear los datos', () => {
     renderChart();
 
     const janExpense = bars().data[1];
     expect(janExpense.value).toBe(400.456);
     expect(bars().tooltip.items[0](janExpense)).toEqual({ name: 'Gastos', value: '400.46€' });
     expect(line().tooltip.items[0](line().data[1])).toEqual({
-      name: 'Saldo neto',
-      value: '-300€',
+      name: 'Tasa de ahorro',
+      value: '15%',
     });
     expect(bars().axis.y.labelFormatter(1500)).toBe('1,500€');
   });

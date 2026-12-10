@@ -253,7 +253,7 @@ export const OverviewPage: React.FC = () => {
 
       <Row gutter={[16, 16]} style={styles.chartsRow}>
         <Col xs={24} lg={16}>
-          <Card title="Monthly Balance (Evolution)" variant="borderless">
+          <Card title="Monthly Evolution" variant="borderless">
             <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
               <MonthlyEvolutionChart
                 evolution={overviewData.evolution ?? []}
