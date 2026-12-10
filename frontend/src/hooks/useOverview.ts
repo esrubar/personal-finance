@@ -8,6 +8,8 @@ const EMPTY_OVERVIEW: OverviewData = {
     income: 0,
     expenses: 0,
     savings: 0,
+    provisions: 0,
+    spentFromSavings: 0,
     budget: 0,
   },
   evolution: [],
@@ -15,6 +17,7 @@ const EMPTY_OVERVIEW: OverviewData = {
     comparison: [],
     spentByNames: [],
   },
+  spentFromSavingsDetail: [],
 };
 
 export function useMensualStats(month: number, year: number, refreshKey?: number) {

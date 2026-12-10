@@ -17,7 +17,14 @@ vi.mock('../components/charts/MonthlyEvolutionChart', () => ({
 }));
 
 const overviewData: OverviewData = {
-  stats: { income: 1500, expenses: 31, savings: 0, budget: 100 },
+  stats: {
+    income: 1500,
+    expenses: 31,
+    savings: 0,
+    provisions: 0,
+    spentFromSavings: 0,
+    budget: 100,
+  },
   evolution: [
     { month: 'Nov', type: 'expense', value: 20.456 },
     { month: 'Nov', type: 'income', value: 1500 },
@@ -26,6 +33,7 @@ const overviewData: OverviewData = {
     comparison: [],
     spentByNames: [{ categoryName: 'Comida', spentAmount: 31 }],
   },
+  spentFromSavingsDetail: [],
 };
 
 const propsOf = (chart: typeof Pie) => vi.mocked(chart).mock.lastCall![0];
@@ -155,7 +163,7 @@ describe('OverviewPage', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar el resumen del mes.');
       expect(screen.queryByText('0')).not.toBeInTheDocument();
-      expect(screen.getAllByText('–')).toHaveLength(4);
+      expect(screen.getAllByText('–')).toHaveLength(6);
       expect(MonthlyEvolutionChart).not.toHaveBeenCalled();
       expect(screen.getByText('Viaje')).toBeInTheDocument();
     });
@@ -176,6 +184,78 @@ describe('OverviewPage', () => {
       expect(screen.queryByText('Total Saved (Historical)')).not.toBeInTheDocument();
       expect(MonthlyEvolutionChart).toHaveBeenCalled();
       expect(screen.getByText('Spent 31€ of a total budget of 100€')).toBeInTheDocument();
+    });
+  });
+
+  describe('ahorro, fondos para gastos y gasto desde ahorros', () => {
+    const cardOf = (title: string) => screen.getByText(title).closest('.ant-card')!;
+
+    beforeEach(() => {
+      vi.mocked(useMensualStats).mockReturnValue({
+        overviewData: {
+          ...overviewData,
+          stats: {
+            income: 2000,
+            expenses: 1000,
+            savings: 300,
+            provisions: 200,
+            spentFromSavings: 900,
+            budget: 0,
+          },
+          spentFromSavingsDetail: [
+            { projectName: 'Amueblar casa', categoryName: 'Hogar', amount: 900 },
+          ],
+        },
+        loading: false,
+        error: null,
+      });
+    });
+
+    it('muestra lo apartado para gastos, el ahorro y el gasto desde ahorros', () => {
+      render(<OverviewPage />);
+
+      expect(cardOf('Set Aside for Bills')).toHaveTextContent('200');
+      expect(cardOf('Savings This Month')).toHaveTextContent('300');
+      expect(cardOf('Spent from Savings')).toHaveTextContent('900');
+      expect(cardOf('Spent from Savings')).toHaveTextContent('Amueblar casa · Hogar: 900€');
+    });
+
+    it('muestra el ahorro neto (ahorro menos gasto desde ahorros)', () => {
+      render(<OverviewPage />);
+
+      expect(cardOf('Savings This Month')).toHaveTextContent(
+        'Net (after spending from savings): -600€'
+      );
+    });
+
+    it('el remanente resta lo apartado para gastos pero no el gasto desde ahorros', () => {
+      render(<OverviewPage />);
+
+      // 2000 - 1000 - 200 - 300
+      expect(cardOf('Free Remainder')).toHaveTextContent('500');
+    });
+
+    it('separa los fondos para gastos del total ahorrado', () => {
+      vi.mocked(useSavingProjects).mockReturnValue({
+        savingProjects: [
+          { _id: 'p1', name: 'Viaje', amount: 300, status: 'active', kind: 'saving' },
+          { _id: 'p2', name: 'Antiguo', amount: 100, status: 'active' },
+          { _id: 'p3', name: 'Fijos piso', amount: -40, status: 'active', kind: 'provision' },
+          { _id: 'p4', name: 'Fondo viejo', amount: 0, status: 'completed', kind: 'provision' },
+        ] as never,
+        loading: false,
+        error: null,
+      });
+
+      render(<OverviewPage />);
+
+      expect(cardOf('Total Saved (Historical)')).toHaveTextContent('400');
+      expect(screen.getByText('Bills Funds')).toBeInTheDocument();
+      const fund = screen.getByText('Fijos piso').closest('li')!;
+      expect(fund).toHaveTextContent('-40€');
+      expect(screen.getByText('-40€')).toHaveStyle({ color: '#f5222d' });
+      // Los fondos completados no se muestran
+      expect(screen.queryByText('Fondo viejo')).not.toBeInTheDocument();
     });
   });
 });

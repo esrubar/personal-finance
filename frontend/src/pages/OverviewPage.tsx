@@ -10,6 +10,7 @@ import {
   Empty,
   DatePicker,
   Alert,
+  Tooltip,
 } from 'antd';
 import {
   ArrowUpOutlined,
@@ -20,6 +21,8 @@ import {
   WalletOutlined,
   DollarOutlined,
   DashboardOutlined,
+  HomeOutlined,
+  ShoppingOutlined,
 } from '@ant-design/icons';
 import { Pie } from '@ant-design/charts';
 import dayjs, { Dayjs } from 'dayjs';
@@ -28,6 +31,7 @@ import { useSavingProjects } from '../hooks/useSavingProjects.ts';
 import { MonthlyEvolutionChart } from '../components/charts/MonthlyEvolutionChart';
 import { budgetUsagePercent, formatAmount, roundTo2 } from '../utils/numberUtils';
 import { AsyncContent } from '../components/AsyncContent';
+import { isProvision } from '../utils/savingProjectKind';
 
 const { Title, Text } = Typography;
 
@@ -56,12 +60,26 @@ export const OverviewPage: React.FC = () => {
   const income = overviewData?.stats?.income || 0;
   const expenses = overviewData?.stats?.expenses || 0;
   const savings = overviewData?.stats?.savings || 0;
+  const provisions = overviewData?.stats?.provisions || 0;
+  const spentFromSavings = overviewData?.stats?.spentFromSavings || 0;
+  const spentFromSavingsDetail = overviewData?.spentFromSavingsDetail ?? [];
   const budget = overviewData?.stats?.budget ?? 0;
   const globalPercent = budgetUsagePercent(expenses, budget);
 
-  const monthlyRemainder = income - expenses - savings;
-  const totalHistoricalSavings = savingProjects.reduce((acc, proj) => acc + (proj.amount || 0), 0);
-  const activeSavingProjects = savingProjects.filter((proj) => proj.amount > 0);
+  // Lo apartado para gastos sale del sueldo como un gasto más; lo gastado desde ahorros, no
+  const monthlyRemainder = income - expenses - provisions - savings;
+  const netSavings = savings - spentFromSavings;
+
+  // Los fondos para gastos no son ahorro: van aparte y no suman al total ahorrado
+  const savingsOnlyProjects = savingProjects.filter((proj) => !isProvision(proj));
+  const billsFunds = savingProjects.filter(
+    (proj) => isProvision(proj) && proj.status !== 'completed'
+  );
+  const totalHistoricalSavings = savingsOnlyProjects.reduce(
+    (acc, proj) => acc + (proj.amount || 0),
+    0
+  );
+  const activeSavingProjects = savingsOnlyProjects.filter((proj) => proj.amount > 0);
 
   const budgetComparison = overviewData.monthlyComparison.comparison ?? [];
 
@@ -141,8 +159,8 @@ export const OverviewPage: React.FC = () => {
       )}
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} md={6}>
-          <Card variant="borderless" hoverable>
+        <Col xs={24} sm={12} md={8} xl={4}>
+          <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Monthly Income"
               value={statValue(income)}
@@ -153,8 +171,8 @@ export const OverviewPage: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={6}>
-          <Card variant="borderless" hoverable>
+        <Col xs={24} sm={12} md={8} xl={4}>
+          <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Total Expenses"
               value={statValue(expenses)}
@@ -165,8 +183,24 @@ export const OverviewPage: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={6}>
-          <Card variant="borderless" hoverable>
+        <Col xs={24} sm={12} md={8} xl={4}>
+          <Card variant="borderless" hoverable style={styles.fullHeight}>
+            <Statistic
+              title={
+                <Tooltip title="Contributions to bills funds: money set aside for bills, not savings">
+                  <span>Set Aside for Bills</span>
+                </Tooltip>
+              }
+              value={statValue(provisions)}
+              loading={overviewLoading}
+              prefix={<HomeOutlined />}
+              suffix={statSuffix}
+              styles={{ content: styles.provisionsValue }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={8} xl={4}>
+          <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Savings This Month"
               value={statValue(savings)}
@@ -175,12 +209,53 @@ export const OverviewPage: React.FC = () => {
               suffix={statSuffix}
               styles={{ content: styles.savingsValue }}
             />
+            {!overviewLoading && !overviewError && (
+              <Text type="secondary" style={styles.microText}>
+                Net (after spending from savings):{' '}
+                <Text
+                  style={{ ...styles.microText, color: netSavings < 0 ? '#f5222d' : undefined }}
+                >
+                  {formatAmount(netSavings)}€
+                </Text>
+              </Text>
+            )}
           </Card>
         </Col>
-        <Col xs={24} sm={12} md={6}>
-          <Card variant="borderless" hoverable>
+        <Col xs={24} sm={12} md={8} xl={4}>
+          <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
-              title="Free Remainder"
+              title={
+                <Tooltip title="Expenses paid from savings projects. They are not paid from this month's income, so they don't reduce the free remainder">
+                  <span>Spent from Savings</span>
+                </Tooltip>
+              }
+              value={statValue(spentFromSavings)}
+              loading={overviewLoading}
+              prefix={<ShoppingOutlined />}
+              suffix={statSuffix}
+              styles={{ content: styles.spentFromSavingsValue }}
+            />
+            {!overviewLoading && !overviewError && spentFromSavingsDetail.length > 0 && (
+              <ul style={styles.detailList}>
+                {spentFromSavingsDetail.map((line) => (
+                  <li key={`${line.projectName}-${line.categoryName}`} style={styles.microText}>
+                    <Text type="secondary" style={styles.microText}>
+                      {line.projectName} · {line.categoryName}: {formatAmount(line.amount)}€
+                    </Text>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} md={8} xl={4}>
+          <Card variant="borderless" hoverable style={styles.fullHeight}>
+            <Statistic
+              title={
+                <Tooltip title="Income − expenses − set aside for bills − savings">
+                  <span>Free Remainder</span>
+                </Tooltip>
+              }
               value={statValue(monthlyRemainder)}
               loading={overviewLoading}
               prefix={<DollarOutlined />}
@@ -359,6 +434,39 @@ export const OverviewPage: React.FC = () => {
                   );
                 })}
               </ul>
+
+              {billsFunds.length > 0 && (
+                <>
+                  <Text type="secondary" strong style={styles.billsFundsTitle}>
+                    Bills Funds
+                  </Text>
+                  <ul style={styles.list}>
+                    {billsFunds.map((fund, index) => (
+                      <li
+                        key={fund._id}
+                        style={index > 0 ? styles.separatedListItem : styles.listItem}
+                      >
+                        <div style={styles.projectRow}>
+                          <Space size={8}>
+                            <HomeOutlined style={styles.billsFundIcon} />
+                            <Text strong>{fund.name}</Text>
+                          </Space>
+                          <Text
+                            strong
+                            style={{
+                              ...styles.projectAmount,
+                              // Saldo negativo: se está apartando menos de lo que se gasta
+                              color: fund.amount < 0 ? '#f5222d' : undefined,
+                            }}
+                          >
+                            {formatAmount(fund.amount)}€
+                          </Text>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </AsyncContent>
           </Card>
         </Col>
@@ -396,6 +504,25 @@ const styles = {
   },
   savingsValue: {
     color: '#1890ff',
+  },
+  provisionsValue: {
+    color: '#fa8c16',
+  },
+  spentFromSavingsValue: {
+    color: '#13c2c2',
+  },
+  detailList: {
+    listStyle: 'none',
+    margin: '4px 0 0',
+    padding: 0,
+  },
+  billsFundsTitle: {
+    display: 'block',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  billsFundIcon: {
+    color: '#722ed1',
   },
   chartsRow: {
     marginTop: 24,
