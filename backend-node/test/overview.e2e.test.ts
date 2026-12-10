@@ -1,11 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { Types } from 'mongoose';
 import app from '../src/app';
 import { createAuditable } from '../src/auditable/auditableService';
 import { CategoryModel } from '../src/category/categoryModel';
 import { CategoryType } from '../src/category/categoryDTO';
 import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
-import { USER, authCookie, createCategory, createExpenseDoc, createIncomeDoc } from './helpers';
+import { SavingEntryModel } from '../src/savingEntry/savingEntryModel';
+import { SavingProjectModel } from '../src/savingProject/savingProjectModel';
+import {
+  OTHER_USER,
+  USER,
+  authCookie,
+  createCategory,
+  createExpenseDoc,
+  createIncomeDoc,
+  createSavingProject,
+} from './helpers';
 
 describe('GET /api/overview?month=&year=', () => {
   it('devuelve las cifras del mes indicado', async () => {
@@ -160,6 +171,108 @@ describe('GET /api/overview?month=&year=', () => {
         { month: 'May', type: 'income', value: 1000 },
         { month: 'May', type: 'expense', value: 40 },
       ]);
+    });
+  });
+
+  describe('ahorro, fondos para gastos y gasto desde ahorros', () => {
+    const getOverview = () =>
+      request(app).get('/api/overview').query({ month: 5, year: 2026 }).set('Cookie', authCookie());
+
+    const createProject = async (name: string, kind?: 'saving' | 'provision', userName = USER) => {
+      const project = await createSavingProject(0, userName);
+      await SavingProjectModel.updateOne({ _id: project._id }, { name });
+      if (kind) await SavingProjectModel.updateOne({ _id: project._id }, { kind });
+      // Proyecto anterior al campo `kind`: se quita el valor por defecto
+      else
+        await SavingProjectModel.collection.updateOne(
+          { _id: project._id },
+          { $unset: { kind: '' } },
+        );
+      return project;
+    };
+
+    const contribute = (projectId: Types.ObjectId, amount: number, date: Date, userName = USER) =>
+      SavingEntryModel.create({ projectId, amount, date, auditable: createAuditable(userName) });
+
+    const createExpenseCategory = async (name: string, isCalculable = true) => {
+      const category = await createCategory(name);
+      await CategoryModel.updateOne(
+        { _id: category._id },
+        { type: CategoryType.EXPENSE, isCalculable },
+      );
+      return category;
+    };
+
+    it('separa las aportaciones a proyectos de ahorro de las de fondos para gastos', async () => {
+      const viaje = await createProject('Viaje', 'saving');
+      const antiguo = await createProject('Antiguo');
+      const fijos = await createProject('Fijos piso', 'provision');
+      await contribute(viaje._id, 300, new Date(2026, 4, 1));
+      await contribute(antiguo._id, 50, new Date(2026, 4, 2));
+      await contribute(fijos._id, 200, new Date(2026, 4, 1));
+      // Fuera del mes o de otro usuario: no cuentan
+      await contribute(viaje._id, 1000, new Date(2026, 5, 1));
+      const ajeno = await createProject('Ajeno', 'provision', OTHER_USER);
+      await contribute(ajeno._id, 999, new Date(2026, 4, 1), OTHER_USER);
+
+      const res = await getOverview();
+
+      expect(res.status).toBe(200);
+      expect(res.body.stats).toMatchObject({ savings: 350, provisions: 200 });
+    });
+
+    it('cuenta como gasto desde ahorros solo lo pagado desde proyectos de ahorro', async () => {
+      const hogar = await createExpenseCategory('Hogar');
+      const luz = await createExpenseCategory('Luz');
+      const ajustes = await createExpenseCategory('Ajustes', false);
+      const casa = await createProject('Amueblar casa', 'saving');
+      const fijos = await createProject('Fijos piso', 'provision');
+      const may = new Date(2026, 4, 10);
+
+      await createExpenseDoc({
+        amount: 900,
+        category: hogar._id,
+        projectId: casa._id,
+        transactionDate: may,
+      });
+      await createExpenseDoc({
+        amount: 100,
+        category: hogar._id,
+        projectId: casa._id,
+        transactionDate: may,
+      });
+      // Pagado desde un fondo para gastos: ya se contó al apartar el dinero
+      await createExpenseDoc({
+        amount: 80,
+        category: luz._id,
+        projectId: fijos._id,
+        transactionDate: may,
+      });
+      // Categoría no calculable: no cuenta
+      await createExpenseDoc({
+        amount: 30,
+        category: ajustes._id,
+        projectId: casa._id,
+        transactionDate: may,
+      });
+      // Gasto normal: cuenta en los gastos del mes, no en el gasto desde ahorros
+      await createExpenseDoc({ amount: 40, category: hogar._id, transactionDate: may });
+
+      const res = await getOverview();
+
+      expect(res.status).toBe(200);
+      expect(res.body.stats).toMatchObject({ expenses: 40, spentFromSavings: 1000 });
+      expect(res.body.spentFromSavingsDetail).toEqual([
+        { projectName: 'Amueblar casa', categoryName: 'Hogar', amount: 1000 },
+      ]);
+    });
+
+    it('devuelve ceros y un desglose vacío si no hay movimientos', async () => {
+      const res = await getOverview();
+
+      expect(res.status).toBe(200);
+      expect(res.body.stats).toMatchObject({ savings: 0, provisions: 0, spentFromSavings: 0 });
+      expect(res.body.spentFromSavingsDetail).toEqual([]);
     });
   });
 

@@ -1,8 +1,10 @@
-import { Stats } from './overview';
+import { OverviewData, Stats } from './overview';
+import { roundToCents } from '../savingProject/projectBalance';
 import {
   getTotalMonthlyIncome,
   getTotalMonthlyExpense,
-  getTotalMonthlySavingEntry,
+  getMonthlyContributions,
+  getSpentFromSavings,
   getTotalMonthlyBudget,
   getAnualIncomesAndExpenses,
   getMonthlyExpenseComparison,
@@ -21,10 +23,19 @@ export const getStats = async (
     userName: getUserName(req),
   };
 
-  const [incomes, expenses, savings, budget, evolution, monthlyComparison] = await Promise.all([
+  const [
+    incomes,
+    expenses,
+    contributions,
+    spentFromSavingsDetail,
+    budget,
+    evolution,
+    monthlyComparison,
+  ] = await Promise.all([
     getTotalMonthlyIncome(overviewParams),
     getTotalMonthlyExpense(overviewParams),
-    getTotalMonthlySavingEntry(overviewParams),
+    getMonthlyContributions(overviewParams),
+    getSpentFromSavings(overviewParams),
     getTotalMonthlyBudget(overviewParams),
     getAnualIncomesAndExpenses(overviewParams),
     getMonthlyExpenseComparison(overviewParams),
@@ -33,14 +44,19 @@ export const getStats = async (
   const stats: Stats = {
     income: incomes,
     expenses: expenses,
-    savings: savings,
+    savings: contributions.savings,
+    provisions: contributions.provisions,
+    spentFromSavings: roundToCents(
+      spentFromSavingsDetail.reduce((sum, line) => sum + line.amount, 0),
+    ),
     budget: budget,
   };
 
-  const overviewData = {
+  const overviewData: OverviewData = {
     stats,
     evolution,
     monthlyComparison,
+    spentFromSavingsDetail,
   };
 
   res.json(overviewData);

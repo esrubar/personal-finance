@@ -4,6 +4,7 @@ import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
+import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import { getFullYear, getMonthRange, monthNames, serverTimeZone } from '../utils/dateUtils';
 import { excludeProjectExpenses } from '../utils/queryHelper';
 import {
@@ -11,7 +12,9 @@ import {
   Evolution,
   MensualExpenseCompare,
   MonthlyComparisonResponse,
+  MonthlyContributions,
   OverviewParams,
+  SpentFromSavingsLine,
 } from './overview';
 
 export const getTotalMonthlyIncome = async (overviewParams: OverviewParams): Promise<number> => {
@@ -87,27 +90,104 @@ export const getTotalMonthlyExpense = async (overviewParams: OverviewParams): Pr
   return result.length > 0 ? result[0].totalAmount : 0;
 };
 
-export const getTotalMonthlySavingEntry = async (
+/**
+ * Enlaza cada documento con su proyecto de ahorro (`projectId`) y añade `isProvision`: si el
+ * proyecto es un fondo para gastos. Un proyecto sin tipo guardado (anterior al campo) o que ya no
+ * existe cuenta como ahorro.
+ */
+const projectKindStages = (): PipelineStage[] => [
+  {
+    $lookup: {
+      from: SavingProjectModel.collection.name,
+      localField: 'projectId',
+      foreignField: '_id',
+      pipeline: [{ $project: { name: 1, kind: 1 } }],
+      as: 'project',
+    },
+  },
+  { $set: { project: { $first: '$project' } } },
+  { $set: { isProvision: { $eq: ['$project.kind', 'provision'] } } },
+];
+
+/**
+ * Aportaciones del mes separadas en ahorro (proyectos `saving`) y gasto apartado (fondos
+ * `provision`).
+ */
+export const getMonthlyContributions = async (
   overviewParams: OverviewParams,
-): Promise<number> => {
+): Promise<MonthlyContributions> => {
   const { firstDay, lastDay } = getMonthRange(overviewParams.year, overviewParams.month);
 
-  const result = await SavingEntryModel.aggregate([
+  const result: { _id: boolean; totalAmount: number }[] = await SavingEntryModel.aggregate([
     {
       $match: {
         'auditable.createdBy': overviewParams.userName,
         date: { $gte: firstDay, $lte: lastDay },
       },
     },
+    ...projectKindStages(),
     {
       $group: {
-        _id: null,
+        _id: '$isProvision',
         totalAmount: { $sum: '$amount' },
       },
     },
   ]);
 
-  return result.length > 0 ? result[0].totalAmount : 0;
+  const total = (isProvision: boolean) =>
+    result.find((r) => r._id === isProvision)?.totalAmount ?? 0;
+
+  return { savings: total(false), provisions: total(true) };
+};
+
+/**
+ * Gastos del mes pagados desde proyectos de ahorro (`saving`), por proyecto y categoría. Los
+ * pagados desde fondos para gastos no se incluyen: ya se contaron al apartar el dinero. Solo
+ * cuentan las categorías calculables de tipo gasto, igual que en el resto de gastos.
+ */
+export const getSpentFromSavings = async (
+  overviewParams: OverviewParams,
+): Promise<SpentFromSavingsLine[]> => {
+  const { firstDay, lastDay } = getMonthRange(overviewParams.year, overviewParams.month);
+
+  const result: SpentFromSavingsLine[] = await ExpenseModel.aggregate([
+    {
+      $match: {
+        'auditable.createdBy': overviewParams.userName,
+        transactionDate: { $gte: firstDay, $lte: lastDay },
+        projectId: { $ne: null },
+      },
+    },
+    ...projectKindStages(),
+    { $match: { isProvision: false } },
+    {
+      $lookup: {
+        from: 'categories',
+        localField: 'category',
+        foreignField: '_id',
+        as: 'categoryDetails',
+      },
+    },
+    { $unwind: '$categoryDetails' },
+    {
+      $match: {
+        'categoryDetails.isCalculable': true,
+        'categoryDetails.type': CategoryType.EXPENSE,
+      },
+    },
+    {
+      $group: {
+        _id: { project: '$projectId', category: '$category' },
+        projectName: { $first: { $ifNull: ['$project.name', 'Sin nombre'] } },
+        categoryName: { $first: '$categoryDetails.name' },
+        amount: { $sum: '$realAmount' },
+      },
+    },
+    { $project: { _id: 0, projectName: 1, categoryName: 1, amount: 1 } },
+    { $sort: { amount: -1, projectName: 1, categoryName: 1 } },
+  ]);
+
+  return result;
 };
 
 /**
