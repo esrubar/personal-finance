@@ -15,8 +15,9 @@ vi.mock('../components/forms/SavingProjectForm', () => ({ default: () => null })
 const project = (
   _id: string,
   name: string,
-  status: SavingProject['status'] = 'active'
-): SavingProject => ({ _id, name, status, amount: 100, goal: 1000 }) as SavingProject;
+  status: SavingProject['status'] = 'active',
+  extra: Partial<SavingProject> = {}
+): SavingProject => ({ _id, name, status, amount: 100, goal: 1000, ...extra }) as SavingProject;
 
 const mockProjects = (savingProjects: SavingProject[]) =>
   vi.mocked(useSavingProjects).mockReturnValue({ savingProjects, loading: false, error: null });
@@ -60,6 +61,52 @@ describe('SavingProjectsPage', () => {
     renderPage(`/saving-plans${search}`);
 
     expect(visibleNames()).toEqual(expected);
+  });
+
+  describe('tipo de proyecto', () => {
+    beforeEach(() => {
+      mockProjects([
+        project('p1', 'Japón', 'active', { kind: 'saving' }),
+        project('p2', 'Fijos piso', 'active', { kind: 'provision', amount: -40, goal: undefined }),
+        // Sin tipo guardado: cuenta como ahorro
+        project('p3', 'Antiguo'),
+      ]);
+    });
+
+    it.each([
+      ['?kind=saving', ['Japón', 'Antiguo']],
+      ['?kind=provision', ['Fijos piso']],
+      ['?kind=otro', ['Japón', 'Fijos piso', 'Antiguo']],
+    ])('filtra por tipo: "%s"', (search, expected) => {
+      renderPage(`/saving-plans${search}`);
+
+      expect(visibleNames()).toEqual(expected);
+    });
+
+    it('cambiar el tipo actualiza la tabla y la URL', () => {
+      renderPage();
+
+      fireEvent.click(screen.getByText('Bills fund'));
+
+      expect(visibleNames()).toEqual(['Fijos piso']);
+      expect(screen.getByTestId('location').textContent).toBe('?kind=provision');
+    });
+
+    it('muestra el tipo, sin progreso para los fondos y con el saldo negativo en rojo', () => {
+      renderPage('/saving-plans?kind=provision');
+
+      const row = screen.getByText('Fijos piso').closest('tr')!;
+      expect(row).toHaveTextContent('BILLS FUND');
+      expect(row).toHaveTextContent('Bills fund: no goal');
+      expect(screen.getByText('-40€')).toHaveStyle({ color: '#f5222d' });
+    });
+
+    it('muestra la etiqueta de ahorro en los proyectos sin tipo', () => {
+      renderPage('/saving-plans?kind=saving');
+
+      const row = screen.getByText('Antiguo').closest('tr')!;
+      expect(row).toHaveTextContent('SAVINGS');
+    });
   });
 
   it('ordena por estado (activos, pausados, completados) y atenúa los que no están activos', () => {

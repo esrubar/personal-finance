@@ -35,7 +35,7 @@ const renderPage = () =>
       <Routes>
         <Route path="/saving-projects/:id" element={<SavingEntryPage />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
 
 describe('SavingEntryPage', () => {
@@ -60,5 +60,29 @@ describe('SavingEntryPage', () => {
     const contributionRow = screen.getByText('Aportación').closest('tr')!;
     expect(within(contributionRow).queryByText('Viajes')).not.toBeInTheDocument();
     expect(within(contributionRow).getByText('-')).toBeInTheDocument();
+  });
+
+  describe('tipo de proyecto', () => {
+    it('en un proyecto de ahorro no muestra la etiqueta de fondo', () => {
+      renderPage();
+
+      expect(screen.queryByText('Bills fund')).not.toBeInTheDocument();
+      expect(screen.getByText('Total Saved')).toBeInTheDocument();
+    });
+
+    it('en un fondo para gastos muestra la etiqueta, el saldo del fondo y no el objetivo', () => {
+      vi.mocked(useSavingProjectDetails).mockReturnValue({
+        savingProject: { ...project, kind: 'provision', goal: 1000 },
+        loading: false,
+        error: null,
+      });
+
+      renderPage();
+
+      expect(screen.getByText('Bills fund')).toBeInTheDocument();
+      expect(screen.getByText('Fund Balance')).toBeInTheDocument();
+      expect(screen.queryByText('Target Goal')).not.toBeInTheDocument();
+      expect(screen.queryByText('Plan Progress')).not.toBeInTheDocument();
+    });
   });
 });

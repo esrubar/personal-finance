@@ -51,6 +51,24 @@ describe('getSavingProjectWithEntries', () => {
     expect(contributionLine._id?.toString()).toBe(contribution._id.toString());
     expect(contributionLine.category).toBeUndefined();
   });
+
+  it('devuelve el tipo del proyecto', async () => {
+    const project = await createSavingProject(1000);
+    await SavingProjectModel.updateOne({ _id: project._id }, { kind: 'provision' });
+
+    const result = await getSavingProjectWithEntries(project._id.toString(), USER);
+
+    expect(result.kind).toBe('provision');
+  });
+
+  it('trata como ahorro (saving) un proyecto sin tipo guardado', async () => {
+    const project = await createSavingProject(1000);
+    await SavingProjectModel.collection.updateOne({ _id: project._id }, { $unset: { kind: '' } });
+
+    const result = await getSavingProjectWithEntries(project._id.toString(), USER);
+
+    expect(result.kind).toBe('saving');
+  });
 });
 
 describe('updateSavingProject', () => {

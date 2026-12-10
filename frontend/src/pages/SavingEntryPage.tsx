@@ -7,6 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
 import type { SavingEntryDto } from '../models/savingEntries.ts';
+import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -21,6 +22,9 @@ export const SavingEntryPage = () => {
   const calculatedTotal = roundTo2(rawCalculatedTotal);
   const hasMismatch = project && project.amount !== calculatedTotal;
 
+  const provision = !!project && isProvision(project);
+  // Un fondo para gastos no tiene meta: no se muestra ni el objetivo ni el progreso
+  const showGoal = !!project?.goal && !provision;
   const percent = project?.goal ? Math.round(((project.amount || 0) / project.goal) * 100) : 0;
 
   const columns: ColumnsType<SavingEntryDto> = [
@@ -89,9 +93,16 @@ export const SavingEntryPage = () => {
         <Row gutter={[24, 24]} align="middle">
           <Col xs={24} md={12}>
             <Space orientation="vertical" size={4}>
-              <Title level={2} style={styles.title}>
-                {project.name}
-              </Title>
+              <Space size={8} align="center">
+                <Title level={2} style={styles.title}>
+                  {project.name}
+                </Title>
+                {provision && (
+                  <Tag color="purple" style={styles.flatTag}>
+                    {savingProjectKindLabels.provision}
+                  </Tag>
+                )}
+              </Space>
               {hasMismatch ? (
                 <Tag color="warning" icon={<CalculatorOutlined />}>
                   Calculated Total: {formatAmount(calculatedTotal)}€ (Mismatch)
@@ -105,16 +116,21 @@ export const SavingEntryPage = () => {
           </Col>
 
           <Col xs={12} md={6}>
-            <Statistic title="Total Saved" value={roundTo2(project.amount)} suffix="€" />
+            <Statistic
+              title={provision ? 'Fund Balance' : 'Total Saved'}
+              value={roundTo2(project.amount)}
+              suffix="€"
+              styles={project.amount < 0 ? { content: styles.negativeBalance } : undefined}
+            />
           </Col>
 
-          {project.goal && (
+          {showGoal && (
             <Col xs={12} md={6}>
-              <Statistic title="Target Goal" value={roundTo2(project.goal)} suffix="€" />
+              <Statistic title="Target Goal" value={roundTo2(project.goal!)} suffix="€" />
             </Col>
           )}
 
-          {project.goal && (
+          {showGoal && (
             <Col span={24} style={styles.progressWrapper}>
               <Space orientation="vertical" style={styles.fullWidth} size={4}>
                 <div style={styles.progressLabelRow}>
@@ -202,6 +218,9 @@ const styles = {
   negativeAmount: {
     fontWeight: 600,
     color: '#ff4d4f',
+  },
+  negativeBalance: {
+    color: '#f5222d',
   },
   flatTag: {
     margin: 0,

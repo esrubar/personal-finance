@@ -123,6 +123,8 @@ export const getSavingProjectWithEntries = async (
     amount: savingProject.amount,
     goal: savingProject.goal,
     name: savingProject.name,
+    // Los proyectos anteriores al campo no lo tienen: cuentan como ahorro
+    kind: savingProject.kind ?? 'saving',
     savingEntries: savingEntries,
   };
 };
