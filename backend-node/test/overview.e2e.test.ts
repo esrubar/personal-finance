@@ -49,6 +49,84 @@ describe('GET /api/overview?month=&year=', () => {
     ]);
   });
 
+  describe('presupuestos: solo cuentan los de categorías calculables de tipo gasto', () => {
+    const createBudget = (categoryId: string, budgetAmount: number) =>
+      CategoryBudgetModel.create({
+        categoryId,
+        month: 5,
+        year: 2026,
+        budgetAmount,
+        auditable: createAuditable(USER),
+      });
+
+    const createCategoryWith = async (
+      name: string,
+      fields: { type: CategoryType; isCalculable: boolean },
+    ) => {
+      const category = await createCategory(name);
+      await CategoryModel.updateOne({ _id: category._id }, fields);
+      return category;
+    };
+
+    const getOverview = () =>
+      request(app).get('/api/overview').query({ month: 5, year: 2026 }).set('Cookie', authCookie());
+
+    it('ignora el presupuesto de una categoría de gasto no calculable', async () => {
+      const ocio = await createCategoryWith('Ocio', {
+        type: CategoryType.EXPENSE,
+        isCalculable: true,
+      });
+      const devoluciones = await createCategoryWith('Devoluciones', {
+        type: CategoryType.EXPENSE,
+        isCalculable: false,
+      });
+      await createBudget(ocio._id.toString(), 100);
+      await createBudget(devoluciones._id.toString(), 50);
+      await createExpenseDoc({
+        amount: 30,
+        category: devoluciones._id,
+        transactionDate: new Date(2026, 4, 10),
+      });
+
+      const res = await getOverview();
+
+      expect(res.status).toBe(200);
+      expect(res.body.stats).toMatchObject({ expenses: 0, budget: 100 });
+      expect(res.body.monthlyComparison.comparison).toEqual([
+        { categoryName: 'Ocio', spentAmount: 0, budgetAmount: 100 },
+      ]);
+    });
+
+    it('ignora el presupuesto de una categoría de tipo ingreso', async () => {
+      const nomina = await createCategoryWith('Nómina', {
+        type: CategoryType.INCOME,
+        isCalculable: true,
+      });
+      await createBudget(nomina._id.toString(), 2000);
+
+      const res = await getOverview();
+
+      expect(res.status).toBe(200);
+      expect(res.body.stats).toMatchObject({ budget: 0 });
+      expect(res.body.monthlyComparison.comparison).toEqual([]);
+    });
+
+    it('ignora el presupuesto de una categoría que ya no existe', async () => {
+      const borrada = await createCategoryWith('Borrada', {
+        type: CategoryType.EXPENSE,
+        isCalculable: true,
+      });
+      await createBudget(borrada._id.toString(), 80);
+      await CategoryModel.deleteOne({ _id: borrada._id });
+
+      const res = await getOverview();
+
+      expect(res.status).toBe(200);
+      expect(res.body.stats).toMatchObject({ budget: 0 });
+      expect(res.body.monthlyComparison.comparison).toEqual([]);
+    });
+  });
+
   it.each([
     ['?month=13&year=2026', 'El mes debe estar entre 1 y 12'],
     ['?month=5&year=abc', 'El año no es válido'],
