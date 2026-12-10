@@ -7,7 +7,9 @@ import { useMensualStats } from './useOverview';
 vi.mock('../data/overviewDataSource');
 
 const overview = (income: number) =>
-  ({ stats: { income, expenses: 0, savings: 0, budget: 0 } }) as OverviewData;
+  ({
+    stats: { income, expenses: 0, savings: 0, provisions: 0, spentFromSavings: 0, budget: 0 },
+  }) as OverviewData;
 
 describe('useMensualStats', () => {
   it('al cambiar de mes, la respuesta lenta del mes anterior no pisa a la del actual', async () => {
