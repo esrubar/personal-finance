@@ -163,7 +163,7 @@ describe('OverviewPage', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar el resumen del mes.');
       expect(screen.queryByText('0')).not.toBeInTheDocument();
-      expect(screen.getAllByText('–')).toHaveLength(5);
+      expect(screen.getAllByText('–')).toHaveLength(4);
       expect(MonthlyEvolutionChart).not.toHaveBeenCalled();
       expect(screen.getByText('Viaje')).toBeInTheDocument();
     });
@@ -211,10 +211,13 @@ describe('OverviewPage', () => {
       });
     });
 
-    it('muestra lo apartado para gastos y el ahorro, sin tarjeta propia para el gasto desde ahorros', () => {
+    it('agrupa gastos y lo apartado para gastos en el gasto total, con el desglose', () => {
       render(<OverviewPage />);
 
-      expect(cardOf('Set Aside for Bills')).toHaveTextContent('200');
+      const spending = cardOf('Total Spending');
+      expect(spending).toHaveTextContent('1,200');
+      expect(spending).toHaveTextContent('Expenses: 1,000€');
+      expect(spending).toHaveTextContent('Set aside for bills: 200€');
       expect(cardOf('Savings This Month')).toHaveTextContent('300');
       expect(screen.queryByText('Spent from Savings')).not.toBeInTheDocument();
     });

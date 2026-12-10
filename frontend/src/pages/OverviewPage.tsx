@@ -66,7 +66,8 @@ export const OverviewPage: React.FC = () => {
   const globalPercent = budgetUsagePercent(expenses, budget);
 
   // Lo apartado para gastos sale del sueldo como un gasto más; lo gastado desde ahorros, no
-  const monthlyRemainder = income - expenses - provisions - savings;
+  const totalSpending = expenses + provisions;
+  const monthlyRemainder = income - totalSpending - savings;
 
   // Los fondos para gastos no son ahorro: van aparte y no suman al total ahorrado
   const savingsOnlyProjects = savingProjects.filter((proj) => !isProvision(proj));
@@ -157,7 +158,7 @@ export const OverviewPage: React.FC = () => {
       )}
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} lg={8} xxl={{ flex: '1 1 0' }}>
+        <Col xs={24} sm={12} xl={6}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Monthly Income"
@@ -169,35 +170,35 @@ export const OverviewPage: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={8} xxl={{ flex: '1 1 0' }}>
+        <Col xs={24} sm={12} xl={6}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
-              title="Total Expenses"
-              value={statValue(expenses)}
+              title={
+                <Tooltip title="Expenses + money set aside for bills">
+                  <span>Total Spending</span>
+                </Tooltip>
+              }
+              value={statValue(totalSpending)}
               loading={overviewLoading}
               prefix={<ArrowDownOutlined />}
               suffix={statSuffix}
               styles={{ content: styles.expensesValue }}
             />
-          </Card>
-        </Col>
-        <Col xs={24} sm={12} lg={8} xxl={{ flex: '1 1 0' }}>
-          <Card variant="borderless" hoverable style={styles.fullHeight}>
-            <Statistic
-              title={
+            {!overviewLoading && !overviewError && (
+              <div style={styles.breakdown}>
+                <Text type="secondary" style={styles.microText}>
+                  Expenses: {formatAmount(expenses)}€
+                </Text>
                 <Tooltip title="Contributions to bills funds: money set aside for bills, not savings">
-                  <span>Set Aside for Bills</span>
+                  <Text type="secondary" style={styles.microText}>
+                    Set aside for bills: {formatAmount(provisions)}€
+                  </Text>
                 </Tooltip>
-              }
-              value={statValue(provisions)}
-              loading={overviewLoading}
-              prefix={<HomeOutlined />}
-              suffix={statSuffix}
-              styles={{ content: styles.provisionsValue }}
-            />
+              </div>
+            )}
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={8} xxl={{ flex: '1 1 0' }}>
+        <Col xs={24} sm={12} xl={6}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title="Savings This Month"
@@ -232,11 +233,11 @@ export const OverviewPage: React.FC = () => {
             )}
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={8} xxl={{ flex: '1 1 0' }}>
+        <Col xs={24} sm={12} xl={6}>
           <Card variant="borderless" hoverable style={styles.fullHeight}>
             <Statistic
               title={
-                <Tooltip title="Income − expenses − set aside for bills − savings">
+                <Tooltip title="Income − total spending − savings">
                   <span>Free Remainder</span>
                 </Tooltip>
               }
@@ -489,8 +490,9 @@ const styles = {
   savingsValue: {
     color: '#1890ff',
   },
-  provisionsValue: {
-    color: '#fa8c16',
+  breakdown: {
+    display: 'flex',
+    flexDirection: 'column' as const,
   },
   detailList: {
     listStyle: 'none',
