@@ -10,6 +10,7 @@ import { excludeProjectExpenses } from '../utils/queryHelper';
 import {
   AggregatedData,
   Evolution,
+  EvolutionType,
   MensualExpenseCompare,
   MonthlyComparisonResponse,
   MonthlyContributions,
@@ -245,12 +246,12 @@ export const getTotalMonthlyBudget = async (overviewParams: OverviewParams): Pro
 };
 
 /**
- * Mes (1-12) de `transactionDate` en la zona horaria del servidor, la misma con la que
+ * Mes (1-12) de la fecha indicada (`transactionDate` por defecto) en la zona horaria del servidor, la misma con la que
  * `getMonthRange` calcula las cifras del mes. Sin ella MongoDB usa UTC y un movimiento de las
  * primeras horas del día 1 caería en el gráfico en el mes anterior al de las tarjetas.
  */
-const monthOfTransaction = () => ({
-  $month: { date: '$transactionDate', timezone: serverTimeZone() },
+const monthOfTransaction = (dateField = '$transactionDate') => ({
+  $month: { date: dateField, timezone: serverTimeZone() },
 });
 
 export const getAnualIncomesAndExpenses = async (
@@ -325,29 +326,48 @@ export const getAnualIncomesAndExpenses = async (
     },
   ]);
 
-  const formattedIncomes = Array.from({ length: 12 }, (_, index) => {
-    const monthNumber = index + 1;
-    const found = incomes.find((item) => item._id === monthNumber);
-    return {
-      month: monthNames[monthNumber],
-      type: CategoryType.INCOME,
-      value: found ? parseFloat(found.totalAmount) : 0,
-    };
-  });
+  // Aportaciones de cada mes a proyectos de ahorro y a fondos para gastos
+  const contributions: { _id: { month: number; isProvision: boolean }; totalAmount: number }[] =
+    await SavingEntryModel.aggregate([
+      {
+        $match: {
+          'auditable.createdBy': overviewParams.userName,
+          date: { $gte: firstDay, $lte: lastDay },
+        },
+      },
+      ...projectKindStages(),
+      {
+        $group: {
+          _id: { month: monthOfTransaction('$date'), isProvision: '$isProvision' },
+          totalAmount: { $sum: '$amount' },
+        },
+      },
+    ]);
 
-  const formattedExpenses = Array.from({ length: 12 }, (_, index) => {
-    const monthNumber = index + 1;
-    const found = expenses.find((item) => item._id === monthNumber);
-    return {
-      month: monthNames[monthNumber],
-      type: CategoryType.EXPENSE,
-      value: found ? parseFloat(found.totalAmount) : 0,
-    };
-  });
+  const byMonth = (
+    type: EvolutionType,
+    totalOf: (monthNumber: number) => number | string | undefined,
+  ): Evolution[] =>
+    Array.from({ length: 12 }, (_, index) => {
+      const monthNumber = index + 1;
+      const total = totalOf(monthNumber);
+      return {
+        month: monthNames[monthNumber],
+        type,
+        value: total ? parseFloat(String(total)) : 0,
+      };
+    });
 
-  const result: Evolution[] = [...formattedIncomes, ...formattedExpenses];
+  const contributionOf = (isProvision: boolean) => (monthNumber: number) =>
+    contributions.find((c) => c._id.month === monthNumber && c._id.isProvision === isProvision)
+      ?.totalAmount;
 
-  return result;
+  return [
+    ...byMonth('income', (m) => incomes.find((item) => item._id === m)?.totalAmount),
+    ...byMonth('expense', (m) => expenses.find((item) => item._id === m)?.totalAmount),
+    ...byMonth('provision', contributionOf(true)),
+    ...byMonth('saving', contributionOf(false)),
+  ];
 };
 export const getMonthlyExpenseComparison = async (
   overviewParams: OverviewParams,

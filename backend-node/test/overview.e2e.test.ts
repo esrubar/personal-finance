@@ -146,7 +146,9 @@ describe('GET /api/overview?month=&year=', () => {
       process.env.TZ = 'Europe/Madrid';
     });
     afterEach(() => {
-      process.env.TZ = originalTz;
+      // Asignar `undefined` dejaría TZ con el texto "undefined" y Node sin zona horaria
+      if (originalTz === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTz;
     });
 
     it('cuenta en el mismo mes un movimiento de las primeras horas del día 1', async () => {
@@ -265,6 +267,30 @@ describe('GET /api/overview?month=&year=', () => {
       expect(res.body.spentFromSavingsDetail).toEqual([
         { projectName: 'Amueblar casa', categoryName: 'Hogar', amount: 1000 },
       ]);
+    });
+
+    it('incluye en la evolución las aportaciones de cada mes a ahorro y a fondos para gastos', async () => {
+      const viaje = await createProject('Viaje', 'saving');
+      const antiguo = await createProject('Antiguo');
+      const fijos = await createProject('Fijos piso', 'provision');
+      await contribute(viaje._id, 300, new Date(2026, 3, 10));
+      await contribute(antiguo._id, 50, new Date(2026, 4, 2));
+      await contribute(fijos._id, 200, new Date(2026, 4, 1, 0, 30));
+      // De otro año o de otro usuario: no cuentan
+      await contribute(viaje._id, 1000, new Date(2025, 4, 1));
+      const ajeno = await createProject('Ajeno', 'saving', OTHER_USER);
+      await contribute(ajeno._id, 999, new Date(2026, 4, 1), OTHER_USER);
+
+      const res = await getOverview();
+
+      expect(res.status).toBe(200);
+      const nonZero = res.body.evolution.filter((e: { value: number }) => e.value !== 0);
+      expect(nonZero).toEqual([
+        { month: 'May', type: 'provision', value: 200 },
+        { month: 'Abr', type: 'saving', value: 300 },
+        { month: 'May', type: 'saving', value: 50 },
+      ]);
+      expect(res.body.evolution).toHaveLength(48);
     });
 
     it('devuelve ceros y un desglose vacío si no hay movimientos', async () => {
