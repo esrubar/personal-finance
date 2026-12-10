@@ -4,7 +4,7 @@ import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
-import { getFullYear, getMonthRange, monthNames } from '../utils/dateUtils';
+import { getFullYear, getMonthRange, monthNames, serverTimeZone } from '../utils/dateUtils';
 import { excludeProjectExpenses } from '../utils/queryHelper';
 import {
   AggregatedData,
@@ -164,6 +164,15 @@ export const getTotalMonthlyBudget = async (overviewParams: OverviewParams): Pro
   return result.length > 0 ? result[0].totalAmount : 0;
 };
 
+/**
+ * Mes (1-12) de `transactionDate` en la zona horaria del servidor, la misma con la que
+ * `getMonthRange` calcula las cifras del mes. Sin ella MongoDB usa UTC y un movimiento de las
+ * primeras horas del día 1 caería en el gráfico en el mes anterior al de las tarjetas.
+ */
+const monthOfTransaction = () => ({
+  $month: { date: '$transactionDate', timezone: serverTimeZone() },
+});
+
 export const getAnualIncomesAndExpenses = async (
   overviewParams: OverviewParams,
 ): Promise<Evolution[]> => {
@@ -193,7 +202,7 @@ export const getAnualIncomesAndExpenses = async (
     },
     {
       $group: {
-        _id: { $month: '$transactionDate' },
+        _id: monthOfTransaction(),
         totalAmount: { $sum: '$amount' },
       },
     },
@@ -227,7 +236,7 @@ export const getAnualIncomesAndExpenses = async (
     },
     {
       $group: {
-        _id: { $month: '$transactionDate' },
+        _id: monthOfTransaction(),
         totalAmount: { $sum: '$realAmount' },
       },
     },

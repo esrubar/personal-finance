@@ -9,6 +9,13 @@ export const getMonthRange = (selectedYear: number, selectedMonth: number) => {
   return { firstDay, lastDay };
 };
 
+/**
+ * Zona horaria del servidor (p. ej. `Europe/Madrid` en local, `UTC` en Vercel). Es la que usan
+ * `getMonthRange` y `getFullYear` al crear las fechas, así que cualquier agrupación por mes en
+ * MongoDB (que por defecto usa UTC) tiene que usarla también para coincidir con ellas.
+ */
+export const serverTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const getFullYear = (selectedYear: number) => {
   const now = new Date();
 
