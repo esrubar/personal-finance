@@ -65,6 +65,13 @@ describe('CategoriesPage', () => {
     expect(visibleNames()).toEqual(expected);
   });
 
+  it('muestra el tipo y si entra en los cálculos en castellano', () => {
+    renderPage('/categories?q=traspasos');
+
+    const tags = [...document.querySelectorAll('tr.ant-table-row .ant-tag')];
+    expect(tags.map((tag) => tag.textContent)).toEqual(['GASTO', 'NO']);
+  });
+
   it('muestra las desactivadas al final, también al paginar', () => {
     mockCategories([
       { _id: 'd1', name: 'Antigua', type: 'expense', isEnabled: false },
@@ -85,7 +92,7 @@ describe('CategoriesPage', () => {
   it('cambiar un filtro actualiza la tabla y la URL, y vuelve a la página 1', () => {
     renderPage('/categories?page=2');
 
-    fireEvent.click(screen.getByText('Disabled'));
+    fireEvent.click(screen.getByText('Desactivadas'));
 
     expect(visibleNames()).toEqual(['Traspasos']);
     expect(screen.getByTestId('location').textContent).toBe('?status=disabled');
@@ -94,7 +101,7 @@ describe('CategoriesPage', () => {
   it('limpiar quita los filtros', () => {
     renderPage('/categories?type=income&q=nom');
 
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /limpiar filtros/i }));
 
     expect(visibleNames()).toHaveLength(4);
     expect(screen.getByTestId('location').textContent).toBe('');
@@ -132,7 +139,7 @@ describe('CategoriesPage', () => {
       renderPage();
 
       clickDelete('Comida');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(useCategories).toHaveBeenLastCalledWith(1));
       expect(deleteCategory).toHaveBeenCalledWith('c2');
@@ -147,7 +154,7 @@ describe('CategoriesPage', () => {
       renderPage();
 
       clickDelete('Comida');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(error).toHaveBeenCalledWith(reason));
       expect(success).not.toHaveBeenCalled();
@@ -160,7 +167,7 @@ describe('CategoriesPage', () => {
       renderPage();
 
       clickDelete('Comida');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() =>
         expect(error).toHaveBeenCalledWith('No se ha podido borrar la categoría')

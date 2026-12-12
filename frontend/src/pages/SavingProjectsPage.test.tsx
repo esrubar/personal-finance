@@ -86,7 +86,7 @@ describe('SavingProjectsPage', () => {
     it('cambiar el tipo actualiza la tabla y la URL', () => {
       renderPage();
 
-      fireEvent.click(screen.getByText('Bills fund'));
+      fireEvent.click(screen.getByText('Fondo para gastos'));
 
       expect(visibleNames()).toEqual(['Fijos piso']);
       expect(screen.getByTestId('location').textContent).toBe('?kind=provision');
@@ -96,8 +96,8 @@ describe('SavingProjectsPage', () => {
       renderPage('/saving-plans?kind=provision');
 
       const row = screen.getByText('Fijos piso').closest('tr')!;
-      expect(row).toHaveTextContent('BILLS FUND');
-      expect(row).toHaveTextContent('Bills fund: no goal');
+      expect(row).toHaveTextContent('FONDO PARA GASTOS');
+      expect(row).toHaveTextContent('Fondo para gastos: sin objetivo');
       expect(screen.getByText('-40,00 €')).toHaveStyle({ color: '#f5222d' });
     });
 
@@ -105,7 +105,7 @@ describe('SavingProjectsPage', () => {
       renderPage('/saving-plans?kind=saving');
 
       const row = screen.getByText('Antiguo').closest('tr')!;
-      expect(row).toHaveTextContent('SAVINGS');
+      expect(row).toHaveTextContent('AHORRO');
     });
   });
 
@@ -130,7 +130,7 @@ describe('SavingProjectsPage', () => {
   it('cambiar el estado actualiza la tabla y la URL, y vuelve a la página 1', () => {
     renderPage('/saving-plans?page=2');
 
-    fireEvent.click(screen.getByText('Paused'));
+    fireEvent.click(screen.getByText('Pausados'));
 
     expect(visibleNames()).toEqual(['Reforma']);
     expect(screen.getByTestId('location').textContent).toBe('?status=paused');
@@ -139,7 +139,7 @@ describe('SavingProjectsPage', () => {
   it('limpiar quita los filtros', () => {
     renderPage('/saving-plans?status=completed&q=coche');
 
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /limpiar filtros/i }));
 
     expect(visibleNames()).toHaveLength(3);
     expect(screen.getByTestId('location').textContent).toBe('');
@@ -169,7 +169,7 @@ describe('SavingProjectsPage', () => {
       renderPage();
 
       clickDelete('Coche');
-      expect(await screen.findByText('Delete project?')).toBeInTheDocument();
+      expect(await screen.findByText('¿Borrar el proyecto?')).toBeInTheDocument();
       await answerConfirm('No');
 
       expect(deleteSavingProject).not.toHaveBeenCalled();
@@ -180,7 +180,7 @@ describe('SavingProjectsPage', () => {
       renderPage();
 
       clickDelete('Coche');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(useSavingProjects).toHaveBeenLastCalledWith(1));
       expect(deleteSavingProject).toHaveBeenCalledWith('p2');
@@ -196,7 +196,7 @@ describe('SavingProjectsPage', () => {
       renderPage();
 
       clickDelete('Coche');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(error).toHaveBeenCalledWith(reason));
       expect(success).not.toHaveBeenCalled();
@@ -209,7 +209,7 @@ describe('SavingProjectsPage', () => {
       renderPage();
 
       clickDelete('Coche');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(error).toHaveBeenCalledWith('No se ha podido borrar el proyecto'));
     });

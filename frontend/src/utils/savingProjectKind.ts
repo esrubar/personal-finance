@@ -4,6 +4,6 @@ import type { SavingProjectKind } from '../models/savingProject';
 export const isProvision = (project: { kind?: SavingProjectKind }) => project.kind === 'provision';
 
 export const savingProjectKindLabels: Record<SavingProjectKind, string> = {
-  saving: 'Savings',
-  provision: 'Bills fund',
+  saving: 'Ahorro',
+  provision: 'Fondo para gastos',
 };

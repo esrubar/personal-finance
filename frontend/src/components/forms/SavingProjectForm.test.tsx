@@ -41,19 +41,19 @@ describe('SavingProjectForm: tipo de proyecto', () => {
   it('crea el proyecto como ahorro por defecto', async () => {
     render(<SavingProjectForm />);
 
-    await userEvent.type(screen.getByPlaceholderText('What are you saving for?'), 'Viaje');
-    await userEvent.click(screen.getByRole('button', { name: /create savings plan/i }));
+    await userEvent.type(screen.getByPlaceholderText('¿Para qué es el dinero?'), 'Viaje');
+    await userEvent.click(screen.getByRole('button', { name: /añadir proyecto/i }));
 
     await waitFor(() => expect(createSavingProject).toHaveBeenCalled());
     expect(createSavingProject.mock.calls[0][0]).toMatchObject({ name: 'Viaje', kind: 'saving' });
   });
 
-  it('crea un fondo para gastos al elegir "Bills fund"', async () => {
+  it('crea un fondo para gastos al elegir "Fondo para gastos"', async () => {
     render(<SavingProjectForm />);
 
-    await userEvent.type(screen.getByPlaceholderText('What are you saving for?'), 'Fijos piso');
-    await userEvent.click(screen.getByText('Bills fund'));
-    await userEvent.click(screen.getByRole('button', { name: /create savings plan/i }));
+    await userEvent.type(screen.getByPlaceholderText('¿Para qué es el dinero?'), 'Fijos piso');
+    await userEvent.click(screen.getByText('Fondo para gastos'));
+    await userEvent.click(screen.getByRole('button', { name: /añadir proyecto/i }));
 
     await waitFor(() => expect(createSavingProject).toHaveBeenCalled());
     expect(createSavingProject.mock.calls[0][0]).toMatchObject({ kind: 'provision' });
@@ -62,7 +62,7 @@ describe('SavingProjectForm: tipo de proyecto', () => {
   it('al editar un proyecto sin tipo guardado lo envía como ahorro', async () => {
     render(<SavingProjectForm initialData={legacyProject} />);
 
-    await userEvent.click(screen.getByRole('button', { name: /update plan/i }));
+    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
     await waitFor(() => expect(updateSavingProject).toHaveBeenCalled());
     expect(updateSavingProject.mock.calls[0]).toEqual([

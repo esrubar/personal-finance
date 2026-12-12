@@ -48,14 +48,14 @@ const mockMonthPlans = (plans: Record<number, MonthPlanLine[]>) =>
 
 /** Pulsa guardar y acepta la confirmación. Busca por texto porque `getByRole` es lento aquí. */
 const confirmSave = async () => {
-  fireEvent.click(screen.getByText('Finalize Planning'));
+  fireEvent.click(screen.getByText('Guardar plan'));
   fireEvent.click(await screen.findByText('OK'));
 };
 
 /** Copia el plan del mes anterior y lo guarda. */
 const copyAndSave = async () => {
   render(<MonthlyPlanPage />);
-  fireEvent.click(screen.getByText('Copy Last Month'));
+  fireEvent.click(screen.getByText('Copiar el mes anterior'));
   await screen.findByDisplayValue('300,00');
   await confirmSave();
 };
@@ -124,7 +124,7 @@ describe('MonthlyPlanPage', () => {
   it('al copiar el mes anterior lo pide, carga sus líneas y lo avisa', async () => {
     render(<MonthlyPlanPage />);
 
-    fireEvent.click(screen.getByText('Copy Last Month'));
+    fireEvent.click(screen.getByText('Copiar el mes anterior'));
 
     expect(await screen.findByDisplayValue('300,00')).toBeInTheDocument();
     expect(fetchPreviousPlanning).toHaveBeenCalledTimes(1);
@@ -140,7 +140,7 @@ describe('MonthlyPlanPage', () => {
     fetchPreviousPlanning.mockResolvedValue([]);
     render(<MonthlyPlanPage />);
 
-    fireEvent.click(screen.getByText('Copy Last Month'));
+    fireEvent.click(screen.getByText('Copiar el mes anterior'));
 
     await waitFor(() =>
       expect(warning).toHaveBeenCalledWith('No hay planificación del mes anterior')
@@ -153,7 +153,7 @@ describe('MonthlyPlanPage', () => {
     fetchPreviousPlanning.mockRejectedValue(new Error('Network Error'));
     render(<MonthlyPlanPage />);
 
-    fireEvent.click(screen.getByText('Copy Last Month'));
+    fireEvent.click(screen.getByText('Copiar el mes anterior'));
 
     await waitFor(() =>
       expect(error).toHaveBeenCalledWith('No se ha podido cargar el plan del mes anterior')
@@ -165,9 +165,9 @@ describe('MonthlyPlanPage', () => {
     render(<MonthlyPlanPage />);
 
     expect(useMonthPlan).toHaveBeenCalledWith(currentMonth, currentYear, 0);
-    expect(screen.queryByText(/already has a saved plan/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ya tiene un plan guardado/)).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('250,00')).not.toBeInTheDocument();
-    expect(screen.getByText('Copy Last Month')).toBeInTheDocument();
+    expect(screen.getByText('Copiar el mes anterior')).toBeInTheDocument();
   });
 
   it('si el mes ya tiene plan, lo precarga y avisa de que se reemplaza', () => {
@@ -175,7 +175,7 @@ describe('MonthlyPlanPage', () => {
 
     render(<MonthlyPlanPage />);
 
-    expect(screen.getByText(/already has a saved plan/)).toBeInTheDocument();
+    expect(screen.getByText(/ya tiene un plan guardado/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('250,00')).toBeInTheDocument();
     expect(screen.getByDisplayValue('130,00')).toBeInTheDocument();
     expect(screen.getByText('Comida')).toBeInTheDocument();
@@ -188,11 +188,11 @@ describe('MonthlyPlanPage', () => {
     render(<MonthlyPlanPage />);
     expect(screen.queryByDisplayValue('250,00')).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Month'), { target: { value: String(otherMonth) } });
+    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: String(otherMonth) } });
 
     expect(useMonthPlan).toHaveBeenLastCalledWith(otherMonth, currentYear, 0);
     expect(screen.getByDisplayValue('250,00')).toBeInTheDocument();
-    expect(screen.getByText(/already has a saved plan/)).toBeInTheDocument();
+    expect(screen.getByText(/ya tiene un plan guardado/)).toBeInTheDocument();
   });
 
   it('al guardar un mes con plan envía el formulario editado y vuelve a cargar el plan', async () => {
@@ -214,23 +214,23 @@ describe('MonthlyPlanPage', () => {
     render(<MonthlyPlanPage />);
 
     expect(useMonthTotals).toHaveBeenCalledWith(currentMonth, currentYear, 0);
-    expect(statistic('Income This Month')).toBe('900,00 €');
-    expect(statistic('Spent This Month')).toBe('300,00 €');
-    expect(statistic('Set Aside for Bills')).toBe('50,00 €');
-    expect(statistic('Saved This Month')).toBe('100,00 €');
+    expect(statistic('Ingresos del mes')).toBe('900,00 €');
+    expect(statistic('Gastos del mes')).toBe('300,00 €');
+    expect(statistic('Apartado para facturas')).toBe('50,00 €');
+    expect(statistic('Ahorro del mes')).toBe('100,00 €');
     // 900 - 300 - 50 - 100
-    expect(statistic('Free To Spend Or Save')).toBe('450,00 €');
-    expect(screen.getByLabelText('Salary')).toHaveValue('900,00');
-    expect(statistic('Available Balance')).toBe('900,00 €');
+    expect(statistic('Remanente libre')).toBe('450,00 €');
+    expect(screen.getByLabelText('A repartir')).toHaveValue('900,00');
+    expect(statistic('Queda por repartir')).toBe('900,00 €');
   });
 
-  it('Available Balance es Salary menos lo asignado en el plan', () => {
+  it('Queda por repartir es Salary menos lo asignado en el plan', () => {
     mockMonthPlans({ [currentMonth]: SAVED_PLAN });
 
     render(<MonthlyPlanPage />);
 
     // 900 - (250 + 130)
-    expect(statistic('Available Balance')).toBe('520,00 €');
+    expect(statistic('Queda por repartir')).toBe('520,00 €');
   });
 
   it('Salary se puede cambiar a mano y al cambiar de mes vuelve a los ingresos de ese mes', () => {
@@ -242,12 +242,12 @@ describe('MonthlyPlanPage', () => {
     }));
     render(<MonthlyPlanPage />);
 
-    fireEvent.change(screen.getByLabelText('Salary'), { target: { value: '2000' } });
-    expect(statistic('Available Balance')).toBe('2.000,00 €');
+    fireEvent.change(screen.getByLabelText('A repartir'), { target: { value: '2000' } });
+    expect(statistic('Queda por repartir')).toBe('2.000,00 €');
 
-    fireEvent.change(screen.getByLabelText('Month'), { target: { value: String(otherMonth) } });
-    expect(screen.getByLabelText('Salary')).toHaveValue('700,00');
-    expect(statistic('Income This Month')).toBe('700,00 €');
+    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: String(otherMonth) } });
+    expect(screen.getByLabelText('A repartir')).toHaveValue('700,00');
+    expect(statistic('Ingresos del mes')).toBe('700,00 €');
   });
 
   it('después de guardar vuelve a pedir las cifras del mes', async () => {
@@ -277,7 +277,7 @@ describe('MonthlyPlanPage', () => {
     const tags = [...document.querySelectorAll('tr.ant-table-row .ant-tag')].map(
       (tag) => tag.textContent
     );
-    expect(tags).toEqual(['SAVING', 'BILLS FUND']);
-    expect(screen.getByText('Fijos piso (Bills fund)')).toBeInTheDocument();
+    expect(tags).toEqual(['AHORRO', 'FONDO PARA GASTOS']);
+    expect(screen.getByText('Fijos piso (Fondo para gastos)')).toBeInTheDocument();
   });
 });

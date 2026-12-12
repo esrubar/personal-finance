@@ -17,8 +17,8 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({ categories, valu
   return (
     <Select
       mode="multiple"
-      aria-label="Categories"
-      placeholder="All categories"
+      aria-label="Categorías"
+      placeholder="Todas las categorías"
       allowClear
       maxTagCount={2}
       value={value}

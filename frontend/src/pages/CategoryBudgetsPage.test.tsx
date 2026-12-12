@@ -59,11 +59,11 @@ describe('CategoryBudgetsPage', () => {
   it('abre el formulario vacío para crear', async () => {
     render(<CategoryBudgetsPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: /configure budget/i }));
+    fireEvent.click(screen.getByRole('button', { name: /añadir presupuesto/i }));
 
     const form = await screen.findByTestId('budget-form');
     expect(within(form).getByText('nuevo')).toBeInTheDocument();
-    expect(screen.getByText('Assign Monthly Budget')).toBeInTheDocument();
+    expect(screen.getByText('Añadir presupuesto mensual')).toBeInTheDocument();
   });
 
   it('abre el formulario con el presupuesto de la fila para editar y recarga al guardar', async () => {
@@ -73,7 +73,7 @@ describe('CategoryBudgetsPage', () => {
 
     const form = await screen.findByTestId('budget-form');
     expect(within(form).getByText('b2')).toBeInTheDocument();
-    expect(screen.getByText('Edit Monthly Budget')).toBeInTheDocument();
+    expect(screen.getByText('Editar presupuesto mensual')).toBeInTheDocument();
 
     fireEvent.click(within(form).getByText('Guardar'));
 
@@ -85,7 +85,7 @@ describe('CategoryBudgetsPage', () => {
       render(<CategoryBudgetsPage />);
 
       clickDelete('Comida');
-      expect(await screen.findByText('Delete budget?')).toBeInTheDocument();
+      expect(await screen.findByText('¿Borrar el presupuesto?')).toBeInTheDocument();
       await answerConfirm('No');
 
       expect(deleteCategoryBudget).not.toHaveBeenCalled();
@@ -96,11 +96,11 @@ describe('CategoryBudgetsPage', () => {
       render(<CategoryBudgetsPage />);
 
       clickDelete('Comida');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(mockedUseBudgets).toHaveBeenLastCalledWith(1));
       expect(deleteCategoryBudget).toHaveBeenCalledWith('b1');
-      expect(success).toHaveBeenCalledWith('Budget deleted successfully');
+      expect(success).toHaveBeenCalledWith('Presupuesto borrado');
     });
 
     it('si falla muestra el error y no vuelve a pedir la lista', async () => {
@@ -109,7 +109,7 @@ describe('CategoryBudgetsPage', () => {
       render(<CategoryBudgetsPage />);
 
       clickDelete('Comida');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(error).toHaveBeenCalledWith('No tienes permiso'));
       expect(mockedUseBudgets).toHaveBeenLastCalledWith(0);

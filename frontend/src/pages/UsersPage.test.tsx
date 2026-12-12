@@ -57,14 +57,14 @@ describe('UsersPage', () => {
   it('muestra el rol de cada usuario', () => {
     renderPage();
 
-    expect(screen.getByText('ADMIN')).toBeInTheDocument();
-    expect(screen.getAllByText('USER')).toHaveLength(2);
+    expect(screen.getByText('ADMINISTRADOR')).toBeInTheDocument();
+    expect(screen.getAllByText('USUARIO')).toHaveLength(2);
   });
 
   it('cambiar el rol actualiza la tabla y la URL, y vuelve a la página 1', () => {
     renderPage('/users?page=2');
 
-    fireEvent.click(screen.getByText('Admin'));
+    fireEvent.click(screen.getByText('Administradores'));
 
     expect(visibleNames()).toEqual(['Inés']);
     expect(screen.getByTestId('location').textContent).toBe('?role=admin');
@@ -73,7 +73,7 @@ describe('UsersPage', () => {
   it('limpiar quita los filtros', () => {
     renderPage('/users?role=admin&q=ines');
 
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /limpiar filtros/i }));
 
     expect(visibleNames()).toHaveLength(3);
     expect(screen.getByTestId('location').textContent).toBe('');
@@ -83,7 +83,7 @@ describe('UsersPage', () => {
     renderPage();
 
     clickDelete('Marta');
-    expect(await screen.findByText('Delete user?')).toBeInTheDocument();
+    expect(await screen.findByText('¿Borrar el usuario?')).toBeInTheDocument();
     await answerConfirm('No');
 
     expect(deleteUser).not.toHaveBeenCalled();
@@ -95,7 +95,7 @@ describe('UsersPage', () => {
     expect(useUsers).toHaveBeenLastCalledWith(0);
 
     clickDelete('Marta');
-    await answerConfirm('Yes');
+    await answerConfirm('Sí');
 
     await waitFor(() => expect(useUsers).toHaveBeenLastCalledWith(1));
     expect(deleteUser).toHaveBeenCalledWith('u2');
@@ -108,7 +108,7 @@ describe('UsersPage', () => {
     renderPage();
 
     clickDelete('Marta');
-    await answerConfirm('Yes');
+    await answerConfirm('Sí');
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
     expect(useUsers).toHaveBeenLastCalledWith(0);

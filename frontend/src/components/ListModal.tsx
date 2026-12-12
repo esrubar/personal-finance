@@ -28,16 +28,16 @@ export const ListModal = ({ onSelectExpense, isModalOpen, handleCloseModal }: Us
 
   const columns: ColumnsType<Expense> = [
     {
-      title: 'Description',
+      title: 'Descripción',
       dataIndex: 'description',
     },
     {
-      title: 'Amount',
+      title: 'Importe',
       dataIndex: 'amount',
       render: (v: number) => formatAmount(v),
     },
     {
-      title: 'Date',
+      title: 'Fecha',
       dataIndex: 'transactionDate',
       render: (date: string) => (
         <DatePicker
@@ -50,16 +50,16 @@ export const ListModal = ({ onSelectExpense, isModalOpen, handleCloseModal }: Us
   ];
 
   return (
-    <Modal open={isModalOpen} onCancel={handleCloseModal} footer={null} title="Select Expense">
+    <Modal open={isModalOpen} onCancel={handleCloseModal} footer={null} title="Selecciona un gasto">
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <Input
-          placeholder="Search by description..."
+          placeholder="Buscar por descripción..."
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           onPressEnter={handleSearch}
         />
         <Button type="primary" onClick={handleSearch}>
-          Search
+          Buscar
         </Button>
       </div>
       {expenses === null ? (

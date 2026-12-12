@@ -58,7 +58,7 @@ describe('AppRoutes', () => {
     renderAt('/categories');
 
     expect(screen.getByRole('status', { name: 'Cargando página' })).toBeInTheDocument();
-    expect(screen.getByText('Monthly Plan')).toBeInTheDocument();
+    expect(screen.getByText('Plan mensual')).toBeInTheDocument();
 
     expect(await screen.findByText('Categories page')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Cargando página' })).not.toBeInTheDocument();

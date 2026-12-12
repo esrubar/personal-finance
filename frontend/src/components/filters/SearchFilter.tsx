@@ -16,7 +16,7 @@ interface SearchFilterProps {
 export const SearchFilter: React.FC<SearchFilterProps> = ({
   value,
   onChange,
-  placeholder = 'Search description',
+  placeholder = 'Buscar por descripción',
 }) => {
   const [text, setText] = useState(value);
   // Último valor confirmado, para no avisar de un cambio que no es tal
@@ -27,7 +27,7 @@ export const SearchFilter: React.FC<SearchFilterProps> = ({
     onChangeRef.current = onChange;
   }, [onChange]);
 
-  // Si el valor cambia desde fuera (p. ej. "Clear filters" o atrás en el navegador), se sincroniza
+  // Si el valor cambia desde fuera (p. ej. "Limpiar filtros" o atrás en el navegador), se sincroniza
   // en el mismo render. Se compara sin espacios para no comerse un espacio final mientras se escribe.
   const [prevValue, setPrevValue] = useState(value);
   if (prevValue !== value) {
@@ -52,7 +52,7 @@ export const SearchFilter: React.FC<SearchFilterProps> = ({
 
   return (
     <Input.Search
-      aria-label="Search"
+      aria-label="Buscar"
       placeholder={placeholder}
       allowClear
       value={text}

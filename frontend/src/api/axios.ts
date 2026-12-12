@@ -1,5 +1,5 @@
 // src/api/axios.ts
-import axios, { type AxiosResponse } from 'axios';
+import axios, { AxiosError, type AxiosResponse } from 'axios';
 import qs from 'qs';
 
 const instance = axios.create({
@@ -37,13 +37,18 @@ export const onSessionExpired = (handler: () => void): (() => void) => {
   };
 };
 
-// Sustituye el mensaje de axios ("Request failed with status code 403") por el del backend. El
-// error sigue siendo el mismo; los de red y las cancelaciones no tienen `response` y no cambian.
+// Sustituye el mensaje de axios, que está en inglés ("Request failed with status code 403",
+// "Network Error"), por el del backend o por uno propio. El error sigue siendo el mismo; las
+// cancelaciones no cambian.
 // Además avisa si la sesión ha caducado (ver `onSessionExpired`).
 instance.interceptors.response.use(undefined, (error: unknown) => {
   if (axios.isAxiosError(error) && error.response) {
-    error.message = getBackendMessage(error.response) || error.message;
+    error.message =
+      getBackendMessage(error.response) ||
+      `El servidor ha respondido con un error (${error.response.status})`;
     if (isSessionExpired(error.response)) sessionExpiredHandler?.();
+  } else if (axios.isAxiosError(error) && error.code === AxiosError.ERR_NETWORK) {
+    error.message = 'No se ha podido conectar con el servidor';
   }
   return Promise.reject(error);
 });

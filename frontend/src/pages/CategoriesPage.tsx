@@ -20,11 +20,12 @@ import type { ColumnsType } from 'antd/es/table';
 import { useCategories } from '../hooks/useCategories';
 import { useDeleteCategory } from '../hooks/useCategoryMutations';
 import { categoriesForType } from '../models/category';
-import type { Category } from '../models/category';
+import type { Category, CategoryType } from '../models/category';
 import CategoryForm from '../components/forms/CategoryForm';
 import { enumField, textField, useUrlFilters } from '../hooks/useUrlFilters.ts';
 import type { FilterValues } from '../hooks/useUrlFilters.ts';
 import { toAntdPagination } from '../utils/tablePagination.ts';
+import { categoryTypeLabels } from '../utils/categoryType.ts';
 import { matchesText } from '../utils/textSearch.ts';
 import { FilterBar, SearchFilter, SegmentedFilter } from '../components/filters';
 
@@ -40,21 +41,21 @@ const categoryFilterSchema = {
 type CategoryFilters = FilterValues<typeof categoryFilterSchema>;
 
 const typeOptions: { label: string; value: CategoryFilters['type'] }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Income', value: 'income' },
-  { label: 'Expense', value: 'expense' },
+  { label: 'Todas', value: 'all' },
+  { label: 'Ingresos', value: 'income' },
+  { label: 'Gastos', value: 'expense' },
 ];
 
 const calculableOptions: { label: string; value: CategoryFilters['calculable'] }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Calculable', value: 'yes' },
-  { label: 'Not calculable', value: 'no' },
+  { label: 'Todas', value: 'all' },
+  { label: 'En los cálculos', value: 'yes' },
+  { label: 'Fuera de los cálculos', value: 'no' },
 ];
 
 const statusOptions: { label: string; value: CategoryFilters['status'] }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Enabled', value: 'enabled' },
-  { label: 'Disabled', value: 'disabled' },
+  { label: 'Todas', value: 'all' },
+  { label: 'Activas', value: 'enabled' },
+  { label: 'Desactivadas', value: 'disabled' },
 ];
 
 /**
@@ -118,7 +119,7 @@ export const CategoriesPage: React.FC = () => {
 
   const columns: ColumnsType<Category> = [
     {
-      title: 'Name',
+      title: 'Nombre',
       dataIndex: 'name',
       key: 'name',
       render: (text, record) => (
@@ -133,7 +134,7 @@ export const CategoriesPage: React.FC = () => {
       ),
     },
     {
-      title: 'Type',
+      title: 'Tipo',
       dataIndex: 'type',
       key: 'type',
       width: 140,
@@ -149,13 +150,13 @@ export const CategoriesPage: React.FC = () => {
 
         return (
           <Tag color={tagColor} style={styles.flatTag}>
-            {type.toUpperCase()}
+            {(categoryTypeLabels[type.toLowerCase() as CategoryType] ?? type).toUpperCase()}
           </Tag>
         );
       },
     },
     {
-      title: 'Calculable',
+      title: 'En los cálculos',
       dataIndex: 'isCalculable',
       key: 'isCalculable',
       width: 140,
@@ -164,19 +165,19 @@ export const CategoriesPage: React.FC = () => {
 
         return (
           <Tag color={tagColor} style={styles.flatTag}>
-            {isCalculable ? 'YES' : 'NO'}
+            {isCalculable ? 'SÍ' : 'NO'}
           </Tag>
         );
       },
     },
     {
-      title: 'Actions',
+      title: 'Acciones',
       key: 'actions',
       align: 'right' as const,
       width: 120,
       render: (_, record) => (
         <Space size="small" onClick={(e) => e.stopPropagation()}>
-          <Tooltip title="Edit">
+          <Tooltip title="Editar">
             <Button
               type="text"
               icon={<EditOutlined />}
@@ -185,12 +186,12 @@ export const CategoriesPage: React.FC = () => {
             />
           </Tooltip>
 
-          <Tooltip title="Delete">
+          <Tooltip title="Borrar">
             <Popconfirm
-              title="Delete category?"
-              description="Categories with transactions or budgets cannot be deleted."
+              title="¿Borrar la categoría?"
+              description="No se pueden borrar las categorías con movimientos o presupuestos."
               onConfirm={() => handleDelete(record._id!)}
-              okText="Yes"
+              okText="Sí"
               cancelText="No"
               placement="topRight"
             >
@@ -211,7 +212,7 @@ export const CategoriesPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          title="Execution Error"
+          title="No se han podido cargar las categorías"
           description={error.message}
           type="error"
           showIcon
@@ -225,11 +226,9 @@ export const CategoriesPage: React.FC = () => {
         <Col xs={24} lg={18}>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              Categories
+              Categorías
             </Title>
-            <Text type="secondary">
-              Configure transactional clusters, tracking types, and ledger inclusion rules
-            </Text>
+            <Text type="secondary">Organiza tus categorías de gastos e ingresos</Text>
           </Space>
         </Col>
         <Col xs={24} lg={6} style={styles.headerActionCol}>
@@ -240,31 +239,31 @@ export const CategoriesPage: React.FC = () => {
             onClick={handleOpenCreate}
             block
           >
-            New Category
+            Añadir categoría
           </Button>
         </Col>
       </Row>
 
       <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
         <SearchFilter
-          placeholder="Search name"
+          placeholder="Buscar por nombre"
           value={filters.q}
           onChange={(q) => setFilter('q', q)}
         />
         <SegmentedFilter
-          ariaLabel="Type"
+          ariaLabel="Tipo"
           options={typeOptions}
           value={filters.type}
           onChange={(type) => setFilter('type', type)}
         />
         <SegmentedFilter
-          ariaLabel="Calculable"
+          ariaLabel="Incluidas en los cálculos"
           options={calculableOptions}
           value={filters.calculable}
           onChange={(calculable) => setFilter('calculable', calculable)}
         />
         <SegmentedFilter
-          ariaLabel="Status"
+          ariaLabel="Estado"
           options={statusOptions}
           value={filters.status}
           onChange={(status) => setFilter('status', status)}
@@ -302,9 +301,7 @@ export const CategoriesPage: React.FC = () => {
         title={
           <Space style={styles.modalTitle}>
             <TagOutlined style={editingCategory ? styles.editIcon : styles.addIcon} />
-            <span>
-              {editingCategory ? 'Modify Category Properties' : 'Create Configuration Category'}
-            </span>
+            <span>{editingCategory ? 'Editar categoría' : 'Añadir categoría'}</span>
           </Space>
         }
         destroyOnHidden

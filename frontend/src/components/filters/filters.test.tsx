@@ -11,7 +11,7 @@ describe('FilterBar', () => {
     );
 
     expect(screen.getByText('filtro')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /limpiar filtros/i }));
     expect(onClear).toHaveBeenCalled();
   });
 
@@ -22,7 +22,7 @@ describe('FilterBar', () => {
       </FilterBar>
     );
 
-    expect(screen.getByRole('button', { name: /clear filters/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /limpiar filtros/i })).toBeDisabled();
   });
 });
 
@@ -68,17 +68,17 @@ describe('SegmentedFilter', () => {
     const onChange = vi.fn();
     render(
       <SegmentedFilter
-        ariaLabel="Project"
+        ariaLabel="Proyecto"
         options={[
-          { label: 'All', value: 'all' },
-          { label: 'Only projects', value: 'only' },
+          { label: 'Todos', value: 'all' },
+          { label: 'Solo proyectos', value: 'only' },
         ]}
         value="all"
         onChange={onChange}
       />
     );
 
-    fireEvent.click(screen.getByText('Only projects'));
+    fireEvent.click(screen.getByText('Solo proyectos'));
 
     expect(onChange).toHaveBeenCalledWith('only');
   });

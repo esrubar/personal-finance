@@ -28,10 +28,10 @@ describe('LoginPage', () => {
   it('valida que los campos sean obligatorios', async () => {
     renderLogin();
 
-    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
-    expect(await screen.findByText('Please enter your username')).toBeInTheDocument();
-    expect(screen.getByText('Please enter your password')).toBeInTheDocument();
+    expect(await screen.findByText('Introduce tu nombre de usuario')).toBeInTheDocument();
+    expect(screen.getByText('Introduce tu contraseña')).toBeInTheDocument();
     expect(login).not.toHaveBeenCalled();
   });
 
@@ -39,9 +39,9 @@ describe('LoginPage', () => {
     login.mockResolvedValue({ _id: '1', name: 'alice', role: 'user' });
     renderLogin();
 
-    await userEvent.type(screen.getByPlaceholderText('Username'), 'alice');
-    await userEvent.type(screen.getByPlaceholderText('Password'), 'secreta');
-    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    await userEvent.type(screen.getByPlaceholderText('Usuario'), 'alice');
+    await userEvent.type(screen.getByPlaceholderText('Contraseña'), 'secreta');
+    await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
     expect(await screen.findByText('Overview page')).toBeInTheDocument();
     expect(login).toHaveBeenCalledWith({ name: 'alice', password: 'secreta' });
@@ -53,9 +53,9 @@ describe('LoginPage', () => {
     const errorToast = vi.spyOn(message, 'error').mockImplementation(() => (() => {}) as never);
     renderLogin();
 
-    await userEvent.type(screen.getByPlaceholderText('Username'), 'alice');
-    await userEvent.type(screen.getByPlaceholderText('Password'), 'mala');
-    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    await userEvent.type(screen.getByPlaceholderText('Usuario'), 'alice');
+    await userEvent.type(screen.getByPlaceholderText('Contraseña'), 'mala');
+    await userEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
     await waitFor(() =>
       expect(errorToast).toHaveBeenCalledWith('Usuario o contraseña incorrectos')

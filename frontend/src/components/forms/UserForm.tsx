@@ -36,16 +36,16 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onSuccess }) =>
       if (initialData && initialData._id) {
         // Update logic
         await updateUser(initialData._id, { ...initialData, name: values.name });
-        message.success('User updated successfully');
+        message.success('Usuario actualizado');
       } else {
         // Registration logic
         await register(values);
-        message.success('User created successfully');
+        message.success('Usuario creado');
       }
 
       if (onSuccess) onSuccess();
     } catch (err) {
-      message.error(getErrorMessage(err, 'Error saving user'));
+      message.error(getErrorMessage(err, 'No se ha podido guardar el usuario'));
     }
   };
 
@@ -53,26 +53,26 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onSuccess }) =>
     <Form form={form} layout="vertical" onFinish={onFinish} initialValues={{ name: '' }}>
       <Form.Item
         name="name"
-        label="Name"
-        rules={[{ required: true, message: 'Please enter the name' }]}
+        label="Nombre"
+        rules={[{ required: true, message: 'Introduce el nombre' }]}
       >
-        <Input placeholder="Enter full name" />
+        <Input placeholder="Nombre de usuario" />
       </Form.Item>
 
       {/* Only show and require password field when creating a new user */}
       {!initialData && (
         <Form.Item
           name="password"
-          label="Password"
-          rules={[{ required: true, message: 'Please enter a password' }]}
+          label="Contraseña"
+          rules={[{ required: true, message: 'Introduce una contraseña' }]}
         >
-          <Input.Password placeholder="Enter secure password" />
+          <Input.Password placeholder="Contraseña segura" />
         </Form.Item>
       )}
 
       <Form.Item style={{ marginTop: 24 }}>
         <Button type="primary" htmlType="submit" block>
-          {initialData ? 'Update' : 'Create'} User
+          {initialData ? 'Guardar cambios' : 'Añadir usuario'}
         </Button>
       </Form.Item>
     </Form>

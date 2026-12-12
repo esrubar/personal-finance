@@ -36,7 +36,7 @@ const mockLinkedExpense = (result: Partial<ReturnType<typeof useExpense>>) =>
 const mockSearch = (expenses: Expense[] | null) =>
   vi.mocked(useExpensesByDescription).mockReturnValue({ expenses, loading: false, error: null });
 
-const submit = () => userEvent.click(screen.getByRole('button', { name: /update income entry/i }));
+const submit = () => userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
 describe('IncomeForm', () => {
   beforeEach(() => {
@@ -75,11 +75,11 @@ describe('IncomeForm', () => {
   it('no muestra el id mientras carga el gasto ni si no se puede cargar', () => {
     mockLinkedExpense({ loading: true });
     const { rerender } = render(<IncomeForm initialData={existingIncome} />);
-    expect(screen.getByText('Loading expense...')).toBeInTheDocument();
+    expect(screen.getByText('Cargando gasto...')).toBeInTheDocument();
 
     mockLinkedExpense({ error: new Error('500') });
     rerender(<IncomeForm initialData={existingIncome} />);
-    expect(screen.getByText('Expense not available')).toBeInTheDocument();
+    expect(screen.getByText('Gasto no disponible')).toBeInTheDocument();
     expect(screen.queryByText('exp-1')).not.toBeInTheDocument();
   });
 
@@ -87,7 +87,7 @@ describe('IncomeForm', () => {
     mockSearch([linkedExpense, { ...linkedExpense, _id: 'exp-2', description: 'Taxi' }]);
     render(<IncomeForm initialData={existingIncome} />);
 
-    await userEvent.click(screen.getByLabelText('Link to Existing Expense'));
+    await userEvent.click(screen.getByLabelText('Vincular a un gasto'));
 
     expect(await screen.findByText(/Taxi/)).toBeInTheDocument();
     expect(document.querySelectorAll('.ant-select-item-option')).toHaveLength(2);

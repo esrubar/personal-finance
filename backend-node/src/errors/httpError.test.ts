@@ -26,14 +26,20 @@ describe('errorMiddleware', () => {
     expect(res.body).toEqual({ message: 'Parámetro no válido' });
   });
 
-  it('respeta el status 4xx de errores de terceros', async () => {
-    const error = Object.assign(new Error('No encontrado'), { status: 404 });
+  it.each([
+    { status: 413, message: 'La petición es demasiado grande' },
+    { status: 404, message: 'La petición no es válida' },
+  ])(
+    'respeta el status $status de errores de terceros con un mensaje en español',
+    async ({ status, message }) => {
+      const error = Object.assign(new Error('Message in English'), { status });
 
-    const res = await request(buildApp(error)).get('/boom');
+      const res = await request(buildApp(error)).get('/boom');
 
-    expect(res.status).toBe(404);
-    expect(res.body).toEqual({ message: 'No encontrado' });
-  });
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({ message });
+    },
+  );
 
   it('responde 500 genérico sin filtrar el detalle de errores inesperados', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -53,6 +59,6 @@ describe('errorMiddleware', () => {
       .send('{ esto no es json');
 
     expect(res.status).toBe(400);
-    expect(res.body.message).toEqual(expect.any(String));
+    expect(res.body.message).toBe('La petición no es válida');
   });
 });

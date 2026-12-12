@@ -53,9 +53,9 @@ const incomeFilterSchema = {
 };
 
 const linkedOptions: { label: string; value: IncomeLinkedFilter }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Linked to expense', value: 'only' },
-  { label: 'Not linked', value: 'exclude' },
+  { label: 'Todos', value: 'all' },
+  { label: 'Vinculados a un gasto', value: 'only' },
+  { label: 'Sin vincular', value: 'exclude' },
 ];
 
 export const IncomesPage: React.FC = () => {
@@ -73,7 +73,7 @@ export const IncomesPage: React.FC = () => {
 
   const columns = [
     {
-      title: 'Amount',
+      title: 'Importe',
       dataIndex: 'amount',
       key: 'amount',
       width: 140,
@@ -84,12 +84,12 @@ export const IncomesPage: React.FC = () => {
       ),
     },
     {
-      title: 'Description',
+      title: 'Descripción',
       dataIndex: 'description',
       key: 'description',
     },
     {
-      title: 'Category',
+      title: 'Categoría',
       dataIndex: ['category', 'name'],
       key: 'category',
       width: 160,
@@ -100,7 +100,7 @@ export const IncomesPage: React.FC = () => {
       ),
     },
     {
-      title: 'Date',
+      title: 'Fecha',
       key: 'date',
       width: 130,
       render: (_: unknown, record: Income) => {
@@ -108,11 +108,19 @@ export const IncomesPage: React.FC = () => {
         const dateToShow = record.transactionDate
           ? fromApiDay(record.transactionDate).toDate()
           : record.auditable?.createdAt;
-        return <Text style={styles.dateText}>{new Date(dateToShow!).toLocaleDateString()}</Text>;
+        return (
+          <Text style={styles.dateText}>
+            {new Date(dateToShow!).toLocaleDateString('es-ES', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+            })}
+          </Text>
+        );
       },
     },
     {
-      title: 'Actions',
+      title: 'Acciones',
       key: 'actions',
       align: 'right' as const,
       width: 120,
@@ -128,18 +136,20 @@ export const IncomesPage: React.FC = () => {
             style={styles.editButton}
           />
           <Popconfirm
-            title="Delete income?"
-            description="This action cannot be undone."
+            title="¿Borrar el ingreso?"
+            description="Esta acción no se puede deshacer."
             onConfirm={async () => {
               try {
                 await deleteIncome(record._id!);
-                message.success('Income deleted successfully');
+                message.success('Ingreso borrado');
                 setRefreshKey((prev) => prev + 1);
               } catch (err) {
-                message.error(err instanceof Error ? err.message : 'Error deleting income');
+                message.error(
+                  err instanceof Error ? err.message : 'No se ha podido borrar el ingreso'
+                );
               }
             }}
-            okText="Yes"
+            okText="Sí"
             cancelText="No"
             placement="topRight"
           >
@@ -164,7 +174,7 @@ export const IncomesPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          title="Connection Error"
+          title="No se han podido cargar los ingresos"
           description={error.message}
           type="error"
           showIcon
@@ -178,9 +188,9 @@ export const IncomesPage: React.FC = () => {
         <Col xs={24} lg={18}>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              Incomes
+              Ingresos
             </Title>
-            <Text type="secondary">Manage your revenue streams and incoming funds</Text>
+            <Text type="secondary">Consulta y gestiona tus ingresos</Text>
           </Space>
         </Col>
         <Col xs={24} lg={6} style={styles.headerActionCol}>
@@ -191,7 +201,7 @@ export const IncomesPage: React.FC = () => {
             onClick={handleOpenModal}
             block
           >
-            New Income
+            Añadir ingreso
           </Button>
         </Col>
       </Row>
@@ -205,7 +215,7 @@ export const IncomesPage: React.FC = () => {
         />
         <SearchFilter value={filters.q} onChange={(q) => setFilter('q', q)} />
         <SegmentedFilter
-          ariaLabel="Linked to expense"
+          ariaLabel="Vinculación a un gasto"
           options={linkedOptions}
           value={filters.linked}
           onChange={(linked) => setFilter('linked', linked)}
@@ -216,7 +226,7 @@ export const IncomesPage: React.FC = () => {
         <Col xs={24} md={12}>
           <Card variant="borderless" style={styles.metricsCard}>
             <AmountStatistic
-              title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
+              title={`Total del mes (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
               value={incomes?.summary.periodTotal}
               styles={{ content: styles.metricPrimaryValue }}
             />
@@ -225,7 +235,7 @@ export const IncomesPage: React.FC = () => {
         <Col xs={24} md={12}>
           <Card variant="borderless" style={styles.metricsCard}>
             <AmountStatistic
-              title="Filtered Total"
+              title="Total filtrado"
               value={incomes?.summary.filteredTotal}
               styles={{ content: styles.metricSecondaryValue }}
             />
@@ -252,7 +262,7 @@ export const IncomesPage: React.FC = () => {
         title={
           <Space style={styles.modalTitle}>
             <WalletOutlined style={editingIncome ? styles.editIcon : styles.addIcon} />
-            <span>{editingIncome ? 'Modify Income Details' : 'Register New Income'}</span>
+            <span>{editingIncome ? 'Editar ingreso' : 'Añadir ingreso'}</span>
           </Space>
         }
         destroyOnHidden

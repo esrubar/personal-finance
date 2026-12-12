@@ -36,19 +36,19 @@ describe('mensajes de error de la API', () => {
     { name: 'un message que no es texto', status: 400, body: '{"message":{"code":1}}' },
     { name: 'una página HTML', status: 404, body: '\n<!DOCTYPE html><p>Cannot GET /test</p>' },
     { name: 'texto plano de un 5xx', status: 504, body: 'FUNCTION_INVOCATION_TIMEOUT' },
-  ])('mantiene el mensaje de axios con $name', async ({ status, body }) => {
+  ])('usa un mensaje propio con el código con $name', async ({ status, body }) => {
     expect(await getError(status, body)).toMatchObject({
-      message: `Request failed with status code ${status}`,
+      message: `El servidor ha respondido con un error (${status})`,
     });
   });
 
-  it('no cambia los errores de red', async () => {
+  it('traduce los errores de red', async () => {
     const networkError = new AxiosError('Network Error', AxiosError.ERR_NETWORK);
 
     await expect(api.get('/test', { adapter: () => Promise.reject(networkError) })).rejects.toBe(
       networkError
     );
-    expect(networkError.message).toBe('Network Error');
+    expect(networkError.message).toBe('No se ha podido conectar con el servidor');
   });
 
   it('una petición abortada se sigue reconociendo como cancelada', async () => {

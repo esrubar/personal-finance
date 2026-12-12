@@ -34,26 +34,26 @@ export function LoginPage() {
             <WalletOutlined style={styles.logoIcon} />
           </div>
           <Title level={2} style={styles.title}>
-            Welcome Back
+            Te damos la bienvenida
           </Title>
-          <Text type="secondary">Sign in to your financial dashboard</Text>
+          <Text type="secondary">Inicia sesión para ver tus finanzas</Text>
         </div>
 
         <Form name="login" onFinish={onFinish} layout="vertical" size="large">
           <Form.Item
             name="name"
-            rules={[{ required: true, message: 'Please enter your username' }]}
+            rules={[{ required: true, message: 'Introduce tu nombre de usuario' }]}
           >
-            <Input prefix={<UserOutlined style={{ color: '#bfbfbf' }} />} placeholder="Username" />
+            <Input prefix={<UserOutlined style={{ color: '#bfbfbf' }} />} placeholder="Usuario" />
           </Form.Item>
 
           <Form.Item
             name="password"
-            rules={[{ required: true, message: 'Please enter your password' }]}
+            rules={[{ required: true, message: 'Introduce tu contraseña' }]}
           >
             <Input.Password
               prefix={<LockOutlined style={{ color: '#bfbfbf' }} />}
-              placeholder="Password"
+              placeholder="Contraseña"
             />
           </Form.Item>
 
@@ -66,14 +66,14 @@ export function LoginPage() {
               loading={loading}
               style={styles.loginButton}
             >
-              Sign In
+              Iniciar sesión
             </Button>
           </Form.Item>
         </Form>
       </Card>
 
       <Text type="secondary" style={styles.footerText}>
-        Financial Management System © 2026
+        Gestión de finanzas personales © 2026
       </Text>
     </div>
   );

@@ -52,55 +52,55 @@ export const CategoryBudgetsPage: React.FC = () => {
   const handleDelete = async (id: string) => {
     try {
       await deleteCategoryBudget(id);
-      message.success('Budget deleted successfully');
+      message.success('Presupuesto borrado');
       setRefreshKey((prev) => prev + 1);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Error deleting budget');
+      message.error(err instanceof Error ? err.message : 'No se ha podido borrar el presupuesto');
     }
   };
 
   const columns = [
     {
-      title: 'Category',
+      title: 'Categoría',
       dataIndex: 'categoryName',
       key: 'categoryName',
       render: (name: string) => <Text style={styles.categoryText}>{name}</Text>,
     },
     {
-      title: 'Assigned Limit',
+      title: 'Importe',
       dataIndex: 'budgetAmount',
       key: 'budgetAmount',
       align: 'right' as const,
       render: (amount: number) => <span style={styles.amountText}>{formatAmount(amount)}</span>,
     },
     {
-      title: 'Month',
+      title: 'Mes',
       dataIndex: 'month',
       key: 'month',
       align: 'center' as const,
     },
     {
-      title: 'Year',
+      title: 'Año',
       dataIndex: 'year',
       key: 'year',
       align: 'center' as const,
     },
     {
-      title: 'Actions',
+      title: 'Acciones',
       key: 'actions',
       align: 'right' as const,
       width: 120,
       render: (_: unknown, record: CategoryBudget) => (
         <Space size="small">
-          <Tooltip title="Edit">
+          <Tooltip title="Editar">
             <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenEdit(record)} />
           </Tooltip>
-          <Tooltip title="Delete">
+          <Tooltip title="Borrar">
             <Popconfirm
-              title="Delete budget?"
-              description="This action cannot be undone."
+              title="¿Borrar el presupuesto?"
+              description="Esta acción no se puede deshacer."
               onConfirm={() => handleDelete(record._id!)}
-              okText="Yes"
+              okText="Sí"
               cancelText="No"
               placement="topRight"
             >
@@ -116,7 +116,7 @@ export const CategoryBudgetsPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          title="Loading Error"
+          title="No se han podido cargar los presupuestos"
           description={error.message}
           type="error"
           showIcon
@@ -129,9 +129,9 @@ export const CategoryBudgetsPage: React.FC = () => {
         <Col xs={24} lg={18}>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              Spending Limits
+              Presupuestos
             </Title>
-            <Text type="secondary">Manage monthly budget caps per category</Text>
+            <Text type="secondary">Define cuánto quieres gastar al mes en cada categoría</Text>
           </Space>
         </Col>
         <Col xs={24} lg={6} style={styles.headerActionCol}>
@@ -142,7 +142,7 @@ export const CategoryBudgetsPage: React.FC = () => {
             onClick={handleOpenCreate}
             block
           >
-            Configure Budget
+            Añadir presupuesto
           </Button>
         </Col>
       </Row>
@@ -164,7 +164,9 @@ export const CategoryBudgetsPage: React.FC = () => {
         title={
           <Space>
             <WalletOutlined style={{ color: '#1890ff' }} />
-            <span>{editingBudget ? 'Edit Monthly Budget' : 'Assign Monthly Budget'}</span>
+            <span>
+              {editingBudget ? 'Editar presupuesto mensual' : 'Añadir presupuesto mensual'}
+            </span>
           </Space>
         }
         destroyOnHidden

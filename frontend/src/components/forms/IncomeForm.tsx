@@ -51,7 +51,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
         ? toExpenseOption(linkedExpense)
         : {
             value: linkedExpenseId,
-            label: linkedExpenseError ? 'Expense not available' : 'Loading expense...',
+            label: linkedExpenseError ? 'Gasto no disponible' : 'Cargando gasto...',
           }
     );
   }
@@ -88,16 +88,16 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
 
       if (initialData && initialData._id) {
         await updateIncome(initialData._id, { ...initialData, ...payload });
-        message.success('Income updated successfully');
+        message.success('Ingreso actualizado');
       } else {
         await createIncome(payload as Income);
-        message.success('Income created successfully');
+        message.success('Ingreso creado');
       }
 
       if (onSuccess) onSuccess();
       if (!initialData) form.resetFields();
     } catch (err) {
-      message.error(getErrorMessage(err, 'Error saving income'));
+      message.error(getErrorMessage(err, 'No se ha podido guardar el ingreso'));
     }
   };
 
@@ -111,36 +111,36 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
     >
       <Form.Item
         name="amount"
-        label="Income Amount"
-        rules={[{ required: true, message: 'Please enter the income amount' }]}
+        label="Importe"
+        rules={[{ required: true, message: 'Introduce el importe' }]}
       >
         <AmountInput style={styles.fullWidth} placeholder="0,00" min={0} size="large" />
       </Form.Item>
 
       <Form.Item
         name="description"
-        label="Description / Source"
-        rules={[{ required: true, message: 'Please enter a description' }]}
+        label="Descripción"
+        rules={[{ required: true, message: 'Introduce una descripción' }]}
       >
-        <Input placeholder="e.g., Monthly salary, Freelance invoice" size="large" />
+        <Input placeholder="Ej.: nómina, factura" size="large" />
       </Form.Item>
 
       <Form.Item
         name="transactionDate"
-        label="Transaction Date"
-        rules={[{ required: true, message: 'Please select a date' }]}
+        label="Fecha"
+        rules={[{ required: true, message: 'Selecciona una fecha' }]}
       >
         <DatePicker style={styles.fullWidth} format="DD/MM/YYYY" size="large" />
       </Form.Item>
 
       <Form.Item
         name="categoryId"
-        label="Accounting Category"
-        rules={[{ required: true, message: 'Please map this to a tracking category' }]}
+        label="Categoría"
+        rules={[{ required: true, message: 'Selecciona una categoría' }]}
       >
         <Select
           showSearch={{ optionFilterProp: 'label' }}
-          placeholder="Select or search category..."
+          placeholder="Selecciona o busca una categoría..."
           size="large"
           options={categoriesForType(categories, 'income', initialData?.category?._id).map(
             (cat: Category) => ({
@@ -152,17 +152,17 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
       </Form.Item>
 
       {/* Selector de Gasto Vinculado con búsqueda asíncrona */}
-      <Form.Item name="linkedExpenseId" label="Link to Existing Expense">
+      <Form.Item name="linkedExpenseId" label="Vincular a un gasto">
         <Select
           showSearch={{
             onSearch: setExpenseSearchText, // Actualiza el string de búsqueda del hook
             filterOption: false, // Desactiva el filtrado local para que mande la query a la API
           }}
           allowClear
-          placeholder="Type to search and link an expense..."
+          placeholder="Escribe para buscar un gasto..."
           size="large"
           loading={loadingExpenses}
-          notFoundContent={loadingExpenses ? 'Searching expenses...' : 'No expenses found'}
+          notFoundContent={loadingExpenses ? 'Buscando gastos...' : 'No se han encontrado gastos'}
           options={expenseOptions}
         />
       </Form.Item>
@@ -171,7 +171,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
 
       <Form.Item style={styles.actionFormItem}>
         <Button type="primary" htmlType="submit" block size="large" style={styles.submitButton}>
-          {initialData ? 'Update Income Entry' : 'Register Income Record'}
+          {initialData ? 'Guardar cambios' : 'Añadir ingreso'}
         </Button>
       </Form.Item>
     </Form>

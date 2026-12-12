@@ -11,7 +11,7 @@ export const createCategorySchema = z.object({
   type: z
     .enum(CategoryType, { error: 'El tipo debe ser "income" (ingreso) o "expense" (gasto)' })
     .optional(),
-  isCalculable: booleanField('"Calculable" debe ser verdadero o falso'),
+  isCalculable: booleanField('"Incluir en los cálculos" debe ser verdadero o falso'),
   isEnabled: booleanField('"Activa" debe ser verdadero o falso'),
 });
 

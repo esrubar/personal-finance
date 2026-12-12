@@ -37,21 +37,21 @@ export const MainLayout = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const userName = user?.name || 'Guest';
+  const userName = user?.name || 'Invitado';
   const isProd = import.meta.env.PROD;
 
   const menuItems = useMemo(
     () => [
-      { key: 'overview', label: 'Overview', to: '/overview', icon: <PieChartOutlined /> },
-      { key: 'monthly-plan', label: 'Monthly Plan', to: '/monthly-plan', icon: <AppstoreOutlined /> },
-      { key: 'incomes', label: 'Incomes', to: '/incomes', icon: <DollarOutlined /> },
-      { key: 'expenses', label: 'Expenses', to: '/expenses', icon: <CreditCardOutlined /> },
-      { key: 'saving-plans', label: 'Saving Plans', to: '/saving-plans', icon: <SafetyOutlined /> },
-      { key: 'categories', label: 'Categories', to: '/categories', icon: <SettingOutlined /> },
-      { key: 'category-budgets', label: 'Budgets', to: '/category-budgets', icon: <AppstoreOutlined /> },
-      { key: 'upload-transactions', label: 'Upload Data', to: '/upload-transactions', icon: <UploadOutlined /> },
+      { key: 'overview', label: 'Resumen', to: '/overview', icon: <PieChartOutlined /> },
+      { key: 'monthly-plan', label: 'Plan mensual', to: '/monthly-plan', icon: <AppstoreOutlined /> },
+      { key: 'incomes', label: 'Ingresos', to: '/incomes', icon: <DollarOutlined /> },
+      { key: 'expenses', label: 'Gastos', to: '/expenses', icon: <CreditCardOutlined /> },
+      { key: 'saving-plans', label: 'Proyectos de ahorro', to: '/saving-plans', icon: <SafetyOutlined /> },
+      { key: 'categories', label: 'Categorías', to: '/categories', icon: <SettingOutlined /> },
+      { key: 'category-budgets', label: 'Presupuestos', to: '/category-budgets', icon: <AppstoreOutlined /> },
+      { key: 'upload-transactions', label: 'Importar movimientos', to: '/upload-transactions', icon: <UploadOutlined /> },
       ...(user?.role === 'admin'
-        ? [{ key: 'users', label: 'Users', to: '/users', icon: <UserOutlined /> }]
+        ? [{ key: 'users', label: 'Usuarios', to: '/users', icon: <UserOutlined /> }]
         : []),
     ],
     [user?.role]
@@ -118,7 +118,7 @@ export const MainLayout = () => {
               danger
               style={styles.logoutButton}
             >
-              {!isMobile && 'Logout'}
+              {!isMobile && 'Cerrar sesión'}
             </Button>
           </Space>
         </Header>

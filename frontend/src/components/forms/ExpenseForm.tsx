@@ -60,16 +60,16 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
 
       if (initialData && initialData._id) {
         await updateExpense(initialData._id, { ...initialData, ...payload });
-        message.success('Expense updated successfully');
+        message.success('Gasto actualizado');
       } else {
         await createExpense(payload as Expense);
-        message.success('Expense recorded successfully');
+        message.success('Gasto creado');
       }
 
       if (onSuccess) onSuccess();
       if (!initialData) form.resetFields();
     } catch (err) {
-      message.error(getErrorMessage(err, 'Error saving transaction entry'));
+      message.error(getErrorMessage(err, 'No se ha podido guardar el gasto'));
     }
   };
 
@@ -83,36 +83,36 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
     >
       <Form.Item
         name="amount"
-        label="Transaction Amount"
-        rules={[{ required: true, message: 'Please specify the amount spent' }]}
+        label="Importe"
+        rules={[{ required: true, message: 'Introduce el importe' }]}
       >
         <AmountInput style={styles.fullWidth} placeholder="0,00" min={0} size="large" />
       </Form.Item>
 
       <Form.Item
         name="description"
-        label="Description / Vendor"
-        rules={[{ required: true, message: 'Please enter a transaction description' }]}
+        label="Descripción"
+        rules={[{ required: true, message: 'Introduce una descripción' }]}
       >
-        <Input placeholder="e.g., Supermarket checkout, Monthly subscriptions" size="large" />
+        <Input placeholder="Ej.: compra del supermercado, suscripción" size="large" />
       </Form.Item>
 
       <Form.Item
         name="transactionDate"
-        label="Transaction Date"
-        rules={[{ required: true, message: 'Please pick the transaction timestamp' }]}
+        label="Fecha"
+        rules={[{ required: true, message: 'Selecciona una fecha' }]}
       >
         <DatePicker style={styles.fullWidth} format="DD/MM/YYYY" size="large" />
       </Form.Item>
 
       <Form.Item
         name="categoryId"
-        label="Accounting Category"
-        rules={[{ required: true, message: 'Please map this to a tracking category' }]}
+        label="Categoría"
+        rules={[{ required: true, message: 'Selecciona una categoría' }]}
       >
         <Select
           showSearch={{ optionFilterProp: 'label' }}
-          placeholder="Select or search category..."
+          placeholder="Selecciona o busca una categoría..."
           size="large"
           options={categoriesForType(categories, 'expense', initialData?.category?._id).map(
             (cat: Category) => ({
@@ -124,11 +124,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
       </Form.Item>
 
       {/* Nuevo campo opcional para asignar a un Saving Project */}
-      <Form.Item name="projectId" label="Link to Saving Project">
+      <Form.Item name="projectId" label="Proyecto de ahorro">
         <Select
           showSearch={{ optionFilterProp: 'label' }}
           allowClear
-          placeholder="Optional: Link to a saving goal..."
+          placeholder="Opcional: elige un proyecto..."
           size="large"
           options={savingProjects.map((project) => ({
             value: project._id,
@@ -141,7 +141,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
 
       <Form.Item style={styles.actionFormItem}>
         <Button type="primary" htmlType="submit" block size="large" style={styles.submitButton}>
-          {initialData ? 'Update Transaction Entry' : 'Log Expense Record'}
+          {initialData ? 'Guardar cambios' : 'Añadir gasto'}
         </Button>
       </Form.Item>
     </Form>

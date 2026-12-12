@@ -39,7 +39,7 @@ describe('POST /api/categories', () => {
     [{ name: 42 }, 'El nombre debe ser un texto'],
     [{ name: 'Comida', type: 'otro' }, 'El tipo debe ser "income" (ingreso) o "expense" (gasto)'],
     [{ name: 'Comida', isEnabled: 'sí' }, '"Activa" debe ser verdadero o falso'],
-    [{ name: 'Comida', isCalculable: 1 }, '"Calculable" debe ser verdadero o falso'],
+    [{ name: 'Comida', isCalculable: 1 }, '"Incluir en los cálculos" debe ser verdadero o falso'],
   ])('responde 400 con %j y no guarda nada', async (body, message) => {
     const res = await request(app)
       .post('/api/categories')

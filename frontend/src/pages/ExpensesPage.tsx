@@ -57,9 +57,9 @@ const expenseFilterSchema = {
 };
 
 const projectOptions: { label: string; value: ExpenseProjectFilter }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Only projects', value: 'only' },
-  { label: 'No projects', value: 'exclude' },
+  { label: 'Todos', value: 'all' },
+  { label: 'Solo proyectos', value: 'only' },
+  { label: 'Sin proyectos', value: 'exclude' },
 ];
 
 export const ExpensesPage: React.FC = () => {
@@ -78,7 +78,7 @@ export const ExpensesPage: React.FC = () => {
 
   const columns = [
     {
-      title: 'Amount',
+      title: 'Importe',
       dataIndex: 'amount',
       key: 'amount',
       width: 150,
@@ -103,9 +103,9 @@ export const ExpensesPage: React.FC = () => {
         );
       },
     },
-    { title: 'Description', dataIndex: 'description', key: 'description' },
+    { title: 'Descripción', dataIndex: 'description', key: 'description' },
     {
-      title: 'Category',
+      title: 'Categoría',
       dataIndex: ['category', 'name'],
       key: 'category',
       width: 140,
@@ -116,7 +116,7 @@ export const ExpensesPage: React.FC = () => {
       ),
     },
     {
-      title: 'Saving Project',
+      title: 'Proyecto de ahorro',
       dataIndex: ['savingProject', 'name'],
       key: 'savingproject',
       width: 160,
@@ -130,7 +130,7 @@ export const ExpensesPage: React.FC = () => {
         ),
     },
     {
-      title: 'Date',
+      title: 'Fecha',
       key: 'date',
       width: 120,
       render: (_: unknown, record: Expense) => {
@@ -138,11 +138,19 @@ export const ExpensesPage: React.FC = () => {
         const dateToShow = record.transactionDate
           ? fromApiDay(record.transactionDate).toDate()
           : record.auditable?.createdAt;
-        return <Text>{new Date(dateToShow!).toLocaleDateString()}</Text>;
+        return (
+          <Text>
+            {new Date(dateToShow!).toLocaleDateString('es-ES', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+            })}
+          </Text>
+        );
       },
     },
     {
-      title: 'Actions',
+      title: 'Acciones',
       key: 'actions',
       align: 'right' as const,
       width: 110,
@@ -158,18 +166,20 @@ export const ExpensesPage: React.FC = () => {
             style={styles.editButton}
           />
           <Popconfirm
-            title="Delete expense?"
-            description="This action cannot be undone."
+            title="¿Borrar el gasto?"
+            description="Esta acción no se puede deshacer."
             onConfirm={async () => {
               try {
                 await deleteExpense(record._id!);
-                message.success('Expense deleted successfully');
+                message.success('Gasto borrado');
                 setRefreshKey((prev) => prev + 1);
               } catch (err) {
-                message.error(err instanceof Error ? err.message : 'Error deleting expense');
+                message.error(
+                  err instanceof Error ? err.message : 'No se ha podido borrar el gasto'
+                );
               }
             }}
-            okText="Yes"
+            okText="Sí"
             cancelText="No"
             placement="topRight"
           >
@@ -184,14 +194,14 @@ export const ExpensesPage: React.FC = () => {
     if (!expense.incomes?.length) {
       return (
         <Text type="secondary" italic style={styles.nestedFallback}>
-          No linked income sources found
+          No hay ingresos vinculados
         </Text>
       );
     }
 
     const incomeColumns = [
       {
-        title: 'Amount',
+        title: 'Importe',
         dataIndex: 'amount',
         key: 'amount',
         width: 140,
@@ -202,7 +212,7 @@ export const ExpensesPage: React.FC = () => {
         ),
       },
       {
-        title: 'Description',
+        title: 'Descripción',
         dataIndex: 'description',
         key: 'description',
         render: (text: string) => <Text type="secondary">{text}</Text>,
@@ -237,7 +247,7 @@ export const ExpensesPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          title="Execution Error"
+          title="No se han podido cargar los gastos"
           description={error.message}
           type="error"
           showIcon
@@ -251,14 +261,14 @@ export const ExpensesPage: React.FC = () => {
         <Col>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              Expenses Log
+              Gastos
             </Title>
-            <Text type="secondary">Review general allocations, tracking filters, and goals</Text>
+            <Text type="secondary">Consulta y gestiona tus gastos</Text>
           </Space>
         </Col>
         <Col>
           <Button type="primary" icon={<PlusOutlined />} size="large" onClick={handleOpenModal}>
-            Add Expense
+            Añadir gasto
           </Button>
         </Col>
       </Row>
@@ -272,7 +282,7 @@ export const ExpensesPage: React.FC = () => {
         />
         <SearchFilter value={filters.q} onChange={(q) => setFilter('q', q)} />
         <SegmentedFilter
-          ariaLabel="Saving project"
+          ariaLabel="Proyecto de ahorro"
           options={projectOptions}
           value={filters.project}
           onChange={(project) => setFilter('project', project)}
@@ -284,7 +294,7 @@ export const ExpensesPage: React.FC = () => {
         <Col xs={24} md={8}>
           <Card variant="borderless" style={styles.metricsCard}>
             <AmountStatistic
-              title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
+              title={`Total del mes (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
               value={expenses?.summary.periodTotal}
               styles={{ content: styles.metricPrimaryValue }}
             />
@@ -293,7 +303,7 @@ export const ExpensesPage: React.FC = () => {
         <Col xs={24} md={8}>
           <Card variant="borderless" style={styles.metricsCard}>
             <AmountStatistic
-              title="Filtered Total"
+              title="Total filtrado"
               value={expenses?.summary.filteredTotal}
               styles={{ content: styles.metricSecondaryValue }}
             />
@@ -302,7 +312,7 @@ export const ExpensesPage: React.FC = () => {
         <Col xs={24} md={8}>
           <Card variant="borderless" style={{ ...styles.metricsCard, ...styles.projectCardAccent }}>
             <AmountStatistic
-              title="Saving Projects Allocations"
+              title="Gastado de proyectos de ahorro"
               value={expenses?.summary.projectTotal}
               styles={{ content: styles.metricProjectValue }}
             />
@@ -329,7 +339,7 @@ export const ExpensesPage: React.FC = () => {
         open={isModalOpen}
         onCancel={handleCloseModal}
         footer={null}
-        title={editingExpense ? 'Edit Expense' : 'Add Expense'}
+        title={editingExpense ? 'Editar gasto' : 'Añadir gasto'}
         destroyOnHidden
       >
         <ExpenseForm initialData={editingExpense || undefined} onSuccess={handleCloseModal} />

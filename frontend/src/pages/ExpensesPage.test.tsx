@@ -82,8 +82,9 @@ describe('ExpensesPage', () => {
   it('muestra los totales del resumen y las filas', () => {
     renderPage();
 
-    expect(screen.getByText('Total Month (Febrero)')).toBeInTheDocument();
+    expect(screen.getByText('Total del mes (Febrero)')).toBeInTheDocument();
     expect(screen.getByText('Mercadona')).toBeInTheDocument();
+    expect(screen.getByText('10/02/2026')).toBeInTheDocument();
     expect(screen.getByText('300,00 €')).toBeInTheDocument();
     expect(screen.getByText('120,00 €')).toBeInTheDocument();
   });
@@ -91,7 +92,7 @@ describe('ExpensesPage', () => {
   it('cambiar el filtro de proyecto actualiza la URL y vuelve a la página 1', () => {
     renderPage('/expenses?page=3');
 
-    fireEvent.click(screen.getByText('Only projects'));
+    fireEvent.click(screen.getByText('Solo proyectos'));
 
     expect(screen.getByTestId('location')).toHaveTextContent('?project=only');
   });
@@ -99,7 +100,7 @@ describe('ExpensesPage', () => {
   it('el filtro de categorías solo ofrece categorías de gasto y las que no tienen tipo', () => {
     renderPage();
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Categories' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Categorías' }));
 
     // Las opciones visibles del desplegable (el listbox accesible de antd solo expone ids)
     const options = [...document.querySelectorAll('.ant-select-item-option-content')].map(
@@ -111,7 +112,7 @@ describe('ExpensesPage', () => {
   it('limpiar filtros deja la URL sin filtros', () => {
     renderPage('/expenses?project=exclude&q=x');
 
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /limpiar filtros/i }));
 
     expect(screen.getByTestId('location')).toBeEmptyDOMElement();
   });
@@ -128,7 +129,7 @@ describe('ExpensesPage', () => {
       renderPage();
 
       clickDelete('Mercadona');
-      expect(await screen.findByText('Delete expense?')).toBeInTheDocument();
+      expect(await screen.findByText('¿Borrar el gasto?')).toBeInTheDocument();
       await answerConfirm('No');
 
       expect(deleteExpense).not.toHaveBeenCalled();
@@ -139,7 +140,7 @@ describe('ExpensesPage', () => {
       renderPage();
 
       clickDelete('Mercadona');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(mockedUseExpenses).toHaveBeenLastCalledWith(expect.anything(), 1));
       expect(deleteExpense).toHaveBeenCalledWith('e1');
@@ -152,7 +153,7 @@ describe('ExpensesPage', () => {
       renderPage();
 
       clickDelete('Mercadona');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
       expect(mockedUseExpenses).toHaveBeenLastCalledWith(expect.anything(), 0);
