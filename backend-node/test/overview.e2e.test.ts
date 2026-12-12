@@ -510,7 +510,7 @@ describe('GET /api/overview/stats?month=&year=', () => {
     return category;
   };
 
-  it('devuelve solo los totales del mes: ingresos, gastos, ahorro y fondos para gastos', async () => {
+  it('devuelve los totales del mes y los gastos por categoría', async () => {
     const comida = await createCategoryWith('Comida', CategoryType.EXPENSE);
     const ocio = await createCategoryWith('Ocio', CategoryType.EXPENSE);
     const nomina = await createCategoryWith('Nómina', CategoryType.INCOME);
@@ -532,7 +532,21 @@ describe('GET /api/overview/stats?month=&year=', () => {
     const res = await getTotals();
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ income: 1600, expenses: 70.5, savings: 300, provisions: 200 });
+    expect(res.body).toEqual({
+      income: 1600,
+      expenses: 70.5,
+      savings: 300,
+      provisions: 200,
+      expensesByCategory: expect.any(Array),
+    });
+    // El orden de las categorías no está garantizado
+    expect(res.body.expensesByCategory).toHaveLength(2);
+    expect(res.body.expensesByCategory).toEqual(
+      expect.arrayContaining([
+        { categoryId: comida._id.toString(), amount: 50.5 },
+        { categoryId: ocio._id.toString(), amount: 20 },
+      ]),
+    );
   });
 
   it('no cuenta categorías no calculables, de otro tipo o borradas, ni otros meses o usuarios', async () => {
@@ -574,7 +588,13 @@ describe('GET /api/overview/stats?month=&year=', () => {
 
     const res = await getTotals();
 
-    expect(res.body).toEqual({ income: 1000, expenses: 40, savings: 0, provisions: 0 });
+    expect(res.body).toEqual({
+      income: 1000,
+      expenses: 40,
+      savings: 0,
+      provisions: 0,
+      expensesByCategory: [{ categoryId: comida._id.toString(), amount: 40 }],
+    });
   });
 
   it('coincide con las tarjetas del resumen completo', async () => {
@@ -596,13 +616,21 @@ describe('GET /api/overview/stats?month=&year=', () => {
       request(app).get('/api/overview').query({ month: 5, year: 2026 }).set('Cookie', authCookie()),
     ]);
 
-    expect(overview.body.stats).toMatchObject(totals.body);
+    const { expensesByCategory, ...monthTotals } = totals.body;
+    expect(overview.body.stats).toMatchObject(monthTotals);
+    expect(expensesByCategory).toEqual([{ categoryId: comida._id.toString(), amount: 40 }]);
   });
 
   it('devuelve ceros si el mes no tiene movimientos', async () => {
     const res = await getTotals();
 
-    expect(res.body).toEqual({ income: 0, expenses: 0, savings: 0, provisions: 0 });
+    expect(res.body).toEqual({
+      income: 0,
+      expenses: 0,
+      savings: 0,
+      provisions: 0,
+      expensesByCategory: [],
+    });
   });
 
   it('responde 400 con un mes no válido', async () => {

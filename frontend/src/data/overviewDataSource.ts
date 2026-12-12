@@ -1,5 +1,5 @@
 import axios from '../api/axios';
-import type { MonthTotals, OverviewData } from '../models/overview';
+import type { MonthStats, OverviewData } from '../models/overview';
 
 const API_URL = '/api/overview';
 
@@ -8,13 +8,13 @@ export const getStats = async (year: number, month: number): Promise<OverviewDat
   return data;
 };
 
-/** Solo los totales del mes (ingresos, gastos, ahorro y fondos para gastos). */
+/** Solo los totales del mes y sus gastos por categoría. */
 export const getMonthTotals = async (
   year: number,
   month: number,
   signal?: AbortSignal
-): Promise<MonthTotals> => {
-  const { data } = await axios.get<MonthTotals>(`${API_URL}/stats`, {
+): Promise<MonthStats> => {
+  const { data } = await axios.get<MonthStats>(`${API_URL}/stats`, {
     params: { month, year },
     signal,
   });

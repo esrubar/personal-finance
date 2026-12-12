@@ -10,7 +10,7 @@ router.get(
   '/stats',
   authMiddleware,
   validate({ query: periodQuery }),
-  controller.getMonthTotalsHandler,
+  controller.getMonthStatsHandler,
 );
 router.get('/', authMiddleware, validate({ query: periodQuery }), controller.getStats);
 
