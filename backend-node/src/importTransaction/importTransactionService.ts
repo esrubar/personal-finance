@@ -1,6 +1,10 @@
 import { randomUUID } from 'crypto';
 import * as XLSX from 'xlsx';
-import { BankTransaction } from './bankTransaction';
+import { getEnabledCategories } from '../category/categoryService';
+import { ExpenseModel } from '../expense/expenseModel';
+import { IncomeModel } from '../income/incomeModel';
+import { BankTransaction, ImportedTransactionDTO } from './bankTransaction';
+import { createCategorySuggester, findDuplicates, SavedMovement } from './importTransactionMatcher';
 
 // ==========================================
 // MÓDULOS DE UTILIDAD (Helpers)
@@ -159,4 +163,56 @@ export const extractValidTransactionsFromExcel = (fileBuffer: Buffer): BankTrans
   const dataRows = allRows.slice(firstValidIndex);
 
   return dataRows.map((row) => parseRowToTransaction(row));
+};
+
+/** Gastos o ingresos guardados del usuario, del más reciente al más antiguo. */
+const getSavedMovements = async (
+  type: SavedMovement['type'],
+  userName: string,
+): Promise<SavedMovement[]> => {
+  const filter = { 'auditable.createdBy': userName };
+  const fields = 'amount category transactionDate description';
+  const sort = { transactionDate: -1, 'auditable.createdAt': -1 } as const;
+  const docs =
+    type === 'expense'
+      ? await ExpenseModel.find(filter).select(fields).sort(sort).lean()
+      : await IncomeModel.find(filter).select(fields).sort(sort).lean();
+
+  return docs.map(({ _id, amount, category, transactionDate, description }) => ({
+    _id: _id.toString(),
+    type,
+    amount,
+    categoryId: category.toString(),
+    transactionDate,
+    description,
+  }));
+};
+
+/**
+ * Compara las filas del extracto con los movimientos guardados del usuario: marca las que parecen
+ * duplicadas y sugiere una categoría para cada una.
+ */
+export const matchWithSavedMovements = async (
+  transactions: BankTransaction[],
+  userName: string,
+): Promise<ImportedTransactionDTO[]> => {
+  if (transactions.length === 0) return [];
+
+  const [expenses, incomes, categories] = await Promise.all([
+    getSavedMovements('expense', userName),
+    getSavedMovements('income', userName),
+    getEnabledCategories(userName),
+  ]);
+  const movements = [...expenses, ...incomes];
+  const duplicates = findDuplicates(transactions, movements);
+  const suggestCategory = createCategorySuggester(
+    movements,
+    new Set(categories.map((category) => category._id.toString())),
+  );
+
+  return transactions.map((transaction) => ({
+    ...transaction,
+    duplicate: duplicates.get(transaction.tempId) ?? null,
+    suggestedCategoryId: suggestCategory(transaction),
+  }));
 };

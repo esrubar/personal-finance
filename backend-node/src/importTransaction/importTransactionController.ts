@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as importTransactionService from './importTransactionService';
 import { BadRequestError } from '../errors/errors';
+import { getUserName } from '../middlewares/authMiddleware';
 
 export const importTransactions = async (req: Request, res: Response) => {
   const buffer = req.file?.buffer;
@@ -16,5 +17,5 @@ export const importTransactions = async (req: Request, res: Response) => {
     console.error('Error al importar transacciones:', error);
     throw new BadRequestError('No se pudo leer el archivo');
   }
-  res.json(transactions);
+  res.json(await importTransactionService.matchWithSavedMovements(transactions, getUserName(req)));
 };
