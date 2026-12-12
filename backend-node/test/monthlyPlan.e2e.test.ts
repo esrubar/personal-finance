@@ -47,6 +47,7 @@ describe('/api/monthly-plan?month=&year=', () => {
         { month: 2, year: 2026 },
       ],
       categories: [],
+      projects: [],
     });
   });
 

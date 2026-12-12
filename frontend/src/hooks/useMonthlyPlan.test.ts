@@ -45,12 +45,13 @@ describe('usePlanHistory', () => {
     const december: PlanHistory = {
       months: [{ month: 11, year: 2026 }],
       categories: [{ categoryId: 'c1', average: 58, months: [{ planned: 30, spent: 58 }] }],
+      projects: [],
     };
     const january = deferred<PlanHistory>();
     vi.mocked(monthlyPlanDataSource.getPlanHistory)
       .mockResolvedValueOnce(december)
       .mockReturnValueOnce(january.promise);
-    const empty = { months: [], categories: [] };
+    const empty = { months: [], categories: [], projects: [] };
 
     const { result, rerender } = renderHook(({ month }) => usePlanHistory(month, 2026), {
       initialProps: { month: 12 },

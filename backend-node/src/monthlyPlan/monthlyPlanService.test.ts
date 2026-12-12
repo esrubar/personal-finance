@@ -424,4 +424,83 @@ describe('getPlanHistory', () => {
 
     expect((await getPlanHistory(JANUARY, NOW)).categories).toEqual([]);
   });
+
+  describe('fondos para gastos', () => {
+    const createProvision = async (userName = USER) => {
+      const project = await createSavingProject(320, userName);
+      await SavingProjectModel.updateOne({ _id: project._id }, { kind: 'provision' });
+      return project._id;
+    };
+
+    const contribute = (projectId: Types.ObjectId, date: string) =>
+      SavingEntryModel.create({
+        projectId,
+        amount: 150,
+        date: day(date),
+        auditable: createAuditable(USER),
+      });
+
+    const projectsOf = async () => (await getPlanHistory(JANUARY, NOW)).projects;
+
+    it('media de los 12 últimos meses terminados, sin contar lo de fuera', async () => {
+      const category = await createExpenseCategory();
+      const projectId = await createProvision();
+      const pay = (date: string, amount: number) => spend(category, date, amount, { projectId });
+      await pay('2025-11-30', 999);
+      await pay('2025-12-01', 1000);
+      await pay('2026-11-30', 1160);
+      await pay('2026-12-01', 999);
+
+      expect(await projectsOf()).toEqual([
+        { projectId: projectId.toString(), average: 180, monthCount: 12 },
+      ]);
+    });
+
+    it.each([
+      { name: 'primer gasto', entry: undefined, monthCount: 2, average: 150 },
+      {
+        name: 'primera aportación, si es anterior',
+        entry: '2026-08-03',
+        monthCount: 4,
+        average: 75,
+      },
+      { name: 'aportación posterior al gasto', entry: '2026-11-03', monthCount: 2, average: 150 },
+      {
+        name: 'aportación de hace más de un año',
+        entry: '2025-01-03',
+        monthCount: 12,
+        average: 25,
+      },
+    ])('en un fondo reciente cuenta desde: $name', async ({ entry, monthCount, average }) => {
+      const category = await createExpenseCategory();
+      const projectId = await createProvision();
+      await spend(category, '2026-10-15', 300, { projectId });
+      if (entry) await contribute(projectId, entry);
+
+      expect(await projectsOf()).toEqual([
+        { projectId: projectId.toString(), average, monthCount },
+      ]);
+    });
+
+    it('cuenta realAmount y también las categorías no calculables', async () => {
+      const category = await createExpenseCategory({ isCalculable: false });
+      const projectId = await createProvision();
+      await spend(category, '2026-11-15', 90, { projectId, realAmount: 30 });
+
+      expect(await projectsOf()).toEqual([
+        { projectId: projectId.toString(), average: 30, monthCount: 1 },
+      ]);
+    });
+
+    it('no incluye proyectos de ahorro, fondos sin gastos ni los de otro usuario', async () => {
+      const category = await createExpenseCategory();
+      const saving = (await createSavingProject())._id;
+      await spend(category, '2026-11-15', 100, { projectId: saving });
+      await contribute(await createProvision(), '2026-10-03');
+      const other = await createProvision(OTHER_USER);
+      await spend(category, '2026-11-15', 100, { projectId: other, userName: OTHER_USER });
+
+      expect(await projectsOf()).toEqual([]);
+    });
+  });
 });

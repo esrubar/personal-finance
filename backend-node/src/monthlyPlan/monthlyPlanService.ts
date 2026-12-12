@@ -5,11 +5,17 @@ import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { BadRequestError } from '../errors/errors';
 import { OverviewParams } from '../overview/overview';
 import { fetchMonthlyBudgets, fetchMonthlyExpenses } from '../overview/overviewService';
+import { ExpenseModel } from '../expense/expenseModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { adjustProjectBalance, roundToCents } from '../savingProject/projectBalance';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import { currentMonth, getMonthRange, previousMonth } from '../utils/dateUtils';
-import { CategoryHistoryDto, MonthPlanLineDto, PlanHistoryDto } from './monthlyPlanDTO';
+import {
+  CategoryHistoryDto,
+  MonthPlanLineDto,
+  PlanHistoryDto,
+  ProjectHistoryDto,
+} from './monthlyPlanDTO';
 import { SaveMonthPlanInput } from './monthlyPlanSchema';
 
 const PROJECT_NOT_FOUND = 'El proyecto de ahorro no existe';
@@ -257,18 +263,20 @@ export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
 
 // Meses que se tienen en cuenta para ajustar la previsión
 const PLAN_HISTORY_MONTHS = 3;
+// Los fondos cubren pagos irregulares (seguros anuales...): hace falta un año para verlos todos
+const PROJECT_HISTORY_MONTHS = 12;
 
 /**
- * Últimos meses terminados antes del mes del plan, del más antiguo al más reciente. El mes en curso
+ * Los `count` últimos meses terminados antes del mes del plan, del más antiguo al más reciente. El mes en curso
  * no cuenta: está a medias y bajaría la media.
  */
-const finishedMonthsBefore = (month: number, year: number, now: Date) => {
+const finishedMonthsBefore = (month: number, year: number, count: number, now: Date) => {
   const current = currentMonth(now);
   const isFuture = year * 12 + month > current.year * 12 + current.month;
   let period = isFuture ? current : { month, year };
 
   const months: { month: number; year: number }[] = [];
-  for (let i = 0; i < PLAN_HISTORY_MONTHS; i++) {
+  for (let i = 0; i < count; i++) {
     period = previousMonth(period.month, period.year);
     months.unshift(period);
   }
@@ -276,17 +284,77 @@ const finishedMonthsBefore = (month: number, year: number, now: Date) => {
 };
 
 /**
+ * Media mensual de lo gastado desde cada fondo para gastos en los 12 últimos meses terminados antes
+ * del mes del plan. Cuenta todo lo que baja el saldo del fondo, también las categorías no
+ * calculables. Si el fondo es más reciente, se divide entre los meses desde su primer movimiento:
+ * entre 12, la media saldría demasiado baja. Los fondos sin gastos en ese periodo no se incluyen.
+ */
+const getProjectHistory = async (
+  { month, year, userName }: OverviewParams,
+  now: Date,
+): Promise<ProjectHistoryDto[]> => {
+  const months = finishedMonthsBefore(month, year, PROJECT_HISTORY_MONTHS, now);
+  const first = months[0];
+  const last = months[months.length - 1];
+  const { firstDay } = getMonthRange(first.year, first.month);
+  const { lastDay } = getMonthRange(last.year, last.month);
+
+  const provisions = await SavingProjectModel.find(
+    { 'auditable.createdBy': userName, kind: 'provision' },
+    { _id: 1 },
+  ).lean();
+  const ownProvisions = {
+    'auditable.createdBy': userName,
+    projectId: { $in: provisions.map((p) => p._id) },
+  };
+
+  const [expenses, entries] = await Promise.all([
+    ExpenseModel.aggregate<{ _id: Types.ObjectId; spent: number; count: number; first: Date }>([
+      { $match: { ...ownProvisions, transactionDate: { $ne: null, $lte: lastDay } } },
+      { $set: { inPeriod: { $gte: ['$transactionDate', firstDay] } } },
+      {
+        $group: {
+          _id: '$projectId',
+          spent: { $sum: { $cond: ['$inPeriod', '$realAmount', 0] } },
+          count: { $sum: { $cond: ['$inPeriod', 1, 0] } },
+          first: { $min: '$transactionDate' },
+        },
+      },
+      { $match: { count: { $gt: 0 } } },
+    ]),
+    SavingEntryModel.aggregate<{ _id: Types.ObjectId; first: Date }>([
+      { $match: { ...ownProvisions, date: { $lte: lastDay } } },
+      { $group: { _id: '$projectId', first: { $min: '$date' } } },
+    ]),
+  ]);
+  const firstEntries = new Map(entries.map((e) => [e._id.toString(), e.first]));
+
+  return expenses.map((expense) => {
+    const projectId = expense._id.toString();
+    const firstEntry = firstEntries.get(projectId);
+    const start = firstEntry && firstEntry < expense.first ? firstEntry : expense.first;
+    // Días de calendario: el mes se lee en UTC
+    const elapsed =
+      (last.year - start.getUTCFullYear()) * 12 + last.month - (start.getUTCMonth() + 1) + 1;
+    const monthCount = Math.min(elapsed, PROJECT_HISTORY_MONTHS);
+    return { projectId, average: roundToCents(expense.spent / monthCount), monthCount };
+  });
+};
+
+/**
  * Lo previsto y lo gastado por categoría en los 3 últimos meses terminados antes del mes del plan,
  * con los mismos criterios que el resumen. En la media, un mes sin gasto cuenta como 0 €. Solo
- * incluye las categorías con presupuesto o gasto en alguno de esos meses.
+ * incluye las categorías con presupuesto o gasto en alguno de esos meses. Para los fondos para gastos
+ * devuelve la media de lo gastado desde cada uno (ver `getProjectHistory`).
  */
 export const getPlanHistory = async (
   { month, year, userName }: OverviewParams,
   now: Date = new Date(),
 ): Promise<PlanHistoryDto> => {
-  const months = finishedMonthsBefore(month, year, now);
+  const months = finishedMonthsBefore(month, year, PLAN_HISTORY_MONTHS, now);
 
-  const monthData = await Promise.all(
+  const projectHistory = getProjectHistory({ month, year, userName }, now);
+  const monthHistory = Promise.all(
     months.map(async (period) => {
       const { firstDay, lastDay } = getMonthRange(period.year, period.month);
       const [budgets, expenses] = await Promise.all([
@@ -299,6 +367,7 @@ export const getPlanHistory = async (
       };
     }),
   );
+  const [projects, monthData] = await Promise.all([projectHistory, monthHistory]);
 
   const categoryIds = new Set(
     monthData.flatMap(({ planned, spent }) => [...planned.keys(), ...spent.keys()]),
@@ -316,5 +385,5 @@ export const getPlanHistory = async (
     };
   });
 
-  return { months, categories };
+  return { months, categories, projects };
 };

@@ -33,7 +33,12 @@ import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind
 import { monthlyPlanRemainder } from '../utils/monthlyPlanRemainder';
 import { getMonthNameCapitalized } from '../utils/dateUtils';
 import { formatAmount } from '../utils/numberUtils';
-import { releasableAmount, suggestedAmount, unplannedCategories } from '../utils/planHistory';
+import {
+  isContributionShort,
+  releasableAmount,
+  suggestedAmount,
+  unplannedCategories,
+} from '../utils/planHistory';
 import { AverageCell, LastMonthCell } from '../components/monthlyPlan/PlanHistoryCells';
 import { UnplannedExpenses } from '../components/monthlyPlan/UnplannedExpenses';
 import { AmountInput } from '../components/AmountInput';
@@ -83,6 +88,7 @@ export const MonthlyPlanPage = () => {
 
   const { planHistory, error: historyError } = usePlanHistory(month, year, planRefreshKey);
   const historyByCategory = new Map(planHistory.categories.map((c) => [c.categoryId, c]));
+  const historyByProject = new Map(planHistory.projects.map((p) => [p.projectId, p]));
   const lastHistoryMonth = planHistory.months[planHistory.months.length - 1];
 
   // Cifras reales del mes, como en Overview
@@ -136,7 +142,7 @@ export const MonthlyPlanPage = () => {
     }
   };
 
-  /** Copia el mes anterior; con `useAverage`, los gastos con histórico llevan su media real. */
+  /** Copia el mes anterior; con `useAverage`, los gastos y fondos con histórico llevan su media real. */
   const getLastMonthPlanning = async (useAverage: boolean) => {
     // Se pide al pulsar el botón: casi nunca se usa y no hace falta al cargar la página
     let previousPlanning: MonthPlanLine[];
@@ -156,14 +162,15 @@ export const MonthlyPlanPage = () => {
     setPlanItems(
       useAverage
         ? items.map((item) => {
-            const history = historyByCategory.get(item.targetId);
+            const history =
+              historyByCategory.get(item.targetId) ?? historyByProject.get(item.targetId);
             return history ? { ...item, amount: suggestedAmount(history) } : item;
           })
         : items
     );
     message.info(
       useAverage
-        ? 'Mes anterior cargado con la media real de cada gasto. Revisa los importes.'
+        ? 'Mes anterior cargado con la media real. Revisa los importes.'
         : 'Mes anterior cargado. Ajusta el mes y el año si hace falta.'
     );
   };
@@ -202,16 +209,10 @@ export const MonthlyPlanPage = () => {
           placeholder="Selecciona..."
           value={record.targetId || undefined}
           onChange={(val) => updateItem(record.key, 'targetId', val)}
-          options={
-            record.type === 'expense'
-              ? categories?.map((c) => ({ value: c._id, label: c.name }))
-              : savingProjects?.map((p) => ({
-                  value: p._id,
-                  label: isProvision(p)
-                    ? `${p.name} (${savingProjectKindLabels.provision})`
-                    : p.name,
-                }))
-          }
+          options={(record.type === 'expense' ? categories : savingProjects)?.map((t) => ({
+            value: t._id,
+            label: t.name,
+          }))}
         />
       ),
     },
@@ -243,16 +244,25 @@ export const MonthlyPlanPage = () => {
       ),
     },
     {
-      title: 'Media 3 meses',
+      title: 'Media gastada',
       key: 'average',
       width: 210,
-      render: (_: unknown, record: PlanItem) => (
-        <AverageCell
-          category={historyByCategory.get(record.targetId)}
-          amount={record.amount}
-          onUse={(amount) => updateItem(record.key, 'amount', amount)}
-        />
-      ),
+      render: (_: unknown, record: PlanItem) => {
+        const project = historyByProject.get(record.targetId);
+        return (
+          <AverageCell
+            history={project ?? historyByCategory.get(record.targetId)}
+            monthCount={project?.monthCount ?? planHistory.months.length}
+            amount={record.amount}
+            warning={
+              project && isContributionShort(record.amount, project)
+                ? 'La aportación no cubre la media de lo que se gasta desde este fondo'
+                : undefined
+            }
+            onUse={(amount) => updateItem(record.key, 'amount', amount)}
+          />
+        );
+      },
     },
     {
       key: 'actions',
@@ -284,8 +294,8 @@ export const MonthlyPlanPage = () => {
                 { key: 'planned', label: 'Con lo previsto' },
                 {
                   key: 'average',
-                  label: 'Con la media real de 3 meses',
-                  disabled: planHistory.categories.length === 0,
+                  label: 'Con la media real',
+                  disabled: planHistory.categories.length + planHistory.projects.length === 0,
                 },
               ],
               onClick: ({ key }) => getLastMonthPlanning(key === 'average'),
