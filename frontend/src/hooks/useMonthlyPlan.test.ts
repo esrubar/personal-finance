@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import * as monthlyPlanDataSource from '../data/monthlyPlanDataSource';
 import type { MonthPlanLine } from '../models/monthlyPlan';
 import { deferred } from '../test/deferred';
-import { useMonthPlan, useSaveMonthPlan } from './useMonthlyPlan';
+import { useFetchPreviousPlanning, useMonthPlan, useSaveMonthPlan } from './useMonthlyPlan';
 
 vi.mock('../data/monthlyPlanDataSource');
 
@@ -66,5 +66,24 @@ describe('useSaveMonthPlan', () => {
     });
 
     expect(result.current.error?.message).toBe('El proyecto de ahorro no existe');
+  });
+});
+
+describe('useFetchPreviousPlanning', () => {
+  it('no pide nada al montar y pide el plan del mes anterior al llamarlo', async () => {
+    const previous = [{ categoryId: 'c1', amount: 300 }];
+    const getPreviousPlanning = vi
+      .mocked(monthlyPlanDataSource.getPreviousPlanning)
+      .mockResolvedValue(previous);
+    const { result } = renderHook(() => useFetchPreviousPlanning());
+    expect(getPreviousPlanning).not.toHaveBeenCalled();
+
+    let response: MonthPlanLine[] = [];
+    await act(async () => {
+      response = await result.current.fetchPreviousPlanning(2026, 12);
+    });
+
+    expect(getPreviousPlanning).toHaveBeenCalledWith(2026, 12);
+    expect(response).toEqual(previous);
   });
 });

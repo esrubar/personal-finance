@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import * as overviewDataSource from '../data/overviewDataSource';
-import type { OverviewData } from '../models/overview';
+import type { MonthTotals, OverviewData } from '../models/overview';
 import { deferred } from '../test/deferred';
-import { useMensualStats } from './useOverview';
+import { useMensualStats, useMonthTotals } from './useOverview';
 
 vi.mock('../data/overviewDataSource');
 
@@ -34,5 +34,39 @@ describe('useMensualStats', () => {
       [2026, 2],
     ]);
     expect(result.current.overviewData.stats.income).toBe(200);
+  });
+});
+
+describe('useMonthTotals', () => {
+  const totals = (income: number): MonthTotals => ({
+    income,
+    expenses: 0,
+    savings: 0,
+    provisions: 0,
+  });
+
+  it('pide solo los totales del mes y la respuesta lenta del mes anterior no pisa a la actual', async () => {
+    const january = deferred<MonthTotals>();
+    const february = deferred<MonthTotals>();
+    const getMonthTotals = vi
+      .mocked(overviewDataSource.getMonthTotals)
+      .mockReturnValueOnce(january.promise)
+      .mockReturnValueOnce(february.promise);
+
+    const { result, rerender } = renderHook(({ month }) => useMonthTotals(month, 2026), {
+      initialProps: { month: 1 },
+    });
+    expect(result.current.monthTotals).toEqual(totals(0));
+
+    rerender({ month: 2 });
+    await act(async () => february.resolve(totals(200)));
+    await act(async () => january.resolve(totals(100)));
+
+    expect(getMonthTotals.mock.calls.map(([year, month]) => [year, month])).toEqual([
+      [2026, 1],
+      [2026, 2],
+    ]);
+    expect(overviewDataSource.getStats).not.toHaveBeenCalled();
+    expect(result.current.monthTotals.income).toBe(200);
   });
 });

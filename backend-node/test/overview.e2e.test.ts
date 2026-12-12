@@ -471,3 +471,132 @@ describe('GET /api/overview?month=&year=', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('GET /api/overview/stats?month=&year=', () => {
+  const getTotals = (month = 5, year = 2026, userName = USER) =>
+    request(app)
+      .get('/api/overview/stats')
+      .query({ month, year })
+      .set('Cookie', authCookie(userName));
+
+  const createCategoryWith = async (
+    name: string,
+    type: CategoryType,
+    isCalculable = true,
+    userName = USER,
+  ) => {
+    const category = await createCategory(name, userName);
+    await CategoryModel.updateOne({ _id: category._id }, { type, isCalculable });
+    return category;
+  };
+
+  it('devuelve solo los totales del mes: ingresos, gastos, ahorro y fondos para gastos', async () => {
+    const comida = await createCategoryWith('Comida', CategoryType.EXPENSE);
+    const ocio = await createCategoryWith('Ocio', CategoryType.EXPENSE);
+    const nomina = await createCategoryWith('Nómina', CategoryType.INCOME);
+    const may = new Date(2026, 4, 10);
+    // Varios gastos de la misma categoría se suman
+    await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: may });
+    await createExpenseDoc({ amount: 10.5, category: comida._id, transactionDate: may });
+    await createExpenseDoc({ amount: 20, category: ocio._id, transactionDate: may });
+    await createIncomeDoc({ amount: 1500, category: nomina._id, transactionDate: may });
+    await createIncomeDoc({ amount: 100, category: nomina._id, transactionDate: may });
+    const viaje = await createSavingProject(0);
+    const fijos = await createSavingProject(0);
+    await SavingProjectModel.updateOne({ _id: fijos._id }, { kind: 'provision' });
+    await SavingEntryModel.create([
+      { projectId: viaje._id, amount: 300, date: may, auditable: createAuditable(USER) },
+      { projectId: fijos._id, amount: 200, date: may, auditable: createAuditable(USER) },
+    ]);
+
+    const res = await getTotals();
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ income: 1600, expenses: 70.5, savings: 300, provisions: 200 });
+  });
+
+  it('no cuenta categorías no calculables, de otro tipo o borradas, ni otros meses o usuarios', async () => {
+    const comida = await createCategoryWith('Comida', CategoryType.EXPENSE);
+    const ajustes = await createCategoryWith('Ajustes', CategoryType.EXPENSE, false);
+    const nomina = await createCategoryWith('Nómina', CategoryType.INCOME);
+    const traspaso = await createCategoryWith('Traspaso', CategoryType.INCOME, false);
+    const borrada = await createCategoryWith('Borrada', CategoryType.EXPENSE);
+    const ajena = await createCategoryWith('Comida', CategoryType.EXPENSE, true, OTHER_USER);
+    const may = new Date(2026, 4, 10);
+    await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: may });
+    await createExpenseDoc({ amount: 500, category: ajustes._id, transactionDate: may });
+    // Un gasto en una categoría de ingreso no es un gasto
+    await createExpenseDoc({ amount: 7, category: nomina._id, transactionDate: may });
+    await createExpenseDoc({ amount: 60, category: borrada._id, transactionDate: may });
+    await CategoryModel.deleteOne({ _id: borrada._id });
+    // Pagado desde un proyecto de ahorro: no es gasto del sueldo
+    const viaje = await createSavingProject(0);
+    await createExpenseDoc({
+      amount: 80,
+      category: comida._id,
+      projectId: viaje._id,
+      transactionDate: may,
+    });
+    await createExpenseDoc({
+      amount: 30,
+      category: comida._id,
+      transactionDate: new Date(2026, 5, 1),
+    });
+    await createExpenseDoc({
+      amount: 99,
+      category: ajena._id,
+      transactionDate: may,
+      userName: OTHER_USER,
+    });
+    await createIncomeDoc({ amount: 1000, category: nomina._id, transactionDate: may });
+    await createIncomeDoc({ amount: 250, category: traspaso._id, transactionDate: may });
+    await createIncomeDoc({ amount: 5, category: comida._id, transactionDate: may });
+
+    const res = await getTotals();
+
+    expect(res.body).toEqual({ income: 1000, expenses: 40, savings: 0, provisions: 0 });
+  });
+
+  it('coincide con las tarjetas del resumen completo', async () => {
+    const comida = await createCategoryWith('Comida', CategoryType.EXPENSE);
+    const nomina = await createCategoryWith('Nómina', CategoryType.INCOME);
+    const may = new Date(2026, 4, 10);
+    await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: may });
+    await createIncomeDoc({ amount: 900, category: nomina._id, transactionDate: may });
+    const viaje = await createSavingProject(0);
+    await SavingEntryModel.create({
+      projectId: viaje._id,
+      amount: 100,
+      date: may,
+      auditable: createAuditable(USER),
+    });
+
+    const [totals, overview] = await Promise.all([
+      getTotals(),
+      request(app).get('/api/overview').query({ month: 5, year: 2026 }).set('Cookie', authCookie()),
+    ]);
+
+    expect(overview.body.stats).toMatchObject(totals.body);
+  });
+
+  it('devuelve ceros si el mes no tiene movimientos', async () => {
+    const res = await getTotals();
+
+    expect(res.body).toEqual({ income: 0, expenses: 0, savings: 0, provisions: 0 });
+  });
+
+  it('responde 400 con un mes no válido', async () => {
+    const res = await request(app)
+      .get('/api/overview/stats?month=13&year=2026')
+      .set('Cookie', authCookie());
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message: 'El mes debe estar entre 1 y 12' });
+  });
+
+  it('pide sesión', async () => {
+    const res = await request(app).get('/api/overview/stats?month=5&year=2026');
+
+    expect(res.status).toBe(401);
+  });
+});

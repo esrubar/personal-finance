@@ -4,10 +4,14 @@ import dayjs from 'dayjs';
 import { MonthlyPlanPage } from './MonthlyPlanPage';
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
-import { useMonthPlan, usePreviousPlanning, useSaveMonthPlan } from '../hooks/useMonthlyPlan.ts';
-import { useMensualStats } from '../hooks/useOverview.ts';
+import {
+  useFetchPreviousPlanning,
+  useMonthPlan,
+  useSaveMonthPlan,
+} from '../hooks/useMonthlyPlan.ts';
+import { useMonthTotals } from '../hooks/useOverview.ts';
 import type { MonthPlanLine } from '../models/monthlyPlan';
-import type { OverviewData } from '../models/overview';
+import type { MonthTotals } from '../models/overview';
 
 vi.mock('../hooks/useCategories');
 vi.mock('../hooks/useSavingProjects');
@@ -26,16 +30,7 @@ const SAVED_PLAN: MonthPlanLine[] = [
 ];
 
 // Cifras reales del mes: disponible = 900 - 300 - 100 = 500
-const STATS = {
-  stats: {
-    income: 900,
-    expenses: 300,
-    savings: 100,
-    provisions: 50,
-    spentFromSavings: 0,
-    budget: 0,
-  },
-} as OverviewData;
+const TOTALS: MonthTotals = { income: 900, expenses: 300, savings: 100, provisions: 50 };
 
 /** Texto de la cifra de una tarjeta `Statistic`, buscada por su título. */
 const statistic = (title: string) =>
@@ -58,11 +53,13 @@ const confirmSave = async () => {
 const copyAndSave = async () => {
   render(<MonthlyPlanPage />);
   fireEvent.click(screen.getByText('Copy Last Month'));
+  await screen.findByDisplayValue('300');
   await confirmSave();
 };
 
 describe('MonthlyPlanPage', () => {
   const saveMonthPlan = vi.fn();
+  const fetchPreviousPlanning = vi.fn();
   const success = vi.spyOn(message, 'success');
   const error = vi.spyOn(message, 'error');
   const info = vi.spyOn(message, 'info');
@@ -85,15 +82,13 @@ describe('MonthlyPlanPage', () => {
       ...idle,
     } as unknown as ReturnType<typeof useSavingProjects>);
     vi.mocked(useSaveMonthPlan).mockReturnValue({ saveMonthPlan, ...idle });
-    vi.mocked(usePreviousPlanning).mockReturnValue({
-      previousPlanning: [
-        { categoryId: 'c1', amount: 300 },
-        { projectId: 'p1', amount: 100 },
-      ],
-      ...idle,
-    });
+    fetchPreviousPlanning.mockReset().mockResolvedValue([
+      { categoryId: 'c1', amount: 300 },
+      { projectId: 'p1', amount: 100 },
+    ]);
+    vi.mocked(useFetchPreviousPlanning).mockReturnValue({ fetchPreviousPlanning, ...idle });
     mockMonthPlans({});
-    vi.mocked(useMensualStats).mockReturnValue({ overviewData: STATS, ...idle });
+    vi.mocked(useMonthTotals).mockReturnValue({ monthTotals: TOTALS, ...idle });
   });
 
   it('guarda los presupuestos y las aportaciones en una sola llamada', async () => {
@@ -117,12 +112,20 @@ describe('MonthlyPlanPage', () => {
     expect(success).not.toHaveBeenCalled();
   });
 
-  it('al copiar el mes anterior carga sus líneas y lo avisa', () => {
+  it('al cargar la página no pide el plan del mes anterior', () => {
+    render(<MonthlyPlanPage />);
+
+    expect(fetchPreviousPlanning).not.toHaveBeenCalled();
+  });
+
+  it('al copiar el mes anterior lo pide, carga sus líneas y lo avisa', async () => {
     render(<MonthlyPlanPage />);
 
     fireEvent.click(screen.getByText('Copy Last Month'));
 
-    expect(screen.getByDisplayValue('300')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('300')).toBeInTheDocument();
+    expect(fetchPreviousPlanning).toHaveBeenCalledTimes(1);
+    expect(fetchPreviousPlanning).toHaveBeenCalledWith(currentYear, currentMonth);
     expect(screen.getByDisplayValue('100')).toBeInTheDocument();
     expect(info).toHaveBeenCalledWith(
       'Mes anterior cargado. Ajusta el mes y el año si hace falta.'
@@ -130,15 +133,29 @@ describe('MonthlyPlanPage', () => {
     expect(warning).not.toHaveBeenCalled();
   });
 
-  it('al copiar sin plan del mes anterior avisa y no cambia el formulario', () => {
-    vi.mocked(usePreviousPlanning).mockReturnValue({ previousPlanning: [], ...idle });
+  it('al copiar sin plan del mes anterior avisa y no cambia el formulario', async () => {
+    fetchPreviousPlanning.mockResolvedValue([]);
     render(<MonthlyPlanPage />);
 
     fireEvent.click(screen.getByText('Copy Last Month'));
 
-    expect(warning).toHaveBeenCalledWith('No hay planificación del mes anterior');
+    await waitFor(() =>
+      expect(warning).toHaveBeenCalledWith('No hay planificación del mes anterior')
+    );
     expect(info).not.toHaveBeenCalled();
     expect(screen.queryByDisplayValue('300')).not.toBeInTheDocument();
+  });
+
+  it('si no se puede pedir el plan del mes anterior muestra un error', async () => {
+    fetchPreviousPlanning.mockRejectedValue(new Error('Network Error'));
+    render(<MonthlyPlanPage />);
+
+    fireEvent.click(screen.getByText('Copy Last Month'));
+
+    await waitFor(() =>
+      expect(error).toHaveBeenCalledWith('No se ha podido cargar el plan del mes anterior')
+    );
+    expect(info).not.toHaveBeenCalled();
   });
 
   it('si el mes no tiene plan, el formulario está vacío y sin aviso', () => {
@@ -193,7 +210,7 @@ describe('MonthlyPlanPage', () => {
   it('muestra las cifras reales del mes y rellena Salary con los ingresos', () => {
     render(<MonthlyPlanPage />);
 
-    expect(useMensualStats).toHaveBeenCalledWith(currentMonth, currentYear, 0);
+    expect(useMonthTotals).toHaveBeenCalledWith(currentMonth, currentYear, 0);
     expect(statistic('Income This Month')).toBe('900€');
     expect(statistic('Spent This Month')).toBe('300€');
     expect(statistic('Set Aside for Bills')).toBe('50€');
@@ -215,18 +232,9 @@ describe('MonthlyPlanPage', () => {
 
   it('Salary se puede cambiar a mano y al cambiar de mes vuelve a los ingresos de ese mes', () => {
     const otherMonth = currentMonth === 12 ? 11 : currentMonth + 1;
-    const otherStats = {
-      stats: {
-        income: 700,
-        expenses: 0,
-        savings: 0,
-        provisions: 0,
-        spentFromSavings: 0,
-        budget: 0,
-      },
-    } as OverviewData;
-    vi.mocked(useMensualStats).mockImplementation((month: number) => ({
-      overviewData: month === otherMonth ? otherStats : STATS,
+    const otherTotals: MonthTotals = { income: 700, expenses: 0, savings: 0, provisions: 0 };
+    vi.mocked(useMonthTotals).mockImplementation((month: number) => ({
+      monthTotals: month === otherMonth ? otherTotals : TOTALS,
       ...idle,
     }));
     render(<MonthlyPlanPage />);
@@ -243,7 +251,7 @@ describe('MonthlyPlanPage', () => {
     await copyAndSave();
 
     await waitFor(() => expect(success).toHaveBeenCalled());
-    expect(useMensualStats).toHaveBeenLastCalledWith(currentMonth, currentYear, 1);
+    expect(useMonthTotals).toHaveBeenLastCalledWith(currentMonth, currentYear, 1);
   });
 
   it('marca como fondo para gastos las aportaciones a un proyecto de tipo provision', () => {

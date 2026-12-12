@@ -20,8 +20,12 @@ import dayjs from 'dayjs';
 
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
-import { useMonthPlan, usePreviousPlanning, useSaveMonthPlan } from '../hooks/useMonthlyPlan.ts';
-import { useMensualStats } from '../hooks/useOverview.ts';
+import {
+  useFetchPreviousPlanning,
+  useMonthPlan,
+  useSaveMonthPlan,
+} from '../hooks/useMonthlyPlan.ts';
+import { useMonthTotals } from '../hooks/useOverview.ts';
 import type { MonthPlanLine } from '../models/monthlyPlan';
 import { roundTo2 } from '../utils/numberUtils';
 import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
@@ -60,17 +64,17 @@ export const MonthlyPlanPage = () => {
   const { categories } = useEnabledCategories();
   const { savingProjects } = useSavingProjects();
 
-  const { previousPlanning } = usePreviousPlanning(month, year);
+  const { fetchPreviousPlanning, loading: loadingPrevious } = useFetchPreviousPlanning();
   const {
     monthPlan,
     loading: loadingPlan,
     error: planError,
   } = useMonthPlan(month, year, planRefreshKey);
   const { saveMonthPlan, loading: isSaving } = useSaveMonthPlan();
-  const { overviewData } = useMensualStats(month, year, planRefreshKey);
+  const { monthTotals } = useMonthTotals(month, year, planRefreshKey);
 
   // Cifras reales del mes, como en Overview
-  const { income, expenses, savings, provisions } = overviewData.stats;
+  const { income, expenses, savings, provisions } = monthTotals;
   // Lo apartado en fondos para gastos sale del sueldo como un gasto más
   const freeRemainder = income - expenses - provisions - savings;
   const provisionIds = new Set(savingProjects.filter(isProvision).map((p) => p._id));
@@ -111,8 +115,17 @@ export const MonthlyPlanPage = () => {
     }
   };
 
-  const getLastMonthPlanning = () => {
-    if (!previousPlanning || previousPlanning.length === 0) {
+  const getLastMonthPlanning = async () => {
+    // Se pide al pulsar el botón: casi nunca se usa y no hace falta al cargar la página
+    let previousPlanning: MonthPlanLine[];
+    try {
+      previousPlanning = await fetchPreviousPlanning(year, month);
+    } catch {
+      message.error('No se ha podido cargar el plan del mes anterior');
+      return;
+    }
+
+    if (previousPlanning.length === 0) {
       message.warning('No hay planificación del mes anterior');
       return;
     }
@@ -207,7 +220,13 @@ export const MonthlyPlanPage = () => {
           </Title>
         </Col>
         <Col xs={24} lg={8} style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button icon={<CopyOutlined />} size="large" onClick={getLastMonthPlanning} block>
+          <Button
+            icon={<CopyOutlined />}
+            size="large"
+            onClick={getLastMonthPlanning}
+            loading={loadingPrevious}
+            block
+          >
             Copy Last Month
           </Button>
         </Col>

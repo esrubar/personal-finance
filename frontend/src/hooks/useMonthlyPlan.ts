@@ -4,17 +4,17 @@ import type { MonthPlanLine } from '../models/monthlyPlan';
 import { useMutation } from './useMutation';
 import { useQuery } from './useQuery';
 
-export function usePreviousPlanning(month: number, year: number, refreshKey?: number) {
-  const fetchPlanning = useCallback(
-    () => monthlyPlanDataSource.getPreviousPlanning(year, month),
-    [month, year]
-  );
+/**
+ * Plan del mes anterior, pedido solo cuando se llama a
+ * `fetchPreviousPlanning(year, month)` (al pulsar "Copy Last Month"), no al montar.
+ */
+export function useFetchPreviousPlanning() {
   const {
-    data: previousPlanning,
+    mutate: fetchPreviousPlanning,
     loading,
     error,
-  } = useQuery<MonthPlanLine[]>(fetchPlanning, { initialData: [], refreshKey });
-  return { previousPlanning, loading, error };
+  } = useMutation(monthlyPlanDataSource.getPreviousPlanning);
+  return { fetchPreviousPlanning, loading, error };
 }
 
 /** Plan guardado del mes (lista vacía si no tiene). */
