@@ -1,9 +1,10 @@
 import React from 'react';
-import { Card, Progress, Space, Statistic, Typography } from 'antd';
+import { Card, Progress, Space, Typography } from 'antd';
 import { HomeOutlined, SafetyOutlined, WalletOutlined } from '@ant-design/icons';
 import type { SavingsBalancePoint } from '../../models/overview';
 import type { SavingProject } from '../../models/savingProject';
-import { formatAmount, roundTo2 } from '../../utils/numberUtils';
+import { AmountStatistic } from '../AmountStatistic';
+import { formatAmount } from '../../utils/numberUtils';
 import { OVERVIEW_COLORS } from '../../utils/overviewColors';
 import { isProvision } from '../../utils/savingProjectKind';
 import { AsyncContent } from '../AsyncContent';
@@ -44,15 +45,14 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
     <Card title="Ahorros y fondos" variant="borderless" style={styles.fullHeight}>
       <AsyncContent loading={loading} error={error} rows={6}>
         <div style={styles.historicalSavingsBanner}>
-          <Statistic
+          <AmountStatistic
             title={
               <Text strong style={styles.historicalSavingsTitle}>
                 Total ahorrado
               </Text>
             }
-            value={roundTo2(totalHistoricalSavings)}
+            value={totalHistoricalSavings}
             prefix={<WalletOutlined style={styles.walletIcon} />}
-            suffix="€"
             styles={{ content: styles.historicalSavingsValue }}
           />
           <SavingsTrend history={savingsHistory} />
@@ -85,7 +85,7 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
                     )}
                   </Space>
                   <Text strong style={styles.projectAmount}>
-                    {formatAmount(proj.amount)}€
+                    {formatAmount(proj.amount)}
                   </Text>
                 </div>
 
@@ -99,7 +99,7 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
                       style={styles.progressFlex}
                     />
                     <Text type="secondary" style={styles.goalText}>
-                      {percent}% de {formatAmount(proj.goal)}€
+                      {percent}% de {formatAmount(proj.goal)}
                     </Text>
                   </div>
                 )}
@@ -129,7 +129,7 @@ export const SavingsSummary: React.FC<SavingsSummaryProps> = ({
                         color: fund.amount < 0 ? OVERVIEW_COLORS.negative : undefined,
                       }}
                     >
-                      {formatAmount(fund.amount)}€
+                      {formatAmount(fund.amount)}
                     </Text>
                   </div>
                 </li>

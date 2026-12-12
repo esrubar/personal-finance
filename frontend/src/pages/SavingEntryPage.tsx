@@ -1,9 +1,10 @@
-import { Table, Typography, Card, Statistic, Row, Col, Button, Progress, Space, Tag } from 'antd';
+import { Table, Typography, Card, Row, Col, Button, Progress, Space, Tag } from 'antd';
 import { ArrowLeftOutlined, CheckCircleOutlined, CalculatorOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useSavingProjectDetails } from '../hooks/useSavingProjects.ts';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
+import { AmountStatistic } from '../components/AmountStatistic';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
 import type { SavingEntryDto } from '../models/savingEntries.ts';
 import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
@@ -45,7 +46,7 @@ export const SavingEntryPage = () => {
         return (
           <span style={isNegative ? styles.negativeAmount : styles.positiveAmount}>
             {isNegative ? '' : '+'}
-            {formatAmount(amount)} €
+            {formatAmount(amount)}
           </span>
         );
       },
@@ -105,28 +106,27 @@ export const SavingEntryPage = () => {
               </Space>
               {hasMismatch ? (
                 <Tag color="warning" icon={<CalculatorOutlined />}>
-                  Calculated Total: {formatAmount(calculatedTotal)}€ (Mismatch)
+                  Calculated Total: {formatAmount(calculatedTotal)} (Mismatch)
                 </Tag>
               ) : (
                 <Tag color="success" icon={<CheckCircleOutlined />}>
-                  Calculated Total matches DB ({formatAmount(calculatedTotal)}€)
+                  Calculated Total matches DB ({formatAmount(calculatedTotal)})
                 </Tag>
               )}
             </Space>
           </Col>
 
           <Col xs={12} md={6}>
-            <Statistic
+            <AmountStatistic
               title={provision ? 'Fund Balance' : 'Total Saved'}
-              value={roundTo2(project.amount)}
-              suffix="€"
+              value={project.amount}
               styles={project.amount < 0 ? { content: styles.negativeBalance } : undefined}
             />
           </Col>
 
           {showGoal && (
             <Col xs={12} md={6}>
-              <Statistic title="Target Goal" value={roundTo2(project.goal!)} suffix="€" />
+              <AmountStatistic title="Target Goal" value={project.goal!} />
             </Col>
           )}
 

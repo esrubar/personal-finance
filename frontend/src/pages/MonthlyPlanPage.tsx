@@ -13,7 +13,6 @@ import {
   Tag,
   message,
   Popconfirm,
-  Statistic,
 } from 'antd';
 import { CopyOutlined, SaveOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -27,8 +26,9 @@ import {
 } from '../hooks/useMonthlyPlan.ts';
 import { useMonthTotals } from '../hooks/useOverview.ts';
 import type { MonthPlanLine } from '../models/monthlyPlan';
-import { roundTo2 } from '../utils/numberUtils';
+import { AmountStatistic } from '../components/AmountStatistic';
 import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
+import { AmountInput } from '../components/AmountInput';
 
 const { Title } = Typography;
 
@@ -189,11 +189,10 @@ export const MonthlyPlanPage = () => {
       dataIndex: 'amount',
       width: 180,
       render: (val: number, record: PlanItem) => (
-        <InputNumber
+        <AmountInput
           style={{ width: '100%' }}
           min={0}
           size="large"
-          suffix="€"
           value={val || undefined}
           onChange={(v) => updateItem(record.key, 'amount', v || 0)}
         />
@@ -238,11 +237,10 @@ export const MonthlyPlanPage = () => {
             <Space size="middle" wrap style={{ width: '100%' }}>
               <Space.Compact>
                 <Space.Addon>Salary</Space.Addon>
-                <InputNumber
+                <AmountInput
                   aria-label="Salary"
                   value={salary}
                   onChange={(v) => setSalaryOverride({ period, value: v || 0 })}
-                  suffix="€"
                   style={{ minWidth: 155 }}
                 />
               </Space.Compact>
@@ -269,10 +267,9 @@ export const MonthlyPlanPage = () => {
         </Col>
         <Col xs={24} lg={8}>
           <Card variant="borderless">
-            <Statistic
+            <AmountStatistic
               title="Available Balance"
-              value={roundTo2(availableFunds)}
-              suffix="€"
+              value={availableFunds}
               styles={{ content: { color: availableFunds < 0 ? '#ff4d4f' : '#52c41a' } }}
             />
           </Card>
@@ -293,12 +290,7 @@ export const MonthlyPlanPage = () => {
         ].map(({ title, value, color }) => (
           <Col key={title} xs={12} md={8} xl={{ flex: '20%' }}>
             <Card variant="borderless">
-              <Statistic
-                title={title}
-                value={roundTo2(value)}
-                suffix="€"
-                styles={{ content: { color } }}
-              />
+              <AmountStatistic title={title} value={value} styles={{ content: { color } }} />
             </Card>
           </Col>
         ))}

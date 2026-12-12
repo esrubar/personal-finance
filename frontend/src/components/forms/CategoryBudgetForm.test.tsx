@@ -68,7 +68,7 @@ describe('CategoryBudgetForm', () => {
     const onSuccess = vi.fn();
     render(<CategoryBudgetForm initialData={existingBudget} onSuccess={onSuccess} />);
 
-    const amount = screen.getByDisplayValue('200.00');
+    const amount = screen.getByDisplayValue('200,00');
     expect(screen.getByText('Comida')).toBeInTheDocument();
 
     await userEvent.clear(amount);

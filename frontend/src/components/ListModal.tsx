@@ -34,7 +34,7 @@ export const ListModal = ({ onSelectExpense, isModalOpen, handleCloseModal }: Us
     {
       title: 'Amount',
       dataIndex: 'amount',
-      render: (v: number) => `${formatAmount(v)} €`,
+      render: (v: number) => formatAmount(v),
     },
     {
       title: 'Date',

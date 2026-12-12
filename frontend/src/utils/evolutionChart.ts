@@ -1,5 +1,4 @@
 import type { Evolution } from '../models/overview';
-import { formatAmount } from './numberUtils';
 
 // Nombres legibles de cada serie del gráfico (leyenda y tooltip)
 export const SERIES_LABELS = {
@@ -33,9 +32,6 @@ export interface EvolutionChartData {
   columns: EvolutionColumn[];
   savingsRate: EvolutionSavingsRate[];
 }
-
-// Importe en euros para el tooltip y el eje Y
-export const formatEuro = (value?: number | null): string => `${formatAmount(value)}€`;
 
 // Último mes (1-12) que se dibuja: los meses futuros del año en curso no tienen datos todavía.
 // 0 si el año es futuro

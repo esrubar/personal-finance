@@ -111,12 +111,12 @@ describe('MonthlyEvolutionChart', () => {
 
     const janExpense = bars().data[1];
     expect(janExpense.value).toBe(400.456);
-    expect(bars().tooltip.items[0](janExpense)).toEqual({ name: 'Gastos', value: '400.46€' });
+    expect(bars().tooltip.items[0](janExpense)).toEqual({ name: 'Gastos', value: '400,46\u00a0€' });
     expect(line().tooltip.items[0](line().data[1])).toEqual({
       name: 'Tasa de ahorro',
       value: '15%',
     });
-    expect(bars().axis.y.labelFormatter(1500)).toBe('1,500€');
+    expect(bars().axis.y.labelFormatter(1500)).toBe('1.500\u00a0€');
   });
 
   it('resalta el mes seleccionado', () => {

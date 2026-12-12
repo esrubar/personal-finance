@@ -89,9 +89,9 @@ describe('OverviewPage', () => {
     render(<OverviewPage />);
 
     expect(screen.getByText('Gasto por categoría vs presupuesto')).toBeInTheDocument();
-    expect(screen.getByText('Ocio').closest('li')).toHaveTextContent('120€ · Sin presupuesto');
-    expect(screen.getByText('Comida').closest('li')).toHaveTextContent('31€ / 50€');
-    expect(screen.getByText(/Gastado 31€ de 100€/)).toBeInTheDocument();
+    expect(screen.getByText('Ocio').closest('li')).toHaveTextContent('120,00 € · Sin presupuesto');
+    expect(screen.getByText('Comida').closest('li')).toHaveTextContent('31,00 € / 50,00 €');
+    expect(screen.getByText(/Gastado 31,00 € de 100,00 €/)).toBeInTheDocument();
   });
 
   it('muestra la evolución del saldo ahorrado bajo el total ahorrado', () => {
@@ -110,7 +110,7 @@ describe('OverviewPage', () => {
     render(<OverviewPage />);
 
     const savingsCard = screen.getByText('Total ahorrado').closest('.ant-card')!;
-    expect(savingsCard).toHaveTextContent('+100€ desde Nov 2026');
+    expect(savingsCard).toHaveTextContent('+100,00 € desde Nov 2026');
   });
 
   it('no muestra la evolución del ahorro si falla el resumen', () => {
@@ -270,7 +270,7 @@ describe('OverviewPage', () => {
       expect(screen.queryByText(/No hay proyectos de ahorro/)).not.toBeInTheDocument();
       expect(screen.queryByText('Total ahorrado')).not.toBeInTheDocument();
       expect(MonthlyEvolutionChart).toHaveBeenCalled();
-      expect(screen.getByText(/Gastado 31€ de 100€/)).toBeInTheDocument();
+      expect(screen.getByText(/Gastado 31,00 € de 100,00 €/)).toBeInTheDocument();
     });
   });
 
@@ -302,21 +302,21 @@ describe('OverviewPage', () => {
       render(<OverviewPage />);
 
       const spending = cardOf('Gasto total');
-      expect(spending).toHaveTextContent('1,200');
-      expect(spending).toHaveTextContent('Gastos: 1,000€');
-      expect(spending).toHaveTextContent('Apartado para facturas: 200€');
-      expect(cardOf('Ahorro del mes')).toHaveTextContent('300');
+      expect(spending).toHaveTextContent('1.200,00 €');
+      expect(spending).toHaveTextContent('Gastos: 1.000,00 €');
+      expect(spending).toHaveTextContent('Apartado para facturas: 200,00 €');
+      expect(cardOf('Ahorro del mes')).toHaveTextContent('300,00 €');
       expect(screen.queryByText('Gastado de ahorros')).not.toBeInTheDocument();
     });
 
     it('muestra el gasto desde ahorros como línea secundaria con el desglose en un tooltip', async () => {
       render(<OverviewPage />);
 
-      const line = screen.getByText('Gastado de ahorros: 900€');
+      const line = screen.getByText('Gastado de ahorros: 900,00 €');
       expect(cardOf('Ahorro del mes')).toContainElement(line);
 
       fireEvent.mouseEnter(line);
-      expect(await screen.findByText('Amueblar casa · Hogar: 900€')).toBeInTheDocument();
+      expect(await screen.findByText('Amueblar casa · Hogar: 900,00 €')).toBeInTheDocument();
     });
 
     it('no muestra la línea de gasto desde ahorros si ese mes no se ha gastado nada', () => {
@@ -358,8 +358,8 @@ describe('OverviewPage', () => {
       expect(cardOf('Total ahorrado')).toHaveTextContent('400');
       expect(screen.getByText('Fondos para gastos')).toBeInTheDocument();
       const fund = screen.getByText('Fijos piso').closest('li')!;
-      expect(fund).toHaveTextContent('-40€');
-      expect(screen.getByText('-40€')).toHaveStyle({ color: '#f5222d' });
+      expect(fund).toHaveTextContent('-40,00 €');
+      expect(screen.getByText('-40,00 €')).toHaveStyle({ color: '#f5222d' });
       // Los fondos completados no se muestran
       expect(screen.queryByText('Fondo viejo')).not.toBeInTheDocument();
     });

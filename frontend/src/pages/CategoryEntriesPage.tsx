@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { Table, Typography, Button, Card, Row, Col, Statistic } from 'antd';
+import { Table, Typography, Button, Card, Row, Col } from 'antd';
 import { ArrowLeftOutlined, WalletOutlined } from '@ant-design/icons';
 import { Column } from '@ant-design/plots';
 import { useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import type { Expense } from '../models/expense';
 import { useExpensesByCategory } from '../hooks/useExpenses';
+import { AmountStatistic } from '../components/AmountStatistic';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
 import { formatApiDay, fromApiDay } from '../utils/calendarDay.ts';
 
@@ -82,7 +83,7 @@ export const CategoryEntriesPage: React.FC = () => {
       width: 150,
       render: (amount: number) => (
         <Text strong style={styles.amountValue}>
-          -{formatAmount(amount)} €
+          -{formatAmount(amount)}
         </Text>
       ),
       sorter: (a: Expense, b: Expense) => (a.realAmount ?? 0) - (b.realAmount ?? 0),
@@ -110,11 +111,10 @@ export const CategoryEntriesPage: React.FC = () => {
         </Col>
         <Col>
           <Card variant="borderless" style={styles.summaryCard}>
-            <Statistic
+            <AmountStatistic
               title="Total Spent"
-              value={roundTo2(totalAmount)}
+              value={totalAmount}
               prefix={<WalletOutlined style={{ color: '#ff4d4f' }} />}
-              suffix="€"
               styles={{ content: styles.totalValue }}
             />
           </Card>

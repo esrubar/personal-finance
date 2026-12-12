@@ -84,9 +84,8 @@ describe('ExpensesPage', () => {
 
     expect(screen.getByText('Total Month (Febrero)')).toBeInTheDocument();
     expect(screen.getByText('Mercadona')).toBeInTheDocument();
-    // Statistic separa enteros y decimales: se comprueba el entero de cada tarjeta
-    expect(screen.getByText('300')).toBeInTheDocument();
-    expect(screen.getByText('120')).toBeInTheDocument();
+    expect(screen.getByText('300,00 €')).toBeInTheDocument();
+    expect(screen.getByText('120,00 €')).toBeInTheDocument();
   });
 
   it('cambiar el filtro de proyecto actualiza la URL y vuelve a la página 1', () => {

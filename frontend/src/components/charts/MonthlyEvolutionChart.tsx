@@ -4,12 +4,12 @@ import { DualAxes } from '@ant-design/charts';
 import type { Evolution } from '../../models/overview';
 import {
   buildEvolutionData,
-  formatEuro,
   formatPercent,
   SERIES_LABELS,
   type EvolutionColumn,
   type EvolutionSavingsRate,
 } from '../../utils/evolutionChart';
+import { formatAmount, formatAxisAmount } from '../../utils/numberUtils';
 import { OVERVIEW_COLORS } from '../../utils/overviewColors';
 
 // Opacidad de las barras de los meses que no están seleccionados
@@ -89,13 +89,13 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
           },
         },
         transform: [{ type: 'stackY', groupBy: ['x', 'series'] }, { type: 'dodgeX' }],
-        axis: { y: { labelFormatter: (v: number) => formatEuro(v) } },
+        axis: { y: { labelFormatter: (v: number) => formatAxisAmount(v) } },
         style: {
           cursor: 'pointer',
           fillOpacity: (d: EvolutionColumn) => (isSelected(d) ? 1 : DIMMED_OPACITY),
         },
         tooltip: {
-          items: [(d: EvolutionColumn) => ({ name: d.series, value: formatEuro(d.value) })],
+          items: [(d: EvolutionColumn) => ({ name: d.series, value: formatAmount(d.value) })],
         },
       },
       {

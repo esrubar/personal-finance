@@ -1,15 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Button,
-  DatePicker,
-  Divider,
-  InputNumber,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { Button, DatePicker, Divider, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import type { BankTransaction } from '../models/bankTransaction';
@@ -17,6 +7,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Category } from '../models/category';
 import { ListModal } from './ListModal.tsx';
 import type { SavingProject } from '../models/savingProject.ts';
+import { AmountInput } from './AmountInput';
 
 const { Paragraph, Text } = Typography;
 
@@ -86,16 +77,15 @@ export const TransactionTable: React.FC<Props> = ({
       width: 160,
       render: (value, record) => (
         <Space orientation="vertical" size={4} style={styles.controlWrapper}>
-          <InputNumber
+          <AmountInput
             style={styles.amountInput}
             // En antd 6 el estilo del texto va en `styles.input`; `style` solo llega al contenedor
             styles={{
               input: record.type === 'expense' ? styles.amountExpense : styles.amountIncome,
             }}
             value={value ?? undefined}
-            onChange={(val) => onChange(val ?? null, record, 'amount')}
-            formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-            suffix="€"
+            // Vacío es `null`: al guardar, la API avisa de que falta el importe
+            onChange={(val) => onChange(val as number, record, 'amount')}
           />
           <Select
             showSearch={{ optionFilterProp: 'searchText' }}
