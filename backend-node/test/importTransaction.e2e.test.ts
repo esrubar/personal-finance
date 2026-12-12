@@ -3,7 +3,15 @@ import request from 'supertest';
 import * as XLSX from 'xlsx';
 import app from '../src/app';
 import { MAX_IMPORT_FILE_SIZE } from '../src/importTransaction/importTransactionUpload';
-import { authCookie } from './helpers';
+import { CategoryModel } from '../src/category/categoryModel';
+import {
+  authCookie,
+  createCategory,
+  createExpenseDoc,
+  createIncomeDoc,
+  day,
+  OTHER_USER,
+} from './helpers';
 
 const URL = '/api/import-transactions';
 
@@ -104,5 +112,98 @@ describe('POST /api/import-transactions', () => {
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ message: 'No se pudo leer el archivo' });
+  });
+
+  describe('comparación con los movimientos guardados', () => {
+    const upload = async () => {
+      const res = await post().attach('file', validFile(), 'extracto.xlsx');
+      expect(res.status).toBe(200);
+      return res.body[0];
+    };
+
+    it('marca la fila ya guardada y sugiere su categoría', async () => {
+      const category = await createCategory();
+      const expense = await createExpenseDoc({
+        amount: 25.5,
+        category: category._id,
+        transactionDate: day('2024-02-01'),
+        description: 'Supermercado',
+      });
+
+      expect(await upload()).toMatchObject({
+        duplicate: {
+          level: 'probable',
+          movement: {
+            _id: expense._id.toString(),
+            description: 'Supermercado',
+            transactionDate: '2024-02-01T00:00:00.000Z',
+          },
+        },
+        suggestedCategoryId: category._id.toString(),
+      });
+    });
+
+    it('compara los ingresos del extracto con los ingresos guardados', async () => {
+      const category = await createCategory('Nómina');
+      const income = await createIncomeDoc({
+        amount: 1500,
+        category: category._id,
+        transactionDate: day('2024-02-02'),
+        description: 'Nómina',
+      });
+      const file = buildXlsx([['02/02/2024', 'Nómina febrero', '1.500,00']]);
+
+      const res = await post().attach('file', file, 'extracto.xlsx');
+
+      expect(res.body[0]).toMatchObject({
+        type: 'income',
+        duplicate: { level: 'probable', movement: { _id: income._id.toString() } },
+        suggestedCategoryId: category._id.toString(),
+      });
+    });
+
+    it('usa el movimiento más reciente aunque se guardara antes', async () => {
+      const recent = await createCategory('Casa');
+      const old = await createCategory('Comida');
+      const expense = { amount: 10, description: 'Supermercado' };
+      await createExpenseDoc({
+        ...expense,
+        category: recent._id,
+        transactionDate: day('2024-01-20'),
+      });
+      await createExpenseDoc({ ...expense, category: old._id, transactionDate: day('2024-01-05') });
+
+      expect((await upload()).suggestedCategoryId).toBe(recent._id.toString());
+    });
+
+    it('sin movimientos parecidos no marca ni sugiere nada', async () => {
+      expect(await upload()).toMatchObject({ duplicate: null, suggestedCategoryId: null });
+    });
+
+    it('no usa los movimientos de otro usuario', async () => {
+      const category = await createCategory('Comida', OTHER_USER);
+      await createExpenseDoc({
+        amount: 25.5,
+        category: category._id,
+        transactionDate: day('2024-02-01'),
+        description: 'Supermercado',
+        userName: OTHER_USER,
+      });
+
+      expect(await upload()).toMatchObject({ duplicate: null, suggestedCategoryId: null });
+    });
+
+    it('no sugiere una categoría desactivada', async () => {
+      const category = await createCategory();
+      await CategoryModel.updateOne({ _id: category._id }, { isEnabled: false });
+      await createExpenseDoc({
+        amount: 10,
+        category: category._id,
+        transactionDate: day('2024-01-01'),
+        description: 'Supermercado',
+      });
+
+      expect((await upload()).suggestedCategoryId).toBeNull();
+    });
   });
 });
