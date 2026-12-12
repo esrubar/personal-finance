@@ -56,20 +56,33 @@ export const LastMonthCell = ({ category, months }: LastMonthCellProps) => {
 };
 
 interface AverageCellProps {
-  category?: CategoryHistory;
+  history?: { average: number };
+  /** Meses con los que se calcula la media. */
+  monthCount: number;
   /** Importe actual de la línea: si ya es el propuesto, no hace falta el botón. */
   amount: number;
+  /** Aviso, si el importe se queda corto: la media sale en rojo y el texto al pasar el ratón. */
+  warning?: string;
   onUse: (amount: number) => void;
 }
 
 /** Media de lo gastado, con un botón para usarla como importe de la línea. */
-export const AverageCell = ({ category, amount, onUse }: AverageCellProps) => {
-  if (!category) return <Text type="secondary">—</Text>;
+export const AverageCell = ({ history, monthCount, amount, warning, onUse }: AverageCellProps) => {
+  if (!history) return <Text type="secondary">—</Text>;
 
-  const suggested = suggestedAmount(category);
+  const suggested = suggestedAmount(history);
   return (
     <Flex align="center" justify="space-between" gap="small" wrap>
-      <Text>{formatAmount(category.average)}</Text>
+      <Tooltip title={warning}>
+        <Flex vertical tabIndex={warning ? 0 : undefined}>
+          <Text strong={!!warning} style={{ color: warning && PLAN_DEVIATION_COLORS.over }}>
+            {formatAmount(history.average)}
+          </Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {monthCount === 1 ? '1 mes' : `${monthCount} meses`}
+          </Text>
+        </Flex>
+      </Tooltip>
       {amount !== suggested && (
         <Button size="small" onClick={() => onUse(suggested)}>
           Usar {formatAxisAmount(suggested)}

@@ -24,8 +24,19 @@ export interface CategoryHistory {
   months: { planned: number | null; spent: number }[];
 }
 
+/** Lo gastado desde un fondo para gastos. */
+export interface ProjectHistory {
+  projectId: string;
+  /** Media mensual de lo gastado desde el fondo. */
+  average: number;
+  /** Meses con los que se calcula la media: 12, o menos si el fondo es más reciente. */
+  monthCount: number;
+}
+
 /** Histórico de los 3 últimos meses terminados, del más antiguo al más reciente. */
 export interface PlanHistory {
   months: { month: number; year: number }[];
   categories: CategoryHistory[];
+  /** Solo fondos para gastos con algún gasto en los 12 últimos meses terminados. */
+  projects: ProjectHistory[];
 }

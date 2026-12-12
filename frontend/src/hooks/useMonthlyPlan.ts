@@ -31,7 +31,7 @@ export function useMonthPlan(month: number, year: number, refreshKey?: number) {
   return { monthPlan, loading, error };
 }
 
-const NO_HISTORY: PlanHistory = { months: [], categories: [] };
+const NO_HISTORY: PlanHistory = { months: [], categories: [], projects: [] };
 
 /** Histórico de gasto por categoría para ajustar el plan; vacío mientras carga o si falla. */
 export function usePlanHistory(month: number, year: number, refreshKey?: number) {

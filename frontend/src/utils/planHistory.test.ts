@@ -1,5 +1,6 @@
 import type { CategoryHistory } from '../models/monthlyPlan';
 import {
+  isContributionShort,
   planDeviation,
   releasableAmount,
   suggestedAmount,
@@ -118,7 +119,20 @@ describe('suggestedAmount', () => {
     [0, 0],
     [-4.5, 0],
   ])('%s -> %s', (average, expected) => {
-    expect(suggestedAmount({ categoryId: 'c1', average, months: [] })).toBe(expected);
+    expect(suggestedAmount({ average })).toBe(expected);
+  });
+});
+
+describe('isContributionShort', () => {
+  it.each([
+    [150, true],
+    [179.99, true],
+    [180, false],
+    [200, false],
+  ])('con una media de 180 €, aportar %s -> %s', (amount, expected) => {
+    expect(isContributionShort(amount, { projectId: 'p1', average: 180, monthCount: 12 })).toBe(
+      expected
+    );
   });
 });
 

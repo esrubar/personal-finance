@@ -39,7 +39,7 @@ const TOTALS: MonthStats = {
   expensesByCategory: [{ categoryId: 'c1', amount: 200 }],
 };
 
-const NO_HISTORY: PlanHistory = { months: [], categories: [] };
+const NO_HISTORY: PlanHistory = { months: [], categories: [], projects: [] };
 const HISTORY: PlanHistory = {
   months: [
     { month: 9, year: 2026 },
@@ -77,6 +77,7 @@ const HISTORY: PlanHistory = {
       ],
     },
   ],
+  projects: [{ projectId: 'p2', average: 179.5, monthCount: 4 }],
 };
 
 /** Texto de la cifra de una tarjeta `Statistic`, buscada por su título. */
@@ -355,7 +356,7 @@ describe('MonthlyPlanPage', () => {
       (tag) => tag.textContent
     );
     expect(tags).toEqual(['AHORRO', 'FONDO PARA GASTOS']);
-    expect(screen.getByText('Fijos piso (Fondo para gastos)')).toBeInTheDocument();
+    expect(screen.getByText('Fijos piso')).toBeInTheDocument();
   });
 
   describe('con histórico', () => {
@@ -395,7 +396,7 @@ describe('MonthlyPlanPage', () => {
     it('al copiar con la media cambia los gastos y deja igual el ahorro', async () => {
       render(<MonthlyPlanPage />);
 
-      await copyPrevious('Con la media real de 3 meses');
+      await copyPrevious('Con la media real');
 
       expect(await screen.findByDisplayValue('58,00')).toBeInTheDocument();
       expect(screen.getByDisplayValue('100,00')).toBeInTheDocument();
@@ -406,7 +407,7 @@ describe('MonthlyPlanPage', () => {
       fetchPreviousPlanning.mockResolvedValue([{ categoryId: 'otra', amount: 75 }]);
       render(<MonthlyPlanPage />);
 
-      await copyPrevious('Con la media real de 3 meses');
+      await copyPrevious('Con la media real');
 
       expect(await screen.findByDisplayValue('75,00')).toBeInTheDocument();
     });
@@ -420,6 +421,60 @@ describe('MonthlyPlanPage', () => {
 
       expect(screen.getByDisplayValue('20,00')).toBeInTheDocument();
       expect(screen.queryByText('Gastos sin planificar')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('fondos para gastos', () => {
+    const WARNING = 'La aportación no cubre la media de lo que se gasta desde este fondo';
+
+    beforeEach(() => {
+      vi.mocked(usePlanHistory).mockReturnValue({ planHistory: HISTORY, ...idle });
+      vi.mocked(useSavingProjects).mockReturnValue({
+        savingProjects: [
+          { _id: 'p1', name: 'Japón', kind: 'saving', amount: 900 },
+          { _id: 'p2', name: 'Fijos piso', kind: 'provision', amount: 320 },
+        ],
+        ...idle,
+      } as unknown as ReturnType<typeof useSavingProjects>);
+      const plan = [
+        { projectId: 'p1', amount: 100 },
+        { projectId: 'p2', amount: 150 },
+      ];
+      mockMonthPlans({ [currentMonth]: plan });
+      fetchPreviousPlanning.mockResolvedValue(plan);
+    });
+
+    it('muestra la media y su periodo solo en el fondo', () => {
+      render(<MonthlyPlanPage />);
+
+      const [saving, provision] = [...document.querySelectorAll('tr.ant-table-row')].map((row) =>
+        row.textContent?.replace(/\u00a0/g, ' ')
+      );
+      expect(provision).toContain('179,50 €4 meses');
+      expect(saving).toContain('——');
+    });
+
+    it('avisa si la aportación no llega a la media y deja de avisar al usarla', async () => {
+      render(<MonthlyPlanPage />);
+      const average = screen.getByText(/^179,50/);
+      expect(average).toHaveStyle({ color: '#f5222d' });
+      fireEvent.mouseEnter(average.parentElement!);
+      expect(await screen.findByText(WARNING)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText(/^Usar 180/));
+
+      expect(screen.getByDisplayValue('180,00')).toBeInTheDocument();
+      expect(screen.getByText(/^179,50/)).not.toHaveStyle({ color: '#f5222d' });
+      expect(saveMonthPlan).not.toHaveBeenCalled();
+    });
+
+    it('al copiar con la media cambia el fondo y deja igual el ahorro', async () => {
+      render(<MonthlyPlanPage />);
+
+      await copyPrevious('Con la media real');
+
+      expect(await screen.findByDisplayValue('180,00')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('100,00')).toBeInTheDocument();
     });
   });
 

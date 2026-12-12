@@ -1,4 +1,4 @@
-import type { CategoryHistory, SaveMonthPlan } from '../models/monthlyPlan';
+import type { CategoryHistory, ProjectHistory, SaveMonthPlan } from '../models/monthlyPlan';
 import { roundTo2 } from './numberUtils';
 
 // Desviación sobre lo previsto a partir de la cual se avisa
@@ -27,8 +27,12 @@ export const planDeviation = ({ months }: CategoryHistory): PlanDeviation => {
   return isBelow ? 'below' : 'within';
 };
 
-/** Importe que se propone para una categoría: su media, redondeada al euro hacia arriba. */
-export const suggestedAmount = ({ average }: CategoryHistory): number =>
+/** La aportación prevista a un fondo no cubre la media de lo que se gasta desde él. */
+export const isContributionShort = (amount: number, { average }: ProjectHistory): boolean =>
+  amount < average;
+
+/** Importe que se propone para una línea: su media de gasto, redondeada al euro hacia arriba. */
+export const suggestedAmount = ({ average }: { average: number }): number =>
   Math.max(0, Math.ceil(average));
 
 /**
