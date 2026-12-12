@@ -57,15 +57,15 @@ describe('CategoryBudgetChart', () => {
   it('muestra lo que queda o lo que se ha pasado de cada presupuesto', () => {
     renderChart([line('Comida', 31, 50), line('Ocio', 145, 100)]);
 
-    expect(rowOf('Comida')).toHaveTextContent('31€ / 50€');
-    expect(rowOf('Comida')).toHaveTextContent('Quedan 19€');
-    expect(rowOf('Ocio')).toHaveTextContent('+45€ sobre el presupuesto');
+    expect(rowOf('Comida')).toHaveTextContent('31,00 € / 50,00 €');
+    expect(rowOf('Comida')).toHaveTextContent('Quedan 19,00 €');
+    expect(rowOf('Ocio')).toHaveTextContent('+45,00 € sobre el presupuesto');
   });
 
   it('una categoría sin presupuesto muestra el gasto y "Sin presupuesto", sin marca', () => {
     renderChart([line('Ocio', 120, 0)]);
 
-    expect(rowOf('Ocio')).toHaveTextContent('120€ · Sin presupuesto');
+    expect(rowOf('Ocio')).toHaveTextContent('120,00 € · Sin presupuesto');
     expect(rowOf('Ocio')).not.toHaveTextContent('Quedan');
     expect(markerOf('Ocio')).toBeNull();
   });
@@ -83,20 +83,20 @@ describe('CategoryBudgetChart', () => {
 
     expect(barOf('Ropa')).toHaveStyle({ width: '0%' });
     expect(markerOf('Ropa')).not.toBeNull();
-    expect(rowOf('Ropa')).toHaveTextContent('Quedan 80€');
+    expect(rowOf('Ropa')).toHaveTextContent('Quedan 80,00 €');
   });
 
   it('resume el total del mes frente al presupuesto total', () => {
     renderChart([], { expenses: 90, budget: 100 });
 
     expect(screen.getByText('90%')).toHaveStyle({ color: BUDGET_COLORS.warning });
-    expect(screen.getByText(/Gastado 90€ de 100€/)).toHaveTextContent('Quedan 10€');
+    expect(screen.getByText(/Gastado 90,00 € de 100,00 €/)).toHaveTextContent('Quedan 10,00 €');
   });
 
   it('avisa si el mes no tiene presupuesto', () => {
     renderChart([], { expenses: 31, budget: 0 });
 
-    expect(screen.getByText(/Este mes no tiene presupuesto/)).toHaveTextContent('Gastado: 31€');
+    expect(screen.getByText(/Este mes no tiene presupuesto/)).toHaveTextContent('Gastado: 31,00 €');
     expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
   });
 

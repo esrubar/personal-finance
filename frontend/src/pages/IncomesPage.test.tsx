@@ -81,7 +81,7 @@ describe('IncomesPage', () => {
 
     expect(screen.getByText('Bizum cena')).toBeInTheDocument();
     expect(screen.getByText('Total Month (Febrero)')).toBeInTheDocument();
-    expect(screen.getByText('2,015')).toBeInTheDocument();
+    expect(screen.getByText('2.015,00 €')).toBeInTheDocument();
   });
 
   it('el filtro de categorías solo ofrece categorías de ingreso y las que no tienen tipo', () => {

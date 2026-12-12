@@ -71,7 +71,7 @@ export const CategoryBudgetsPage: React.FC = () => {
       dataIndex: 'budgetAmount',
       key: 'budgetAmount',
       align: 'right' as const,
-      render: (amount: number) => <span style={styles.amountText}>{formatAmount(amount)} €</span>,
+      render: (amount: number) => <span style={styles.amountText}>{formatAmount(amount)}</span>,
     },
     {
       title: 'Month',

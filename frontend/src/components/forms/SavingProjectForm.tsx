@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Form, Input, InputNumber, Button, message, Select, Divider, Row, Col, Radio } from 'antd';
+import { Form, Input, Button, message, Select, Divider, Row, Col, Radio } from 'antd';
 import {
   useCreateSavingProject,
   useUpdateSavingProject,
@@ -7,6 +7,7 @@ import {
 import type { SavingProject } from '../../models/savingProject';
 import { getErrorMessage } from '../../utils/toError';
 import { savingProjectKindLabels } from '../../utils/savingProjectKind';
+import { AmountInput } from '../AmountInput';
 
 type SavingProjectFormValues = Pick<SavingProject, 'name' | 'amount' | 'goal' | 'status' | 'kind'>;
 
@@ -82,26 +83,12 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
             label="Initial Balance"
             rules={[{ required: true, message: 'Please specify the starting balance' }]}
           >
-            <InputNumber
-              style={styles.fullWidth}
-              placeholder="0.00"
-              min={0}
-              precision={2}
-              suffix="€"
-              size="large"
-            />
+            <AmountInput style={styles.fullWidth} placeholder="0,00" min={0} size="large" />
           </Form.Item>
         </Col>
         <Col span={12}>
           <Form.Item name="goal" label="Target Goal (Optional)">
-            <InputNumber
-              style={styles.fullWidth}
-              placeholder="e.g., 3000"
-              min={0}
-              precision={2}
-              suffix="€"
-              size="large"
-            />
+            <AmountInput style={styles.fullWidth} placeholder="e.g., 3000" min={0} size="large" />
           </Form.Item>
         </Col>
       </Row>

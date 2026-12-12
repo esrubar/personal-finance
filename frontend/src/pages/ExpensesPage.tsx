@@ -6,7 +6,6 @@ import {
   Modal,
   Popconfirm,
   Space,
-  Statistic,
   Table,
   Tag,
   Card,
@@ -44,7 +43,8 @@ import {
 import { getMonthNameCapitalized } from '../utils/dateUtils.ts';
 import type { MinimalIncome } from '../models/income.ts';
 import { ExpenseForm } from '../components/forms/ExpenseForm.tsx';
-import { formatAmount, roundTo2 } from '../utils/numberUtils';
+import { AmountStatistic } from '../components/AmountStatistic';
+import { formatAmount } from '../utils/numberUtils';
 import { fromApiDay } from '../utils/calendarDay.ts';
 
 const { Title, Text } = Typography;
@@ -89,16 +89,16 @@ export const ExpensesPage: React.FC = () => {
           return (
             <Space size={4}>
               <Text strong style={styles.adjustedAmount}>
-                {formatAmount(record.realAmount)} €
+                {formatAmount(record.realAmount)}
               </Text>
-              <Text style={styles.strikethroughAmount}>({formatAmount(amount)} €)</Text>
+              <Text style={styles.strikethroughAmount}>({formatAmount(amount)})</Text>
             </Space>
           );
         }
 
         return (
           <Text strong style={styles.standardAmount}>
-            {formatAmount(amount)} €
+            {formatAmount(amount)}
           </Text>
         );
       },
@@ -197,7 +197,7 @@ export const ExpensesPage: React.FC = () => {
         width: 140,
         render: (amount: number) => (
           <Text strong style={styles.nestedIncomeAmount}>
-            {formatAmount(amount)} €
+            {formatAmount(amount)}
           </Text>
         ),
       },
@@ -283,30 +283,27 @@ export const ExpensesPage: React.FC = () => {
       <Row gutter={[16, 16]} style={styles.metricsRow}>
         <Col xs={24} md={8}>
           <Card variant="borderless" style={styles.metricsCard}>
-            <Statistic
+            <AmountStatistic
               title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
-              value={roundTo2(expenses?.summary.periodTotal)}
-              suffix="€"
+              value={expenses?.summary.periodTotal}
               styles={{ content: styles.metricPrimaryValue }}
             />
           </Card>
         </Col>
         <Col xs={24} md={8}>
           <Card variant="borderless" style={styles.metricsCard}>
-            <Statistic
+            <AmountStatistic
               title="Filtered Total"
-              value={roundTo2(expenses?.summary.filteredTotal)}
-              suffix="€"
+              value={expenses?.summary.filteredTotal}
               styles={{ content: styles.metricSecondaryValue }}
             />
           </Card>
         </Col>
         <Col xs={24} md={8}>
           <Card variant="borderless" style={{ ...styles.metricsCard, ...styles.projectCardAccent }}>
-            <Statistic
+            <AmountStatistic
               title="Saving Projects Allocations"
-              value={roundTo2(expenses?.summary.projectTotal)}
-              suffix="€"
+              value={expenses?.summary.projectTotal}
               styles={{ content: styles.metricProjectValue }}
             />
           </Card>

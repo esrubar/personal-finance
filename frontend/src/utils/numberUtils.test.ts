@@ -1,4 +1,10 @@
-import { budgetUsagePercent, formatAmount, roundTo2 } from './numberUtils';
+import {
+  budgetUsagePercent,
+  formatAmount,
+  formatAxisAmount,
+  parseAmountText,
+  roundTo2,
+} from './numberUtils';
 
 describe('roundTo2', () => {
   it.each([
@@ -15,17 +21,48 @@ describe('roundTo2', () => {
   });
 });
 
+// Intl separa el importe del símbolo con un espacio duro, para que no se partan en dos líneas
+const euros = (text: string) => text.replace(' €', '\u00a0€');
+
 describe('formatAmount', () => {
   it.each([
-    [100, '100'],
-    [12.5, '12.5'],
-    [12.345, '12.35'],
-    [123.4500000001, '123.45'],
-    [1234567.891, '1,234,567.89'],
-    [-50.255, '-50.26'],
-    [undefined, '0'],
+    [100, '100,00 €'],
+    [12.5, '12,50 €'],
+    [12.345, '12,35 €'],
+    [123.4500000001, '123,45 €'],
+    [1093.5, '1.093,50 €'],
+    [1234567.891, '1.234.567,89 €'],
+    [-50.255, '-50,26 €'],
+    [-0.001, '0,00 €'],
+    [undefined, '0,00 €'],
+    [null, '0,00 €'],
   ])('formatea %s como %s', (value, expected) => {
-    expect(formatAmount(value)).toBe(expected);
+    expect(formatAmount(value)).toBe(euros(expected));
+  });
+});
+
+describe('formatAxisAmount', () => {
+  it.each([
+    [0, '0 €'],
+    [1500, '1.500 €'],
+    [0.5, '0,5 €'],
+  ])('formatea %s como %s, sin decimales de relleno', (value, expected) => {
+    expect(formatAxisAmount(value)).toBe(euros(expected));
+  });
+});
+
+describe('parseAmountText', () => {
+  it.each([
+    ['12,50', '12.50'],
+    ['12,', '12.'],
+    ['12.5', '12.5'],
+    ['0.125', '0.125'],
+    ['1.093', '1093'],
+    ['1.093,50 €', '1093.50'],
+    ['-45,30', '-45.30'],
+    ['', ''],
+  ])('lee "%s" como "%s"', (text, expected) => {
+    expect(parseAmountText(text)).toBe(expected);
   });
 });
 

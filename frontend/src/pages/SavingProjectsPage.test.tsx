@@ -98,7 +98,7 @@ describe('SavingProjectsPage', () => {
       const row = screen.getByText('Fijos piso').closest('tr')!;
       expect(row).toHaveTextContent('BILLS FUND');
       expect(row).toHaveTextContent('Bills fund: no goal');
-      expect(screen.getByText('-40€')).toHaveStyle({ color: '#f5222d' });
+      expect(screen.getByText('-40,00 €')).toHaveStyle({ color: '#f5222d' });
     });
 
     it('muestra la etiqueta de ahorro en los proyectos sin tipo', () => {

@@ -64,13 +64,13 @@ export const SavingsTrend: React.FC<SavingsTrendProps> = ({ history }) => {
             r={i === history.length - 1 ? 3 : 2}
             fill={OVERVIEW_COLORS.saving}
           >
-            <title>{`${p.month} ${p.year}: ${formatAmount(p.balance)}€`}</title>
+            <title>{`${p.month} ${p.year}: ${formatAmount(p.balance)}`}</title>
           </circle>
         ))}
       </svg>
       <Text style={{ ...styles.caption, color: changeColor }}>
         {sign}
-        {formatAmount(Math.abs(change))}€ desde {first.month} {first.year}
+        {formatAmount(Math.abs(change))} desde {first.month} {first.year}
       </Text>
     </div>
   );

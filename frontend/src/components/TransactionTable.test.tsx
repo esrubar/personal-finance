@@ -67,7 +67,7 @@ describe('TransactionTable', () => {
   ])('el importe de un $type se ve en su color y en negrita', ({ type, color }) => {
     renderTable({ ...expense, type });
 
-    const amount = screen.getByDisplayValue('80');
+    const amount = screen.getByDisplayValue('80,00');
     expect(amount.style.color).toBe(color);
     expect(amount.style.fontWeight).toBe('600');
   });

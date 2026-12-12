@@ -17,20 +17,24 @@ describe('SavingsTrend', () => {
     );
 
     expect(screen.getByRole('img', { name: 'Saldo ahorrado al final de cada mes' })).toBeVisible();
-    const titles = [...container.querySelectorAll('circle title')].map((t) => t.textContent);
-    expect(titles).toEqual(['Ene 2026: 100€', 'Feb 2026: 250€', 'Mar 2026: 300€']);
+    const titles = [...container.querySelectorAll('circle title')].map((t) =>
+      t.textContent?.replace(/\u00a0/g, ' ')
+    );
+    expect(titles).toEqual(['Ene 2026: 100,00 €', 'Feb 2026: 250,00 €', 'Mar 2026: 300,00 €']);
   });
 
   it('muestra en verde lo que ha crecido el ahorro desde el primer mes', () => {
     render(<SavingsTrend history={[point('Ene', 1, 100), point('Feb', 2, 1300)]} />);
 
-    expect(screen.getByText('+1,200€ desde Ene 2026')).toHaveStyle({ color: CHANGE_COLORS.good });
+    expect(screen.getByText('+1.200,00 € desde Ene 2026')).toHaveStyle({
+      color: CHANGE_COLORS.good,
+    });
   });
 
   it('muestra en rojo lo que ha bajado', () => {
     render(<SavingsTrend history={[point('Ene', 1, 500), point('Feb', 2, 200)]} />);
 
-    expect(screen.getByText('−300€ desde Ene 2026')).toHaveStyle({ color: CHANGE_COLORS.bad });
+    expect(screen.getByText('−300,00 € desde Ene 2026')).toHaveStyle({ color: CHANGE_COLORS.bad });
   });
 
   it('no dibuja nada con menos de dos meses', () => {
@@ -45,6 +49,6 @@ describe('SavingsTrend', () => {
     );
 
     expect(container.querySelectorAll('circle')).toHaveLength(2);
-    expect(screen.getByText('0€ desde Ene 2026')).toBeInTheDocument();
+    expect(screen.getByText('0,00 € desde Ene 2026')).toBeInTheDocument();
   });
 });

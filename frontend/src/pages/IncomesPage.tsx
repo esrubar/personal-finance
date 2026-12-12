@@ -13,7 +13,6 @@ import {
   Col,
   Typography,
   Alert,
-  Statistic,
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons';
 import type { Income } from '../models/income';
@@ -23,7 +22,8 @@ import { useCategories } from '../hooks/useCategories.ts';
 import { categoriesForType } from '../models/category.ts';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { IncomeForm } from '../components/forms/IncomeForm.tsx';
-import { formatAmount, roundTo2 } from '../utils/numberUtils';
+import { AmountStatistic } from '../components/AmountStatistic';
+import { formatAmount } from '../utils/numberUtils';
 import type { FilteredIncomeParams, IncomeLinkedFilter } from '../models/filteredIncomeParams.ts';
 import {
   enumField,
@@ -79,7 +79,7 @@ export const IncomesPage: React.FC = () => {
       width: 140,
       render: (amount: number) => (
         <Text strong style={styles.amountText}>
-          {formatAmount(amount)} €
+          {formatAmount(amount)}
         </Text>
       ),
     },
@@ -215,20 +215,18 @@ export const IncomesPage: React.FC = () => {
       <Row gutter={[16, 16]} style={styles.metricsRow}>
         <Col xs={24} md={12}>
           <Card variant="borderless" style={styles.metricsCard}>
-            <Statistic
+            <AmountStatistic
               title={`Total Month (${usedMonth ? getMonthNameCapitalized(usedMonth) : ''})`}
-              value={roundTo2(incomes?.summary.periodTotal)}
-              suffix="€"
+              value={incomes?.summary.periodTotal}
               styles={{ content: styles.metricPrimaryValue }}
             />
           </Card>
         </Col>
         <Col xs={24} md={12}>
           <Card variant="borderless" style={styles.metricsCard}>
-            <Statistic
+            <AmountStatistic
               title="Filtered Total"
-              value={roundTo2(incomes?.summary.filteredTotal)}
-              suffix="€"
+              value={incomes?.summary.filteredTotal}
               styles={{ content: styles.metricSecondaryValue }}
             />
           </Card>

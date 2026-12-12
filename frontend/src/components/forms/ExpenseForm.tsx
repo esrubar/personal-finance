@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Form, Input, InputNumber, Select, Button, DatePicker, message, Divider } from 'antd';
+import { Form, Input, Select, Button, DatePicker, message, Divider } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import type { Expense } from '../../models/expense';
 import { useCreateExpense, useUpdateExpense } from '../../hooks/useExpenseMutations';
@@ -8,6 +8,7 @@ import { useSavingProjects } from '../../hooks/useSavingProjects'; // Importamos
 import { categoriesForType, type Category } from '../../models/category';
 import { getErrorMessage } from '../../utils/toError';
 import { fromApiDay, toApiDay } from '../../utils/calendarDay.ts';
+import { AmountInput } from '../AmountInput';
 
 interface ExpenseFormValues {
   amount: number;
@@ -85,14 +86,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
         label="Transaction Amount"
         rules={[{ required: true, message: 'Please specify the amount spent' }]}
       >
-        <InputNumber
-          style={styles.fullWidth}
-          placeholder="0.00"
-          min={0}
-          precision={2}
-          suffix="€"
-          size="large"
-        />
+        <AmountInput style={styles.fullWidth} placeholder="0,00" min={0} size="large" />
       </Form.Item>
 
       <Form.Item

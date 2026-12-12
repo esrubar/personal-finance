@@ -34,8 +34,11 @@ const TOTALS: MonthTotals = { income: 900, expenses: 300, savings: 100, provisio
 
 /** Texto de la cifra de una tarjeta `Statistic`, buscada por su título. */
 const statistic = (title: string) =>
-  screen.getByText(title).closest('.ant-statistic')?.querySelector('.ant-statistic-content')
-    ?.textContent;
+  screen
+    .getByText(title)
+    .closest('.ant-statistic')
+    ?.querySelector('.ant-statistic-content')
+    ?.textContent?.replace(/\u00a0/g, ' ');
 
 /** Devuelve el plan guardado según el mes, como haría la API. */
 const mockMonthPlans = (plans: Record<number, MonthPlanLine[]>) =>
@@ -53,7 +56,7 @@ const confirmSave = async () => {
 const copyAndSave = async () => {
   render(<MonthlyPlanPage />);
   fireEvent.click(screen.getByText('Copy Last Month'));
-  await screen.findByDisplayValue('300');
+  await screen.findByDisplayValue('300,00');
   await confirmSave();
 };
 
@@ -123,10 +126,10 @@ describe('MonthlyPlanPage', () => {
 
     fireEvent.click(screen.getByText('Copy Last Month'));
 
-    expect(await screen.findByDisplayValue('300')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('300,00')).toBeInTheDocument();
     expect(fetchPreviousPlanning).toHaveBeenCalledTimes(1);
     expect(fetchPreviousPlanning).toHaveBeenCalledWith(currentYear, currentMonth);
-    expect(screen.getByDisplayValue('100')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('100,00')).toBeInTheDocument();
     expect(info).toHaveBeenCalledWith(
       'Mes anterior cargado. Ajusta el mes y el año si hace falta.'
     );
@@ -143,7 +146,7 @@ describe('MonthlyPlanPage', () => {
       expect(warning).toHaveBeenCalledWith('No hay planificación del mes anterior')
     );
     expect(info).not.toHaveBeenCalled();
-    expect(screen.queryByDisplayValue('300')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('300,00')).not.toBeInTheDocument();
   });
 
   it('si no se puede pedir el plan del mes anterior muestra un error', async () => {
@@ -163,7 +166,7 @@ describe('MonthlyPlanPage', () => {
 
     expect(useMonthPlan).toHaveBeenCalledWith(currentMonth, currentYear, 0);
     expect(screen.queryByText(/already has a saved plan/)).not.toBeInTheDocument();
-    expect(screen.queryByDisplayValue('250')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('250,00')).not.toBeInTheDocument();
     expect(screen.getByText('Copy Last Month')).toBeInTheDocument();
   });
 
@@ -173,8 +176,8 @@ describe('MonthlyPlanPage', () => {
     render(<MonthlyPlanPage />);
 
     expect(screen.getByText(/already has a saved plan/)).toBeInTheDocument();
-    expect(screen.getByDisplayValue('250')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('130')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('250,00')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('130,00')).toBeInTheDocument();
     expect(screen.getByText('Comida')).toBeInTheDocument();
     expect(screen.getByText('Japón')).toBeInTheDocument();
   });
@@ -183,12 +186,12 @@ describe('MonthlyPlanPage', () => {
     const otherMonth = currentMonth === 12 ? 11 : currentMonth + 1;
     mockMonthPlans({ [otherMonth]: SAVED_PLAN });
     render(<MonthlyPlanPage />);
-    expect(screen.queryByDisplayValue('250')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('250,00')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Month'), { target: { value: String(otherMonth) } });
 
     expect(useMonthPlan).toHaveBeenLastCalledWith(otherMonth, currentYear, 0);
-    expect(screen.getByDisplayValue('250')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('250,00')).toBeInTheDocument();
     expect(screen.getByText(/already has a saved plan/)).toBeInTheDocument();
   });
 
@@ -196,7 +199,7 @@ describe('MonthlyPlanPage', () => {
     mockMonthPlans({ [currentMonth]: SAVED_PLAN });
     render(<MonthlyPlanPage />);
 
-    fireEvent.change(screen.getByDisplayValue('130'), { target: { value: '160' } });
+    fireEvent.change(screen.getByDisplayValue('130,00'), { target: { value: '160' } });
     await confirmSave();
 
     await waitFor(() => expect(success).toHaveBeenCalled());
@@ -211,14 +214,14 @@ describe('MonthlyPlanPage', () => {
     render(<MonthlyPlanPage />);
 
     expect(useMonthTotals).toHaveBeenCalledWith(currentMonth, currentYear, 0);
-    expect(statistic('Income This Month')).toBe('900€');
-    expect(statistic('Spent This Month')).toBe('300€');
-    expect(statistic('Set Aside for Bills')).toBe('50€');
-    expect(statistic('Saved This Month')).toBe('100€');
+    expect(statistic('Income This Month')).toBe('900,00 €');
+    expect(statistic('Spent This Month')).toBe('300,00 €');
+    expect(statistic('Set Aside for Bills')).toBe('50,00 €');
+    expect(statistic('Saved This Month')).toBe('100,00 €');
     // 900 - 300 - 50 - 100
-    expect(statistic('Free To Spend Or Save')).toBe('450€');
-    expect(screen.getByLabelText('Salary')).toHaveValue('900');
-    expect(statistic('Available Balance')).toBe('900€');
+    expect(statistic('Free To Spend Or Save')).toBe('450,00 €');
+    expect(screen.getByLabelText('Salary')).toHaveValue('900,00');
+    expect(statistic('Available Balance')).toBe('900,00 €');
   });
 
   it('Available Balance es Salary menos lo asignado en el plan', () => {
@@ -227,7 +230,7 @@ describe('MonthlyPlanPage', () => {
     render(<MonthlyPlanPage />);
 
     // 900 - (250 + 130)
-    expect(statistic('Available Balance')).toBe('520€');
+    expect(statistic('Available Balance')).toBe('520,00 €');
   });
 
   it('Salary se puede cambiar a mano y al cambiar de mes vuelve a los ingresos de ese mes', () => {
@@ -240,11 +243,11 @@ describe('MonthlyPlanPage', () => {
     render(<MonthlyPlanPage />);
 
     fireEvent.change(screen.getByLabelText('Salary'), { target: { value: '2000' } });
-    expect(statistic('Available Balance')).toBe('2,000€');
+    expect(statistic('Available Balance')).toBe('2.000,00 €');
 
     fireEvent.change(screen.getByLabelText('Month'), { target: { value: String(otherMonth) } });
-    expect(screen.getByLabelText('Salary')).toHaveValue('700');
-    expect(statistic('Income This Month')).toBe('700€');
+    expect(screen.getByLabelText('Salary')).toHaveValue('700,00');
+    expect(statistic('Income This Month')).toBe('700,00 €');
   });
 
   it('después de guardar vuelve a pedir las cifras del mes', async () => {

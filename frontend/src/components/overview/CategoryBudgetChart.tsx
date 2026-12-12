@@ -22,8 +22,8 @@ interface CategoryBudgetChartProps {
 /** Lo que queda del presupuesto o lo que se ha pasado, como texto. */
 const remainderText = (spent: number, budget: number) =>
   spent > budget
-    ? `+${formatAmount(spent - budget)}€ sobre el presupuesto`
-    : `Quedan ${formatAmount(budget - spent)}€`;
+    ? `+${formatAmount(spent - budget)} sobre el presupuesto`
+    : `Quedan ${formatAmount(budget - spent)}`;
 
 /**
  * Gasto del mes frente al presupuesto: el total arriba y una barra por categoría, de mayor a menor
@@ -70,13 +70,13 @@ export const CategoryBudgetChart: React.FC<CategoryBudgetChartProps> = ({
                 strokeColor={BUDGET_COLORS[globalStatus]}
               />
               <Text type="secondary" style={styles.microText}>
-                Gastado {formatAmount(expenses)}€ de {formatAmount(budget)}€ ·{' '}
+                Gastado {formatAmount(expenses)} de {formatAmount(budget)} ·{' '}
                 {remainderText(expenses, budget)}
               </Text>
             </>
           ) : (
             <Text type="secondary" style={styles.microText}>
-              Este mes no tiene presupuesto. Gastado: {formatAmount(expenses)}€
+              Este mes no tiene presupuesto. Gastado: {formatAmount(expenses)}
             </Text>
           )}
         </div>
@@ -98,12 +98,12 @@ export const CategoryBudgetChart: React.FC<CategoryBudgetChartProps> = ({
                     <Text strong>{row.categoryName}</Text>
                     {hasBudget ? (
                       <Text>
-                        {formatAmount(row.spentAmount)}€ /{' '}
-                        <Text type="secondary">{formatAmount(row.budgetAmount)}€</Text>
+                        {formatAmount(row.spentAmount)} /{' '}
+                        <Text type="secondary">{formatAmount(row.budgetAmount)}</Text>
                       </Text>
                     ) : (
                       <Text>
-                        {formatAmount(row.spentAmount)}€{' '}
+                        {formatAmount(row.spentAmount)}{' '}
                         <Text type="secondary">· Sin presupuesto</Text>
                       </Text>
                     )}

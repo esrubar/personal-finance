@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Form, Input, InputNumber, Select, Button, DatePicker, message, Divider } from 'antd';
+import { Form, Input, Select, Button, DatePicker, message, Divider } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import type { Income } from '../../models/income.ts';
 import { useCreateIncome, useUpdateIncome } from '../../hooks/useIncomeMutations.ts';
@@ -10,6 +10,7 @@ import type { Expense } from '../../models/expense';
 import { formatAmount } from '../../utils/numberUtils';
 import { getErrorMessage } from '../../utils/toError';
 import { fromApiDay, toApiDay } from '../../utils/calendarDay.ts';
+import { AmountInput } from '../AmountInput';
 
 interface IncomeFormValues {
   amount: number;
@@ -21,7 +22,7 @@ interface IncomeFormValues {
 
 const toExpenseOption = (expense: Expense) => ({
   value: expense._id,
-  label: `${expense.description} (${formatAmount(expense.amount)} €)`,
+  label: `${expense.description} (${formatAmount(expense.amount)})`,
 });
 
 interface IncomeFormProps {
@@ -113,14 +114,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
         label="Income Amount"
         rules={[{ required: true, message: 'Please enter the income amount' }]}
       >
-        <InputNumber
-          style={styles.fullWidth}
-          placeholder="0.00"
-          min={0}
-          precision={2}
-          suffix="€"
-          size="large"
-        />
+        <AmountInput style={styles.fullWidth} placeholder="0,00" min={0} size="large" />
       </Form.Item>
 
       <Form.Item

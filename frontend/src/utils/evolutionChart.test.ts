@@ -1,7 +1,6 @@
 import type { Evolution } from '../models/overview';
 import {
   buildEvolutionData,
-  formatEuro,
   formatPercent,
   lastVisibleMonth,
   SERIES_LABELS,
@@ -112,15 +111,6 @@ describe('buildEvolutionData', () => {
       { month: 'Jan', monthNumber: 1, value: 30 },
       { month: 'Feb', monthNumber: 2, value: 0 },
     ]);
-  });
-});
-
-describe('formatEuro', () => {
-  it('formatea con hasta 2 decimales, coma de miles y símbolo del euro', () => {
-    expect(formatEuro(1234.5)).toBe('1,234.5€');
-    expect(formatEuro(20.456)).toBe('20.46€');
-    expect(formatEuro(-300)).toBe('-300€');
-    expect(formatEuro(null)).toBe('0€');
   });
 });
 

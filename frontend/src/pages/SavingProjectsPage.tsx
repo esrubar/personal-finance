@@ -159,7 +159,7 @@ export const SavingProjectsPage: React.FC = () => {
       // Un saldo negativo (más gastado que aportado) se resalta en rojo
       render: (_, record) => (
         <Text strong style={{ color: record.amount < 0 ? '#f5222d' : '#52c41a' }}>
-          {formatAmount(record.amount)}€
+          {formatAmount(record.amount)}
         </Text>
       ),
     },
@@ -192,7 +192,7 @@ export const SavingProjectsPage: React.FC = () => {
               style={styles.progressBar}
             />
             <Text style={styles.progressMetrics} type="secondary">
-              {formatAmount(record.amount)}€ of {formatAmount(record.goal)}€
+              {formatAmount(record.amount)} of {formatAmount(record.goal)}
             </Text>
           </Space>
         );
@@ -207,7 +207,7 @@ export const SavingProjectsPage: React.FC = () => {
         const remaining = record.goal - record.amount;
         return remaining > 0 ? (
           <Text type="secondary" style={styles.remainingText}>
-            {formatAmount(remaining)}€
+            {formatAmount(remaining)}
           </Text>
         ) : (
           <Text type="success" strong style={styles.remainingText}>

@@ -7,6 +7,7 @@ import {
 import { useCategories } from '../../hooks/useCategories';
 import type { Category } from '../../models/category';
 import type { CategoryBudget } from '../../models/categoryBudget';
+import { AmountInput } from '../AmountInput';
 
 interface CategoryBudgetFormProps {
   initialData?: CategoryBudget;
@@ -65,7 +66,7 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
         label="Amount"
         rules={[{ required: true, message: 'The amount is required' }]}
       >
-        <InputNumber style={{ width: '100%' }} placeholder="Ex: 500" min={0} precision={2} />
+        <AmountInput style={{ width: '100%' }} placeholder="Ex: 500" min={0} />
       </Form.Item>
 
       <Row gutter={16}>
