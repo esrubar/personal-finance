@@ -173,4 +173,102 @@ describe('BankTransactionsPage', () => {
     expect(await screen.findByText('Movimientos detectados (2)')).toBeInTheDocument();
     expect(fetchTransactions).toHaveBeenCalledTimes(2);
   });
+
+  describe('duplicados y categoría sugerida', () => {
+    /** El gasto del extracto ya está guardado como `db-1`. */
+    const duplicated: BankTransaction = {
+      ...expense,
+      duplicate: { level: 'probable', movement: { _id: 'db-1', description: 'Cena' } },
+    };
+    const rowCheckbox = (description: string) => screen.getByLabelText(`Guardar ${description}`);
+
+    it('un duplicado probable sale desmarcado y no se guarda; su ingreso se vincula al existente', async () => {
+      fetchTransactions.mockResolvedValue([duplicated, income]);
+      await renderWithTransactions();
+
+      expect(rowCheckbox('Cena')).not.toBeChecked();
+      expect(
+        screen.getByText('1 movimiento está desmarcado y no se va a guardar')
+      ).toBeInTheDocument();
+      await userEvent.click(saveButton());
+
+      await waitFor(() =>
+        expect(createIncomes).toHaveBeenCalledWith([
+          expect.objectContaining({ amount: 40, linkedExpenseId: 'db-1' }),
+        ])
+      );
+      expect(createExpenses).not.toHaveBeenCalled();
+    });
+
+    it('un duplicado probable se guarda si se marca', async () => {
+      fetchTransactions.mockResolvedValue([duplicated, income]);
+      await renderWithTransactions();
+
+      await userEvent.click(rowCheckbox('Cena'));
+      expect(screen.queryByText(/desmarcado/)).not.toBeInTheDocument();
+      await userEvent.click(saveButton());
+
+      await waitFor(() =>
+        expect(createIncomes).toHaveBeenCalledWith([
+          expect.objectContaining({ linkedExpenseId: 'temp-expense' }),
+        ])
+      );
+      expect(createExpenses).toHaveBeenCalledWith([
+        expect.objectContaining({ tempId: 'temp-expense' }),
+      ]);
+    });
+
+    it('un posible duplicado avisa, pero sigue marcado', async () => {
+      const possible = {
+        ...expense,
+        duplicate: { level: 'possible' as const, movement: { _id: 'db-1' } },
+      };
+      fetchTransactions.mockResolvedValue([possible, income]);
+      await renderWithTransactions();
+
+      expect(screen.getByText('Posible duplicado')).toBeInTheDocument();
+      expect(rowCheckbox('Cena')).toBeChecked();
+    });
+
+    it('no guarda nada si un ingreso está vinculado a un gasto desmarcado que no existía', async () => {
+      await renderWithTransactions();
+
+      await userEvent.click(rowCheckbox('Cena'));
+      await userEvent.click(saveButton());
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        '"Bizum de Ana" está vinculado a un gasto desmarcado: márcalo o quita el vínculo'
+      );
+      expect(createExpenses).not.toHaveBeenCalled();
+      expect(createIncomes).not.toHaveBeenCalled();
+    });
+
+    it('sin ninguna fila marcada no se puede guardar', async () => {
+      await renderWithTransactions();
+
+      await userEvent.click(rowCheckbox('Cena'));
+      await userEvent.click(rowCheckbox('Bizum de Ana'));
+
+      expect(saveButton()).toBeDisabled();
+      expect(
+        screen.getByText('2 movimientos están desmarcados y no se van a guardar')
+      ).toBeInTheDocument();
+    });
+
+    it('guarda la categoría sugerida', async () => {
+      fetchTransactions.mockResolvedValue([
+        { ...expense, categoryId: undefined, suggestedCategoryId: 'cat-9' },
+        income,
+      ]);
+      await renderWithTransactions();
+
+      await userEvent.click(saveButton());
+
+      await waitFor(() =>
+        expect(createExpenses).toHaveBeenCalledWith([
+          expect.objectContaining({ category: expect.objectContaining({ _id: 'cat-9' }) }),
+        ])
+      );
+    });
+  });
 });

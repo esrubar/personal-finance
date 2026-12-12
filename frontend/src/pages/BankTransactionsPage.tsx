@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { Card, Typography, Upload, Button, Row, Col, Space, message, type UploadProps } from 'antd';
+import {
+  Alert,
+  Card,
+  Typography,
+  Upload,
+  Button,
+  Row,
+  Col,
+  Space,
+  message,
+  type UploadProps,
+} from 'antd';
 import { UploadOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import type { BankTransaction } from '../models/bankTransaction';
 import { TransactionTable } from '../components/TransactionTable';
@@ -13,6 +24,32 @@ import { useSavingProjects } from '../hooks/useSavingProjects';
 import { getErrorMessage } from '../utils/toError';
 
 const { Title, Text } = Typography;
+
+/** Fila recién importada: con la categoría sugerida y desmarcada si parece ya guardada. */
+const prepareImported = (tx: BankTransaction): BankTransaction => ({
+  ...tx,
+  categoryId: tx.suggestedCategoryId ?? tx.categoryId,
+  skipped: tx.duplicate?.level === 'probable',
+});
+
+/**
+ * Ingresos listos para guardar. Si están vinculados a un gasto del extracto que no se guarda porque
+ * ya existía, se vinculan al guardado. Devuelve en `orphan` el primero vinculado a un gasto que no
+ * se guarda ni existía.
+ */
+const resolveLinkedExpenses = (incomes: BankTransaction[], transactions: BankTransaction[]) => {
+  const skippedExpenses = new Map(
+    transactions.filter((t) => t.type === 'expense' && t.skipped).map((t) => [t.tempId, t])
+  );
+  let orphan: BankTransaction | undefined;
+  const linked = incomes.map((income) => {
+    const expense = income.linkedExpenseId && skippedExpenses.get(income.linkedExpenseId);
+    if (!expense) return income;
+    if (!expense.duplicate) orphan ??= income;
+    return { ...income, linkedExpenseId: expense.duplicate?.movement._id };
+  });
+  return { linked, orphan };
+};
 
 export const BankTransactionsPage: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
@@ -35,7 +72,7 @@ export const BankTransactionsPage: React.FC = () => {
       const importedTransactions = await fetchTransactions(formData);
       setFile(null);
       if (importedTransactions) {
-        setTransactions(importedTransactions);
+        setTransactions(importedTransactions.map(prepareImported));
         setSavedExpenses([]);
       }
     } catch (err) {
@@ -62,24 +99,43 @@ export const BankTransactionsPage: React.FC = () => {
     field: K
   ) => {
     const newData = transactions.map((item) =>
-      item === record ? { ...item, [field]: value } : item
+      item === record
+        ? {
+            ...item,
+            [field]: value,
+            // El duplicado era del otro tipo de movimiento: deja de valer y la fila se vuelve a marcar
+            ...(field === 'type' && item.duplicate && { duplicate: null, skipped: false }),
+          }
+        : item
     );
     setTransactions(newData);
   };
 
-  const handleSave = async () => {
-    const incomes: Income[] = [];
-    const expenses: Expense[] = [];
+  const handleSelectionChange = (selectedIds: string[]) => {
+    const selected = new Set(selectedIds);
+    setTransactions((prev) => prev.map((t) => ({ ...t, skipped: !selected.has(t.tempId) })));
+  };
 
-    for (const tx of transactions) {
-      if (tx.type === 'income') {
-        const income = createIncomeFromTransaction(tx, tx.categoryId);
-        incomes.push(income);
-      } else if (tx.type === 'expense') {
-        const expense = createExpenseFromTransaction(tx, tx.categoryId, tx.projectId);
-        expenses.push(expense);
-      }
+  const selected = transactions.filter((t) => !t.skipped);
+  const skippedCount = transactions.length - selected.length;
+
+  const handleSave = async () => {
+    const sentExpenses = selected.filter((t) => t.type === 'expense');
+    const { linked, orphan } = resolveLinkedExpenses(
+      selected.filter((t) => t.type === 'income'),
+      transactions
+    );
+    if (orphan) {
+      message.error(
+        `"${orphan.description}" está vinculado a un gasto desmarcado: márcalo o quita el vínculo`
+      );
+      return;
     }
+
+    const expenses: Expense[] = sentExpenses.map((tx) =>
+      createExpenseFromTransaction(tx, tx.categoryId, tx.projectId)
+    );
+    const incomes: Income[] = linked.map((tx) => createIncomeFromTransaction(tx, tx.categoryId));
 
     let expensesSaved = false;
     setSaving(true);
@@ -89,7 +145,6 @@ export const BankTransactionsPage: React.FC = () => {
         expensesSaved = true;
         // Se quitan ya de la tabla: si fallan los ingresos, al reintentar no se duplican. El
         // backend guarda su `tempId`, así que los ingresos pendientes se pueden seguir vinculando.
-        const sentExpenses = transactions.filter((t) => t.type === 'expense');
         const sentIds = new Set(sentExpenses.map((t) => t.tempId));
         setSavedExpenses((prev) => [...prev, ...sentExpenses]);
         setTransactions((prev) => prev.filter((t) => !sentIds.has(t.tempId)));
@@ -164,6 +219,18 @@ export const BankTransactionsPage: React.FC = () => {
                 Revisa los datos, asigna categorías y quita las filas que no quieras antes de
                 guardar
               </Text>
+              {skippedCount > 0 && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={styles.skippedAlert}
+                  title={
+                    skippedCount === 1
+                      ? '1 movimiento está desmarcado y no se va a guardar'
+                      : `${skippedCount} movimientos están desmarcados y no se van a guardar`
+                  }
+                />
+              )}
             </div>
 
             <TransactionTable
@@ -173,6 +240,7 @@ export const BankTransactionsPage: React.FC = () => {
               savingProjects={savingProjects}
               onDelete={handleDelete}
               onChange={handleUpdate}
+              onSelectionChange={handleSelectionChange}
             />
           </Card>
 
@@ -185,6 +253,7 @@ export const BankTransactionsPage: React.FC = () => {
                 size="large"
                 onClick={handleSave}
                 loading={saving}
+                disabled={selected.length === 0}
                 style={styles.saveAllButton}
               >
                 Guardar todo
@@ -248,6 +317,9 @@ const styles = {
   },
   tableSubtitle: {
     fontSize: '13px',
+  },
+  skippedAlert: {
+    marginTop: '12px',
   },
   saveAllButton: {
     borderRadius: '6px',

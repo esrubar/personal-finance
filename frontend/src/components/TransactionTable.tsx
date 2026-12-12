@@ -2,17 +2,40 @@ import React, { useMemo, useState } from 'react';
 import { Button, DatePicker, Divider, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
-import type { BankTransaction } from '../models/bankTransaction';
+import type { BankTransaction, DuplicateMatch } from '../models/bankTransaction';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Category } from '../models/category';
 import { categoryTypeLabels } from '../utils/categoryType';
 import { ListModal } from './ListModal.tsx';
 import type { SavingProject } from '../models/savingProject.ts';
 import { AmountInput } from './AmountInput';
+import { formatApiDay } from '../utils/calendarDay';
 
 const { Paragraph, Text } = Typography;
 
 type SelectOption = { label: string; value: string };
+
+const DUPLICATE_LABELS = {
+  probable: { text: 'Duplicado probable', color: 'red' },
+  possible: { text: 'Posible duplicado', color: 'gold' },
+};
+
+/** Aviso de que la fila parece ya guardada, con el movimiento con el que coincide. */
+const DuplicateNotice: React.FC<{ duplicate: DuplicateMatch }> = ({ duplicate }) => {
+  const { text, color } = DUPLICATE_LABELS[duplicate.level];
+  const { description, transactionDate } = duplicate.movement;
+  return (
+    <div style={styles.duplicateNotice}>
+      <Tag color={color} style={styles.flatTag}>
+        {text}
+      </Tag>
+      <Text type="secondary" style={styles.hintText}>
+        Guardado: {description || 'sin descripción'}
+        {transactionDate && ` · ${formatApiDay(transactionDate)}`}
+      </Text>
+    </div>
+  );
+};
 
 interface Props {
   transactions: BankTransaction[];
@@ -26,6 +49,8 @@ interface Props {
     field: K
   ) => void;
   onDelete: (index: number) => void;
+  /** `tempId` de las filas marcadas, que son las que se guardan. */
+  onSelectionChange: (selectedIds: string[]) => void;
 }
 
 export const TransactionTable: React.FC<Props> = ({
@@ -35,6 +60,7 @@ export const TransactionTable: React.FC<Props> = ({
   savingProjects,
   onChange,
   onDelete,
+  onSelectionChange,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   // Gastos ya guardados elegidos en el modal: no están en `transactions` ni en `savedExpenses`
@@ -140,6 +166,7 @@ export const TransactionTable: React.FC<Props> = ({
             variant="borderless"
             allowClear={false}
           />
+          {record.duplicate && <DuplicateNotice duplicate={record.duplicate} />}
         </Space>
       ),
     },
@@ -149,15 +176,22 @@ export const TransactionTable: React.FC<Props> = ({
       key: 'categoryId',
       width: 180,
       render: (value, record) => (
-        <Select
-          showSearch={{ optionFilterProp: 'label' }}
-          value={value ?? undefined}
-          onChange={(val) => onChange(val, record, 'categoryId')}
-          style={styles.selectField}
-          allowClear
-          placeholder="Elige categoría"
-          options={categories.map((cat) => ({ value: cat._id, label: cat.name }))}
-        />
+        <>
+          <Select
+            showSearch={{ optionFilterProp: 'label' }}
+            value={value ?? undefined}
+            onChange={(val) => onChange(val, record, 'categoryId')}
+            style={styles.selectField}
+            allowClear
+            placeholder="Elige categoría"
+            options={categories.map((cat) => ({ value: cat._id, label: cat.name }))}
+          />
+          {value && value === record.suggestedCategoryId && (
+            <Text type="secondary" style={styles.hintText}>
+              Sugerida
+            </Text>
+          )}
+        </>
       ),
     },
     {
@@ -251,7 +285,13 @@ export const TransactionTable: React.FC<Props> = ({
   return (
     <>
       <Table
-        rowKey={(r) => JSON.stringify(r.raw)}
+        rowKey="tempId"
+        rowSelection={{
+          selectedRowKeys: transactions.filter((t) => !t.skipped).map((t) => t.tempId),
+          onChange: (keys) => onSelectionChange(keys.map(String)),
+          getCheckboxProps: (r) => ({ 'aria-label': `Guardar ${r.description}` }),
+        }}
+        onRow={(r) => ({ style: r.skipped ? styles.skippedRow : undefined })}
         dataSource={transactions}
         columns={columns}
         pagination={false}
@@ -293,6 +333,19 @@ const styles = {
     fontWeight: 600,
     fontSize: '11px',
     borderRadius: '4px',
+  },
+  duplicateNotice: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap' as const,
+    gap: '6px',
+    paddingLeft: '4px',
+  },
+  hintText: {
+    fontSize: '12px',
+  },
+  skippedRow: {
+    opacity: 0.55,
   },
   editableParagraph: {
     margin: 0,

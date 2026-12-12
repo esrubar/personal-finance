@@ -44,6 +44,7 @@ const renderTable = (transaction: BankTransaction, savedExpenses: BankTransactio
       savingProjects={savingProjects}
       onChange={vi.fn()}
       onDelete={vi.fn()}
+      onSelectionChange={vi.fn()}
     />
   );
 
@@ -111,6 +112,7 @@ describe('TransactionTable', () => {
             )
           }
           onDelete={vi.fn()}
+          onSelectionChange={vi.fn()}
         />
       );
     };
@@ -125,5 +127,57 @@ describe('TransactionTable', () => {
     // Sigue entre las opciones del desplegable (antes se perdía al cambiar `transactions`)
     expect(document.querySelector('.ant-select-item-option[title="Cena"]')).not.toBeNull();
     expect(screen.queryByTitle('db-1')).not.toBeInTheDocument();
+  });
+
+  it('avisa de un duplicado probable con los datos del movimiento guardado', () => {
+    renderTable({
+      ...expense,
+      duplicate: {
+        level: 'probable',
+        movement: {
+          _id: 'db-1',
+          description: 'Vuelos Roma',
+          transactionDate: '2025-02-28T00:00:00.000Z',
+        },
+      },
+    });
+
+    expect(screen.getByText('Duplicado probable')).toBeInTheDocument();
+    expect(screen.getByText('Guardado: Vuelos Roma · 28/02/2025')).toBeInTheDocument();
+  });
+
+  it('distingue un posible duplicado y admite que no tenga descripción', () => {
+    renderTable({ ...expense, duplicate: { level: 'possible', movement: { _id: 'db-1' } } });
+
+    expect(screen.getByText('Posible duplicado')).toBeInTheDocument();
+    expect(screen.getByText('Guardado: sin descripción')).toBeInTheDocument();
+  });
+
+  it('indica que la categoría es una sugerencia solo mientras no se cambia', () => {
+    const { unmount } = renderTable({ ...expense, suggestedCategoryId: 'cat-1' });
+    expect(screen.getByText('Sugerida')).toBeInTheDocument();
+    unmount();
+
+    renderTable({ ...expense, categoryId: 'cat-2', suggestedCategoryId: 'cat-1' });
+    expect(screen.queryByText('Sugerida')).not.toBeInTheDocument();
+  });
+
+  it('trata por separado dos filas idénticas del extracto', () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <TransactionTable
+        transactions={[expense, { ...expense, tempId: 'temp-2' }]}
+        savedExpenses={[]}
+        categories={[]}
+        savingProjects={savingProjects}
+        onChange={vi.fn()}
+        onDelete={vi.fn()}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+
+    fireEvent.click(screen.getAllByLabelText('Guardar Vuelos')[0]);
+
+    expect(onSelectionChange).toHaveBeenCalledWith(['temp-2']);
   });
 });
