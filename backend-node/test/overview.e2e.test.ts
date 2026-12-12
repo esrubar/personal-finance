@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
 import app from '../src/app';
@@ -9,6 +9,7 @@ import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
 import { SavingEntryModel } from '../src/savingEntry/savingEntryModel';
 import { SavingProjectModel } from '../src/savingProject/savingProjectModel';
 import {
+  day,
   OTHER_USER,
   USER,
   authCookie,
@@ -17,6 +18,7 @@ import {
   createIncomeDoc,
   createSavingProject,
 } from './helpers';
+import { SERVER_TIME_ZONES, useServerTimeZone } from './timezone';
 
 describe('GET /api/overview?month=&year=', () => {
   it('devuelve las cifras del mes indicado', async () => {
@@ -26,7 +28,7 @@ describe('GET /api/overview?month=&year=', () => {
     await createExpenseDoc({
       amount: 40,
       category: category._id,
-      transactionDate: new Date(2026, 4, 15),
+      transactionDate: day('2026-05-15'),
     });
 
     const res = await request(app)
@@ -96,7 +98,7 @@ describe('GET /api/overview?month=&year=', () => {
       await createExpenseDoc({
         amount: 30,
         category: devoluciones._id,
-        transactionDate: new Date(2026, 4, 10),
+        transactionDate: day('2026-05-10'),
       });
 
       const res = await getOverview();
@@ -138,28 +140,35 @@ describe('GET /api/overview?month=&year=', () => {
     });
   });
 
-  describe('gráfico de evolución y tarjetas usan el mismo mes', () => {
-    // Zona horaria con desfase respecto a UTC, como la del servidor en local: así el test falla
-    // aunque se ejecute en una máquina en UTC
-    const originalTz = process.env.TZ;
-    beforeEach(() => {
-      process.env.TZ = 'Europe/Madrid';
-    });
-    afterEach(() => {
-      // Asignar `undefined` dejaría TZ con el texto "undefined" y Node sin zona horaria
-      if (originalTz === undefined) delete process.env.TZ;
-      else process.env.TZ = originalTz;
-    });
+  describe.each(SERVER_TIME_ZONES)('un movimiento del día 1 con el servidor en %s', (zone) => {
+    // El bug de producción: en Vercel (UTC) la medianoche del 1 de mayo en Madrid es aún 30 de
+    // abril, así que el movimiento contaba en el mes anterior
+    useServerTimeZone(zone);
 
-    it('cuenta en el mismo mes un movimiento de las primeras horas del día 1', async () => {
+    const setUp = async (transactionDate: string) => {
       const comida = await createCategory('Comida');
       await CategoryModel.updateOne({ _id: comida._id }, { type: CategoryType.EXPENSE });
       const nomina = await createCategory('Nómina');
       await CategoryModel.updateOne({ _id: nomina._id }, { type: CategoryType.INCOME });
-      // 1 de mayo a las 00:30 en Madrid: 30 de abril en UTC
-      const firstOfMay = new Date(2026, 4, 1, 0, 30);
-      await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: firstOfMay });
-      await createIncomeDoc({ amount: 1000, category: nomina._id, transactionDate: firstOfMay });
+      const expense = await request(app)
+        .post('/api/expenses')
+        .set('Cookie', authCookie())
+        .send({ amount: 40, category: comida._id.toString(), transactionDate });
+      const income = await request(app)
+        .post('/api/incomes')
+        .set('Cookie', authCookie())
+        .send({ amount: 1000, category: nomina._id.toString(), transactionDate });
+      expect([expense.status, income.status]).toEqual([201, 201]);
+      return expense.body;
+    };
+
+    it.each([
+      ['solo el día', '2026-05-01'],
+      ['la medianoche en Madrid (clientes antiguos)', '2026-04-30T22:00:00.000Z'],
+      ['las 00:30 en Madrid', '2026-04-30T22:30:00.000Z'],
+    ])('lo guarda sin hora y lo cuenta en su mes: %s', async (_, transactionDate) => {
+      const expense = await setUp(transactionDate);
+      expect(expense.transactionDate).toBe('2026-05-01T00:00:00.000Z');
 
       const res = await request(app)
         .get('/api/overview')
@@ -173,6 +182,17 @@ describe('GET /api/overview?month=&year=', () => {
         { month: 'May', type: 'income', value: 1000 },
         { month: 'May', type: 'expense', value: 40 },
       ]);
+
+      const list = await request(app)
+        .get('/api/expenses')
+        .query({ from: '2026-05-01', to: '2026-05-31' })
+        .set('Cookie', authCookie());
+      expect(list.body.data).toHaveLength(1);
+      const april = await request(app)
+        .get('/api/expenses')
+        .query({ from: '2026-04-01', to: '2026-04-30' })
+        .set('Cookie', authCookie());
+      expect(april.body.data).toHaveLength(0);
     });
   });
 
@@ -209,13 +229,13 @@ describe('GET /api/overview?month=&year=', () => {
       const viaje = await createProject('Viaje', 'saving');
       const antiguo = await createProject('Antiguo');
       const fijos = await createProject('Fijos piso', 'provision');
-      await contribute(viaje._id, 300, new Date(2026, 4, 1));
-      await contribute(antiguo._id, 50, new Date(2026, 4, 2));
-      await contribute(fijos._id, 200, new Date(2026, 4, 1));
+      await contribute(viaje._id, 300, day('2026-05-01'));
+      await contribute(antiguo._id, 50, day('2026-05-02'));
+      await contribute(fijos._id, 200, day('2026-05-01'));
       // Fuera del mes o de otro usuario: no cuentan
-      await contribute(viaje._id, 1000, new Date(2026, 5, 1));
+      await contribute(viaje._id, 1000, day('2026-06-01'));
       const ajeno = await createProject('Ajeno', 'provision', OTHER_USER);
-      await contribute(ajeno._id, 999, new Date(2026, 4, 1), OTHER_USER);
+      await contribute(ajeno._id, 999, day('2026-05-01'), OTHER_USER);
 
       const res = await getOverview();
 
@@ -229,7 +249,7 @@ describe('GET /api/overview?month=&year=', () => {
       const ajustes = await createExpenseCategory('Ajustes', false);
       const casa = await createProject('Amueblar casa', 'saving');
       const fijos = await createProject('Fijos piso', 'provision');
-      const may = new Date(2026, 4, 10);
+      const may = day('2026-05-10');
 
       await createExpenseDoc({
         amount: 900,
@@ -273,13 +293,13 @@ describe('GET /api/overview?month=&year=', () => {
       const viaje = await createProject('Viaje', 'saving');
       const antiguo = await createProject('Antiguo');
       const fijos = await createProject('Fijos piso', 'provision');
-      await contribute(viaje._id, 300, new Date(2026, 3, 10));
-      await contribute(antiguo._id, 50, new Date(2026, 4, 2));
-      await contribute(fijos._id, 200, new Date(2026, 4, 1, 0, 30));
+      await contribute(viaje._id, 300, day('2026-04-10'));
+      await contribute(antiguo._id, 50, day('2026-05-02'));
+      await contribute(fijos._id, 200, day('2026-05-01'));
       // De otro año o de otro usuario: no cuentan
-      await contribute(viaje._id, 1000, new Date(2025, 4, 1));
+      await contribute(viaje._id, 1000, day('2025-05-01'));
       const ajeno = await createProject('Ajeno', 'saving', OTHER_USER);
-      await contribute(ajeno._id, 999, new Date(2026, 4, 1), OTHER_USER);
+      await contribute(ajeno._id, 999, day('2026-05-01'), OTHER_USER);
 
       const res = await getOverview();
 
@@ -326,30 +346,30 @@ describe('GET /api/overview?month=&year=', () => {
       await createExpenseDoc({
         amount: 40,
         category: comida._id,
-        transactionDate: new Date(2026, 3, 10),
+        transactionDate: day('2026-04-10'),
       });
       await createIncomeDoc({
         amount: 2000,
         category: nomina._id,
-        transactionDate: new Date(2026, 3, 1),
+        transactionDate: day('2026-04-01'),
       });
       await SavingEntryModel.create({
         projectId: viaje._id,
         amount: 300,
-        date: new Date(2026, 3, 3),
+        date: day('2026-04-03'),
         auditable: createAuditable(USER),
       });
       await SavingEntryModel.create({
         projectId: fijos._id,
         amount: 100,
-        date: new Date(2026, 3, 3),
+        date: day('2026-04-03'),
         auditable: createAuditable(USER),
       });
       // Mayo: mes seleccionado, no cuenta en el anterior
       await createExpenseDoc({
         amount: 70,
         category: comida._id,
-        transactionDate: new Date(2026, 4, 10),
+        transactionDate: day('2026-05-10'),
       });
 
       const res = await getOverview(5, 2026);
@@ -369,7 +389,7 @@ describe('GET /api/overview?month=&year=', () => {
       await createExpenseDoc({
         amount: 25,
         category: comida._id,
-        transactionDate: new Date(2025, 11, 20),
+        transactionDate: day('2025-12-20'),
       });
 
       const res = await getOverview(1, 2026);
@@ -395,16 +415,16 @@ describe('GET /api/overview?month=&year=', () => {
     it('reconstruye el saldo al final de cada uno de los 12 meses hasta el seleccionado', async () => {
       const viaje = await createSavingProject(1000);
       const category = await createCategory();
-      await contribute(viaje._id, 300, new Date(2026, 2, 3));
-      await contribute(viaje._id, 200, new Date(2026, 4, 10));
+      await contribute(viaje._id, 300, day('2026-03-03'));
+      await contribute(viaje._id, 200, day('2026-05-10'));
       // Posterior al mes seleccionado: no estaba en junio
-      await contribute(viaje._id, 500, new Date(2026, 6, 1));
+      await contribute(viaje._id, 500, day('2026-07-01'));
       // Gasto pagado desde el proyecto en abril: antes de pagarlo había 150 € más
       await createExpenseDoc({
         amount: 150,
         category: category._id,
         projectId: viaje._id,
-        transactionDate: new Date(2026, 3, 20),
+        transactionDate: day('2026-04-20'),
       });
 
       const res = await getOverview(6, 2026);
@@ -426,10 +446,10 @@ describe('GET /api/overview?month=&year=', () => {
       const viaje = await createSavingProject(400);
       const fijos = await createSavingProject(900);
       await SavingProjectModel.updateOne({ _id: fijos._id }, { kind: 'provision' });
-      await contribute(fijos._id, 100, new Date(2026, 4, 1));
+      await contribute(fijos._id, 100, day('2026-05-01'));
       const ajeno = await createSavingProject(5000, OTHER_USER);
-      await contribute(ajeno._id, 100, new Date(2026, 4, 1), OTHER_USER);
-      await contribute(viaje._id, 100, new Date(2026, 4, 1));
+      await contribute(ajeno._id, 100, day('2026-05-01'), OTHER_USER);
+      await contribute(viaje._id, 100, day('2026-05-01'));
 
       const res = await getOverview(6, 2026);
 
@@ -494,7 +514,7 @@ describe('GET /api/overview/stats?month=&year=', () => {
     const comida = await createCategoryWith('Comida', CategoryType.EXPENSE);
     const ocio = await createCategoryWith('Ocio', CategoryType.EXPENSE);
     const nomina = await createCategoryWith('Nómina', CategoryType.INCOME);
-    const may = new Date(2026, 4, 10);
+    const may = day('2026-05-10');
     // Varios gastos de la misma categoría se suman
     await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: may });
     await createExpenseDoc({ amount: 10.5, category: comida._id, transactionDate: may });
@@ -522,7 +542,7 @@ describe('GET /api/overview/stats?month=&year=', () => {
     const traspaso = await createCategoryWith('Traspaso', CategoryType.INCOME, false);
     const borrada = await createCategoryWith('Borrada', CategoryType.EXPENSE);
     const ajena = await createCategoryWith('Comida', CategoryType.EXPENSE, true, OTHER_USER);
-    const may = new Date(2026, 4, 10);
+    const may = day('2026-05-10');
     await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: may });
     await createExpenseDoc({ amount: 500, category: ajustes._id, transactionDate: may });
     // Un gasto en una categoría de ingreso no es un gasto
@@ -540,7 +560,7 @@ describe('GET /api/overview/stats?month=&year=', () => {
     await createExpenseDoc({
       amount: 30,
       category: comida._id,
-      transactionDate: new Date(2026, 5, 1),
+      transactionDate: day('2026-06-01'),
     });
     await createExpenseDoc({
       amount: 99,
@@ -560,7 +580,7 @@ describe('GET /api/overview/stats?month=&year=', () => {
   it('coincide con las tarjetas del resumen completo', async () => {
     const comida = await createCategoryWith('Comida', CategoryType.EXPENSE);
     const nomina = await createCategoryWith('Nómina', CategoryType.INCOME);
-    const may = new Date(2026, 4, 10);
+    const may = day('2026-05-10');
     await createExpenseDoc({ amount: 40, category: comida._id, transactionDate: may });
     await createIncomeDoc({ amount: 900, category: nomina._id, transactionDate: may });
     const viaje = await createSavingProject(0);

@@ -22,7 +22,7 @@ const response = {
       amount: 15,
       description: 'Bizum cena',
       category: { _id: 'c1', name: 'Reembolsos' },
-      transactionDate: new Date('2026-02-10'),
+      transactionDate: '2026-02-10T00:00:00.000Z',
     },
   ],
   meta: { page: 1, limit: 10, total: 1, totalPages: 1 },

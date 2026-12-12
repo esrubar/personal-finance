@@ -1,11 +1,13 @@
 import mongoose, { Model, Schema } from 'mongoose';
+import { today } from '../utils/dateUtils';
 import { SavingEntry } from './savingEntry';
 
 const SavingEntrySchema = new mongoose.Schema({
   amount: { type: Number, required: true },
   note: { type: String, required: false },
   projectId: { type: Schema.Types.ObjectId, ref: 'SavingProject', required: true },
-  date: { type: Date, required: true, default: Date.now },
+  // Día de calendario (00:00 UTC); por defecto, hoy en la zona horaria de la app
+  date: { type: Date, required: true, default: () => today() },
   auditable: {
     type: {
       createdAt: { type: Date, required: true, default: Date.now },

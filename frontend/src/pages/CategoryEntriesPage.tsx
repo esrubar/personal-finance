@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import type { Expense } from '../models/expense';
 import { useExpensesByCategory } from '../hooks/useExpenses';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
+import { formatApiDay, fromApiDay } from '../utils/calendarDay.ts';
 
 const { Title, Text } = Typography;
 
@@ -24,7 +25,7 @@ export const CategoryEntriesPage: React.FC = () => {
     const grouped = expenses.reduce(
       (acc, exp) => {
         if (!exp.transactionDate) return acc;
-        const monthKey = dayjs(exp.transactionDate).format('YYYY-MM');
+        const monthKey = fromApiDay(exp.transactionDate).format('YYYY-MM');
         acc[monthKey] = (acc[monthKey] || 0) + (exp.realAmount || 0);
         return acc;
       },
@@ -59,7 +60,7 @@ export const CategoryEntriesPage: React.FC = () => {
       dataIndex: 'transactionDate',
       key: 'transactionDate',
       width: 150,
-      render: (date: string) => dayjs(date).format('DD/MM/YYYY'),
+      render: (date: string) => formatApiDay(date),
       sorter: (a: Expense, b: Expense) =>
         dayjs(a.transactionDate).unix() - dayjs(b.transactionDate).unix(),
     },

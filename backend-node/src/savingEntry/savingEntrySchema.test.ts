@@ -18,10 +18,18 @@ describe('updateSavingEntrySchema', () => {
     expect(data).toEqual({ note: 'Nueva' });
   });
 
-  it('convierte la fecha a Date', () => {
-    const data = updateSavingEntrySchema.parse({ date: '2026-03-01T10:00:00.000Z' });
+  it('convierte la fecha AAAA-MM-DD al día de calendario (00:00 UTC)', () => {
+    const data = updateSavingEntrySchema.parse({ date: '2026-03-01' });
 
-    expect(data.date).toEqual(new Date('2026-03-01T10:00:00.000Z'));
+    expect(data.date).toEqual(new Date('2026-03-01T00:00:00.000Z'));
+  });
+
+  it.each([
+    // Medianoche del 1 de marzo en Madrid, como enviaba antes el frontend
+    ['2026-02-28T23:00:00.000Z', '2026-03-01T00:00:00.000Z'],
+    ['2026-03-01T10:00:00.000Z', '2026-03-01T00:00:00.000Z'],
+  ])('quita la hora de %s y deja el día en Madrid', (input, expected) => {
+    expect(updateSavingEntrySchema.parse({ date: input }).date).toEqual(new Date(expected));
   });
 
   it.each([
@@ -29,6 +37,7 @@ describe('updateSavingEntrySchema', () => {
     [{ projectId: 'no-es-un-id' }, 'El proyecto de ahorro no es válido'],
     [{ amount: '20' }, 'El importe debe ser un número'],
     [{ date: 'ayer' }, 'La fecha no es válida'],
+    [{ date: '2026-02-30' }, 'La fecha no es válida'],
   ])('rechaza %j', (body, message) => {
     const result = updateSavingEntrySchema.safeParse(body);
 

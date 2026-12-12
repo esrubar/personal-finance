@@ -10,6 +10,7 @@ import { ExpenseModel } from './expenseModel';
 import { createAuditable } from '../auditable/auditableService';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import {
+  day,
   OTHER_USER,
   USER,
   createCategory,
@@ -175,12 +176,12 @@ describe('getFilteredExpenses', () => {
     await createExpenseDoc({
       amount: 10,
       category: category._id,
-      transactionDate: new Date(2025, 0, 15, 12),
+      transactionDate: day('2025-01-15'),
     });
     await createExpenseDoc({
       amount: 20,
       category: category._id,
-      transactionDate: new Date(2025, 5, 15, 12),
+      transactionDate: day('2025-06-15'),
     });
 
     const result = await getFilteredExpenses({ from: '2025-01-01', to: '2025-03-31' }, USER);
@@ -281,7 +282,7 @@ describe('getFilteredExpenses', () => {
 describe('totales del mes', () => {
   it('suman realAmount, no el importe original', async () => {
     const category = await createCategory();
-    const date = new Date(2025, 4, 15, 12);
+    const date = day('2025-05-15');
     const expense = await createExpenseDoc({
       amount: 100,
       category: category._id,
@@ -307,8 +308,8 @@ describe('getMensualExpenses en enero', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 5, 15));
     const category = (await createCategory())._id;
-    await createExpenseDoc({ amount: 10, category, transactionDate: new Date(2026, 0, 20) });
-    await createExpenseDoc({ amount: 99, category, transactionDate: new Date(2026, 5, 10) });
+    await createExpenseDoc({ amount: 10, category, transactionDate: day('2026-01-20') });
+    await createExpenseDoc({ amount: 99, category, transactionDate: day('2026-06-10') });
 
     const result = await getMensualExpenses(1, 2026, USER);
 

@@ -1,13 +1,13 @@
 import { Table, Typography, Card, Statistic, Row, Col, Button, Progress, Space, Tag } from 'antd';
 import { ArrowLeftOutlined, CheckCircleOutlined, CalculatorOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useSavingProjectDetails } from '../hooks/useSavingProjects.ts';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
 import type { SavingEntryDto } from '../models/savingEntries.ts';
 import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
+import { formatApiDay } from '../utils/calendarDay.ts';
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -33,7 +33,7 @@ export const SavingEntryPage = () => {
       dataIndex: 'date',
       key: 'date',
       width: 140,
-      render: (date: Date) => <Text>{dayjs(date).format('DD/MM/YYYY')}</Text>,
+      render: (date: string) => <Text>{formatApiDay(date)}</Text>,
     },
     {
       title: 'Contribution',

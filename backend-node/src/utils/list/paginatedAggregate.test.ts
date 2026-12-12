@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
 import { ExpenseModel } from '../../expense/expenseModel';
-import { createCategory, createExpenseDoc, OTHER_USER, USER } from '../../../test/helpers';
+import { createCategory, createExpenseDoc, day, OTHER_USER, USER } from '../../../test/helpers';
 import { buildListMatch } from './listMatch';
 import { parseListQuery } from './listQuery';
 import { paginatedAggregate } from './paginatedAggregate';
 
-const feb = (day: number) => new Date(2026, 1, day, 12);
+const feb = (d: number) => day(`2026-02-${String(d).padStart(2, '0')}`);
 
 describe('paginatedAggregate', () => {
   let comida: Types.ObjectId;
@@ -65,7 +65,7 @@ describe('paginatedAggregate', () => {
     await createExpenseDoc({
       amount: 30,
       category: comida,
-      transactionDate: new Date(2026, 2, 1, 0, 0), // 1 de marzo: fuera del rango
+      transactionDate: day('2026-03-01'), // 1 de marzo: fuera del rango
       description: 'Mercadona marzo',
     });
     await createExpenseDoc({
@@ -88,8 +88,8 @@ describe('paginatedAggregate', () => {
     await createExpenseDoc({
       amount: 10,
       category: comida,
-      transactionDate: new Date(2026, 1, 28, 23, 59, 59, 999),
-      description: 'Último instante de febrero',
+      transactionDate: day('2026-02-28'),
+      description: 'Último día de febrero',
     });
 
     const result = await run({});

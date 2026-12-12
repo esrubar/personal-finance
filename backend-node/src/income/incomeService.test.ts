@@ -3,6 +3,7 @@ import { createIncomes, deleteIncome, getIncomes } from './incomeService';
 import { IncomeModel } from './incomeModel';
 import { ExpenseModel } from '../expense/expenseModel';
 import {
+  day,
   OTHER_USER,
   USER,
   createCategory,
@@ -94,7 +95,7 @@ describe('getIncomes', () => {
     await createIncomeDoc({
       amount: 50,
       category: category._id,
-      transactionDate: new Date(2020, 0, 1, 12),
+      transactionDate: day('2020-01-01'),
     });
 
     const result = await getIncomes({}, USER);

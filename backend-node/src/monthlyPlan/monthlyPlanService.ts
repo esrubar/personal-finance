@@ -113,7 +113,8 @@ const replaceSavings = async (
             projectId: new Types.ObjectId(projectId),
             amount,
             note,
-            date: new Date(year, month - 1, 3),
+            // Día de calendario (00:00 UTC), como el resto de fechas de movimientos
+            date: new Date(Date.UTC(year, month - 1, 3)),
             auditable: createAuditable(userName),
           },
         ],

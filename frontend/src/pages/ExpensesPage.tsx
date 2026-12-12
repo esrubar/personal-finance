@@ -45,6 +45,7 @@ import { getMonthNameCapitalized } from '../utils/dateUtils.ts';
 import type { MinimalIncome } from '../models/income.ts';
 import { ExpenseForm } from '../components/forms/ExpenseForm.tsx';
 import { formatAmount, roundTo2 } from '../utils/numberUtils';
+import { fromApiDay } from '../utils/calendarDay.ts';
 
 const { Title, Text } = Typography;
 
@@ -133,7 +134,10 @@ export const ExpensesPage: React.FC = () => {
       key: 'date',
       width: 120,
       render: (_: unknown, record: Expense) => {
-        const dateToShow = record.transactionDate ?? record.auditable?.createdAt;
+        // La fecha del movimiento es un día de calendario (00:00 UTC); la de alta, un instante
+        const dateToShow = record.transactionDate
+          ? fromApiDay(record.transactionDate).toDate()
+          : record.auditable?.createdAt;
         return <Text>{new Date(dateToShow!).toLocaleDateString()}</Text>;
       },
     },

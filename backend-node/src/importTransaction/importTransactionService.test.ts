@@ -6,6 +6,7 @@ import {
   parseAmount,
   parseRowToTransaction,
 } from './importTransactionService';
+import { SERVER_TIME_ZONES, useServerTimeZone } from '../../test/timezone';
 
 describe('parseAmount', () => {
   it.each([
@@ -37,7 +38,7 @@ describe('formatExcelDate', () => {
   });
 
   it('convierte un Date', () => {
-    expect(formatExcelDate(new Date(2024, 2, 5))).toBe('05/03/2024');
+    expect(formatExcelDate(new Date(Date.UTC(2024, 2, 5)))).toBe('05/03/2024');
   });
 
   it.each([null, undefined, '2024-03-05', 'hola', new Date('invalid')])(
@@ -105,3 +106,22 @@ describe('extractValidTransactionsFromExcel', () => {
     expect(extractValidTransactionsFromExcel(buffer)).toEqual([]);
   });
 });
+
+describe.each([...SERVER_TIME_ZONES, 'America/New_York'])(
+  'fechas de celdas de tipo fecha con el servidor en %s',
+  (zone) => {
+    useServerTimeZone(zone);
+
+    it('lee el mismo día', () => {
+      // 45383 es el número de serie de Excel del 1 de abril de 2024
+      const sheet = XLSX.utils.aoa_to_sheet([
+        [{ t: 'n', v: 45383, z: 'dd/mm/yyyy' }, 'Supermercado', '-25,50'],
+      ]);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, sheet, 'Movimientos');
+      const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+
+      expect(extractValidTransactionsFromExcel(buffer)[0].date).toBe('01/04/2024');
+    });
+  },
+);

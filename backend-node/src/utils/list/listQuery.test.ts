@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Types } from 'mongoose';
 import { MAX_LIMIT, oneOf, parseListQuery } from './listQuery';
 import { HttpError } from '../../errors/httpError';
+import { SERVER_TIME_ZONES, useServerTimeZone } from '../../../test/timezone';
+
+const utc = (iso: string) => new Date(iso);
 
 const expectBadRequest = (fn: () => unknown, message: RegExp) => {
   try {
@@ -15,10 +18,12 @@ const expectBadRequest = (fn: () => unknown, message: RegExp) => {
   throw new Error('Se esperaba un HttpError 400');
 };
 
-describe('parseListQuery', () => {
+describe.each(SERVER_TIME_ZONES)('parseListQuery con el servidor en %s', (zone) => {
+  useServerTimeZone(zone);
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 1, 14, 10, 30)); // 14 de febrero de 2026, hora local
+    vi.setSystemTime(utc('2026-02-14T10:30:00Z')); // 14 de febrero de 2026
   });
 
   afterEach(() => {
@@ -31,8 +36,15 @@ describe('parseListQuery', () => {
 
       expect(query).toMatchObject({ page: 1, limit: 10, skip: 0, categories: [], q: undefined });
       expect(query.range.label).toEqual({ from: '2026-02-01', to: '2026-02-28' });
-      expect(query.range.from).toEqual(new Date(2026, 1, 1));
-      expect(query.range.toExclusive).toEqual(new Date(2026, 2, 1));
+      expect(query.range.from).toEqual(utc('2026-02-01T00:00:00.000Z'));
+      expect(query.range.toExclusive).toEqual(utc('2026-03-01T00:00:00.000Z'));
+    });
+
+    it('el mes actual es el de Madrid aunque en UTC aún sea el anterior', () => {
+      // 31 de enero a las 23:30 UTC = 1 de febrero a las 00:30 en Madrid
+      vi.setSystemTime(utc('2026-01-31T23:30:00Z'));
+
+      expect(parseListQuery({}).range.label).toEqual({ from: '2026-02-01', to: '2026-02-28' });
     });
 
     it('trata los valores vacíos como ausentes', () => {
@@ -83,14 +95,15 @@ describe('parseListQuery', () => {
       const { range } = parseListQuery({ from: '2025-01-01', to: '2025-12-31' });
 
       expect(range.label).toEqual({ from: '2025-01-01', to: '2025-12-31' });
-      expect(range.from).toEqual(new Date(2025, 0, 1));
-      expect(range.toExclusive).toEqual(new Date(2026, 0, 1));
+      // Días de calendario a las 00:00 UTC, como se guardan los movimientos
+      expect(range.from).toEqual(utc('2025-01-01T00:00:00.000Z'));
+      expect(range.toExclusive).toEqual(utc('2026-01-01T00:00:00.000Z'));
     });
 
     it('acepta un rango de un solo día', () => {
       const { range } = parseListQuery({ from: '2026-02-10', to: '2026-02-10' });
 
-      expect(range.toExclusive).toEqual(new Date(2026, 1, 11));
+      expect(range.toExclusive).toEqual(utc('2026-02-11T00:00:00.000Z'));
     });
 
     it.each(['2026-13-01', '2026-02-30', '01/02/2026', '2026-2-1', 'hoy'])(

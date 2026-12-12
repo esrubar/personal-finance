@@ -25,7 +25,7 @@ const existingIncome: Income = {
   _id: 'inc-1',
   amount: 20,
   description: 'Bizum',
-  transactionDate: new Date(2025, 2, 5),
+  transactionDate: '2025-03-05T00:00:00.000Z',
   category: { _id: 'cat-1', name: 'Comida' },
   linkedExpenseId: 'exp-1',
 };
@@ -66,7 +66,10 @@ describe('IncomeForm', () => {
 
     await submit();
     await waitFor(() => expect(updateIncome).toHaveBeenCalledTimes(1));
-    expect(updateIncome.mock.calls[0][1]).toMatchObject({ linkedExpenseId: 'exp-1' });
+    expect(updateIncome.mock.calls[0][1]).toMatchObject({
+      linkedExpenseId: 'exp-1',
+      transactionDate: '2025-03-05',
+    });
   });
 
   it('no muestra el id mientras carga el gasto ni si no se puede cargar', () => {

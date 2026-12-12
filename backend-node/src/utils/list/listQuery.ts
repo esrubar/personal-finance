@@ -1,14 +1,11 @@
-import dayjs, { Dayjs } from 'dayjs';
 import { Types } from 'mongoose';
 import { BadRequestError } from '../../errors/errors';
 import { isObjectId } from '../objectIdValidator';
+import { addDays, currentMonth, formatCalendarDay, parseCalendarDay } from '../dateUtils';
 
 export const DEFAULT_LIMIT = 10;
 export const MAX_LIMIT = 100;
 export const MAX_SEARCH_LENGTH = 100;
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_FORMAT = 'YYYY-MM-DD';
 
 /** Parser de un filtro propio de un recurso: recibe el valor crudo de la query. */
 export type ExtraParser<T> = (raw: unknown, name: string) => T;
@@ -53,34 +50,39 @@ const parsePositiveInt = (raw: unknown, name: string, fallback: number): number 
   return Number(value);
 };
 
-const parseDate = (raw: unknown, name: string): Dayjs | undefined => {
+/** Fecha `AAAA-MM-DD` de la query, como día de calendario (00:00 UTC, igual que los movimientos). */
+const parseDate = (raw: unknown, name: string): Date | undefined => {
   const value = single(raw, name);
   if (value === undefined) return undefined;
-  // dayjs interpreta 'AAAA-MM-DD' como medianoche en la zona horaria local
-  const date = dayjs(value);
-  // El formato de vuelta descarta fechas imposibles que dayjs desborda (p. ej. 2026-02-30)
-  if (!ISO_DATE.test(value) || !date.isValid() || date.format(DATE_FORMAT) !== value) {
+  // parseCalendarDay descarta también las fechas imposibles (p. ej. 2026-02-30)
+  const date = parseCalendarDay(value);
+  if (!date) {
     throw new BadRequestError(`El parámetro "${name}" debe ser una fecha con formato AAAA-MM-DD`);
   }
   return date;
 };
 
+/** Último día del mes de un día de calendario. */
+const endOfMonth = (day: Date) =>
+  new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0));
+
 /**
- * Rango de fechas. Sin `from` se usa el inicio del mes actual; sin `to`, el último día del mes
- * de `from`. Así, sin parámetros se obtiene el mes actual completo.
+ * Rango de fechas. Sin `from` se usa el inicio del mes actual (en la zona horaria de la app); sin
+ * `to`, el último día del mes de `from`. Así, sin parámetros se obtiene el mes actual completo.
  */
 const parseRange = (rawFrom: unknown, rawTo: unknown): ListRange => {
-  const start = parseDate(rawFrom, 'from') ?? dayjs().startOf('month');
-  const end = parseDate(rawTo, 'to') ?? start.endOf('month').startOf('day');
+  const now = currentMonth();
+  const start = parseDate(rawFrom, 'from') ?? new Date(Date.UTC(now.year, now.month - 1, 1));
+  const end = parseDate(rawTo, 'to') ?? endOfMonth(start);
 
-  if (end.isBefore(start)) {
+  if (end < start) {
     throw new BadRequestError('La fecha "to" no puede ser anterior a "from"');
   }
 
   return {
-    from: start.toDate(),
-    toExclusive: end.add(1, 'day').toDate(),
-    label: { from: start.format(DATE_FORMAT), to: end.format(DATE_FORMAT) },
+    from: start,
+    toExclusive: addDays(end, 1),
+    label: { from: formatCalendarDay(start), to: formatCalendarDay(end) },
   };
 };
 

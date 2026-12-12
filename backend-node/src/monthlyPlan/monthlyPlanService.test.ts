@@ -5,7 +5,7 @@ import { createAuditable } from '../auditable/auditableService';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
-import { OTHER_USER, USER, createCategory, createSavingProject } from '../../test/helpers';
+import { day, OTHER_USER, USER, createCategory, createSavingProject } from '../../test/helpers';
 
 /**
  * Hace que el primer commit falle con un TransientTransactionError real: aborta la transacción en
@@ -30,7 +30,7 @@ describe('getLastMonthPlan', () => {
   const createPlan = async (year: number, month: number, amount: number) => {
     const auditable = createAuditable(USER);
     await CategoryBudgetModel.create({ categoryId, year, month, budgetAmount: amount, auditable });
-    const date = new Date(year, month - 1, 3);
+    const date = new Date(Date.UTC(year, month - 1, 3));
     await SavingEntryModel.create({ projectId, amount, date, auditable });
   };
 
@@ -96,7 +96,7 @@ describe('saveMonthPlan', () => {
       { _id: expect.any(String), projectId: project._id.toString(), amount: 100 },
     ]);
     const [entry] = await planEntries();
-    expect(entry).toMatchObject({ amount: 100, date: new Date(2026, 11, 3) });
+    expect(entry).toMatchObject({ amount: 100, date: day('2026-12-03') });
     expect(await projectAmount(project._id)).toBe(1100);
   });
 
@@ -155,7 +155,7 @@ describe('saveMonthPlan', () => {
   it('no toca las aportaciones manuales ni los planes de otros meses o usuarios', async () => {
     const { project } = await setup();
     const projectId = project._id.toString();
-    const date = new Date(2026, 11, 10);
+    const date = day('2026-12-10');
     await SavingEntryModel.create([
       { projectId, amount: 40, note: 'Manual', date, auditable: createAuditable(USER) },
       {
@@ -226,7 +226,7 @@ describe('saveMonthPlan', () => {
     const { categoryId, project } = await setup();
     const projectId = project._id.toString();
     const auditable = createAuditable(USER);
-    const date = new Date(2026, 11, 3);
+    const date = day('2026-12-03');
     const note = monthPlanNote(12, 2026);
     await SavingEntryModel.create([
       { projectId, amount: 100, note, date, auditable },
@@ -286,7 +286,7 @@ describe('getMonthPlan', () => {
     const categoryId = new Types.ObjectId().toString();
     const projectId = new Types.ObjectId();
     const auditable = createAuditable(USER);
-    const date = new Date(2026, 11, 3);
+    const date = day('2026-12-03');
     await CategoryBudgetModel.create([
       { categoryId, month: 12, year: 2026, budgetAmount: 300, auditable },
       { categoryId, month: 11, year: 2026, budgetAmount: 999, auditable },

@@ -23,7 +23,7 @@ const response = {
       realAmount: 50,
       description: 'Mercadona',
       category: { _id: 'c1', name: 'Comida' },
-      transactionDate: new Date('2026-02-10'),
+      transactionDate: '2026-02-10T00:00:00.000Z',
       incomes: [],
     },
   ],

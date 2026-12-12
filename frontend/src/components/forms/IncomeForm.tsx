@@ -9,6 +9,7 @@ import { categoriesForType, type Category } from '../../models/category';
 import type { Expense } from '../../models/expense';
 import { formatAmount } from '../../utils/numberUtils';
 import { getErrorMessage } from '../../utils/toError';
+import { fromApiDay, toApiDay } from '../../utils/calendarDay.ts';
 
 interface IncomeFormValues {
   amount: number;
@@ -63,7 +64,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
       form.setFieldsValue({
         ...initialData,
         transactionDate: initialData.transactionDate
-          ? dayjs(initialData.transactionDate)
+          ? fromApiDay(initialData.transactionDate)
           : undefined,
         categoryId: initialData.category?._id,
         linkedExpenseId: initialData.linkedExpenseId ?? undefined,
@@ -77,7 +78,8 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
     try {
       const payload = {
         ...values,
-        transactionDate: values.transactionDate ? values.transactionDate.toDate() : undefined,
+        // Solo el día, sin hora: la API lo guarda como día de calendario
+        transactionDate: values.transactionDate ? toApiDay(values.transactionDate) : undefined,
         category: { _id: values.categoryId, name: '' },
         // null quita el vínculo; undefined no se enviaría en el JSON y el ingreso lo conservaría
         linkedExpenseId: values.linkedExpenseId || null,
