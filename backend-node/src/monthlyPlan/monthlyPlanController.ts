@@ -1,5 +1,10 @@
 import { Request, Response } from 'express';
-import { getLastMonthPlan, getMonthPlan, saveMonthPlan } from './monthlyPlanService';
+import {
+  getLastMonthPlan,
+  getMonthPlan,
+  getPlanHistory,
+  saveMonthPlan,
+} from './monthlyPlanService';
 import { getUserName } from '../middlewares/authMiddleware';
 import { PeriodQuery } from '../validation/common';
 import { SaveMonthPlanInput } from './monthlyPlanSchema';
@@ -20,6 +25,10 @@ const readParams = (req: PeriodRequest) => ({
 
 export const getPreviousPlan = async (req: PeriodRequest, res: Response) => {
   res.json(await getLastMonthPlan(readParams(req)));
+};
+
+export const getHistory = async (req: PeriodRequest, res: Response) => {
+  res.json(await getPlanHistory(readParams(req)));
 };
 
 export const getPlan = async (req: PeriodRequest, res: Response) => {

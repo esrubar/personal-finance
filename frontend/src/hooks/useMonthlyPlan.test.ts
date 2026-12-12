@@ -1,8 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import * as monthlyPlanDataSource from '../data/monthlyPlanDataSource';
-import type { MonthPlanLine } from '../models/monthlyPlan';
+import type { MonthPlanLine, PlanHistory } from '../models/monthlyPlan';
 import { deferred } from '../test/deferred';
-import { useFetchPreviousPlanning, useMonthPlan, useSaveMonthPlan } from './useMonthlyPlan';
+import {
+  useFetchPreviousPlanning,
+  useMonthPlan,
+  usePlanHistory,
+  useSaveMonthPlan,
+} from './useMonthlyPlan';
 
 vi.mock('../data/monthlyPlanDataSource');
 
@@ -32,6 +37,33 @@ describe('useMonthPlan', () => {
       monthPlan: [{ projectId: 'p1', amount: 100 }],
       loading: false,
     });
+  });
+});
+
+describe('usePlanHistory', () => {
+  it('al cambiar de mes no deja a la vista el histórico del anterior, ni si falla', async () => {
+    const december: PlanHistory = {
+      months: [{ month: 11, year: 2026 }],
+      categories: [{ categoryId: 'c1', average: 58, months: [{ planned: 30, spent: 58 }] }],
+    };
+    const january = deferred<PlanHistory>();
+    vi.mocked(monthlyPlanDataSource.getPlanHistory)
+      .mockResolvedValueOnce(december)
+      .mockReturnValueOnce(january.promise);
+    const empty = { months: [], categories: [] };
+
+    const { result, rerender } = renderHook(({ month }) => usePlanHistory(month, 2026), {
+      initialProps: { month: 12 },
+    });
+    await act(async () => {});
+    expect(result.current).toEqual({ planHistory: december, loading: false, error: null });
+
+    rerender({ month: 1 });
+    expect(result.current).toMatchObject({ planHistory: empty, loading: true });
+
+    await act(async () => january.reject(new Error('Network Error')));
+    expect(result.current).toMatchObject({ planHistory: empty, loading: false });
+    expect(result.current.error?.message).toBe('Network Error');
   });
 });
 

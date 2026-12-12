@@ -1,6 +1,11 @@
 import axios from '../api/axios';
 import { getMonthTotals, getStats } from './overviewDataSource';
-import { getMonthPlan, getPreviousPlanning, saveMonthPlan } from './monthlyPlanDataSource';
+import {
+  getMonthPlan,
+  getPlanHistory,
+  getPreviousPlanning,
+  saveMonthPlan,
+} from './monthlyPlanDataSource';
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), put: vi.fn() } }));
 
@@ -38,6 +43,14 @@ describe('rutas con mes y año en la query', () => {
     await getPreviousPlanning(2026, 5);
 
     expect(axios.get).toHaveBeenCalledWith('/api/monthly-plan/previous', { params });
+  });
+
+  it('getPlanHistory pide /api/monthly-plan/history', async () => {
+    const signal = new AbortController().signal;
+
+    await getPlanHistory(2026, 5, signal);
+
+    expect(axios.get).toHaveBeenCalledWith('/api/monthly-plan/history', { params, signal });
   });
 
   it('saveMonthPlan guarda en /api/monthly-plan', async () => {

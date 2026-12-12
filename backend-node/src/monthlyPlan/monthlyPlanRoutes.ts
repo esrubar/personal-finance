@@ -20,5 +20,11 @@ router.get(
   validate({ query: periodQuery }),
   MonthlyPlanController.getPreviousPlan,
 );
+router.get(
+  '/history',
+  authMiddleware,
+  validate({ query: periodQuery }),
+  MonthlyPlanController.getHistory,
+);
 
 export default router;
