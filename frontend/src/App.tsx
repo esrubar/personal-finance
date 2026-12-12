@@ -1,21 +1,44 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { CategoriesPage } from './pages/CategoriesPage';
-import { UsersPage } from './pages/UsersPage';
-import { OverviewPage } from './pages/OverviewPage';
-import { IncomesPage } from './pages/IncomesPage';
-import { ExpensesPage } from './pages/ExpensesPage';
-import { CategoryBudgetsPage } from './pages/CategoryBudgetsPage';
-import { BankTransactionsPage } from './pages/BankTransactionsPage';
-import { MonthlyPlanPage } from './pages/MonthlyPlanPage';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { PrivateRoute } from './components/PrivateRoute.tsx';
 import { PublicRoute } from './components/PublicRoute.tsx';
 import { MainLayout } from './components/MainLayout.tsx';
-import { SavingProjectsPage } from './pages/SavingProjectsPage.tsx';
-import { SavingEntryPage } from './pages/SavingEntryPage.tsx';
-import { CategoryEntriesPage } from './pages/CategoryEntriesPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
+
+// Las páginas privadas se descargan al visitarlas: así el login no carga los gráficos ni el resto
+// de la app. El `Suspense` que muestra la espera está en `MainLayout`
+const OverviewPage = lazy(() =>
+  import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage }))
+);
+const MonthlyPlanPage = lazy(() =>
+  import('./pages/MonthlyPlanPage').then((m) => ({ default: m.MonthlyPlanPage }))
+);
+const IncomesPage = lazy(() =>
+  import('./pages/IncomesPage').then((m) => ({ default: m.IncomesPage }))
+);
+const ExpensesPage = lazy(() =>
+  import('./pages/ExpensesPage').then((m) => ({ default: m.ExpensesPage }))
+);
+const SavingProjectsPage = lazy(() =>
+  import('./pages/SavingProjectsPage').then((m) => ({ default: m.SavingProjectsPage }))
+);
+const CategoriesPage = lazy(() =>
+  import('./pages/CategoriesPage').then((m) => ({ default: m.CategoriesPage }))
+);
+const CategoryBudgetsPage = lazy(() =>
+  import('./pages/CategoryBudgetsPage').then((m) => ({ default: m.CategoryBudgetsPage }))
+);
+const BankTransactionsPage = lazy(() =>
+  import('./pages/BankTransactionsPage').then((m) => ({ default: m.BankTransactionsPage }))
+);
+const SavingEntryPage = lazy(() =>
+  import('./pages/SavingEntryPage').then((m) => ({ default: m.SavingEntryPage }))
+);
+const CategoryEntriesPage = lazy(() =>
+  import('./pages/CategoryEntriesPage').then((m) => ({ default: m.CategoryEntriesPage }))
+);
+const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })));
 
 export const AppRoutes: React.FC = () => {
   return (

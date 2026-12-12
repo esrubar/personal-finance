@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Layout, Menu, Button, Typography, Space, Tag, Drawer } from 'antd';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Layout, Menu, Button, Typography, Space, Tag, Drawer, Spin } from 'antd';
 import {
   PieChartOutlined,
   LogoutOutlined,
@@ -125,7 +125,16 @@ export const MainLayout = () => {
 
         <Content style={styles.content}>
           <div style={styles.contentContainer}>
-            <Outlet />
+            {/* Aquí y no en App: el menú sigue visible mientras se descarga la página */}
+            <Suspense
+              fallback={
+                <div style={styles.pageLoading} role="status" aria-label="Cargando página">
+                  <Spin size="large" />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </div>
         </Content>
       </Layout>
@@ -190,6 +199,11 @@ const styles = {
   },
   content: {
     margin: '24px 24px 0',
+  },
+  pageLoading: {
+    display: 'flex',
+    justifyContent: 'center',
+    padding: '80px 0',
   },
   contentContainer: {
     padding: 24,
