@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Form, Input, Select, Button, message, Switch, Row, Col } from 'antd';
 import { useCreateCategory, useUpdateCategory } from '../../hooks/useCategoryMutations';
 import type { Category } from '../../models/category';
+import { categoryTypeLabels } from '../../utils/categoryType';
 import { getErrorMessage } from '../../utils/toError';
 
 type CategoryFormValues = Pick<Category, 'name' | 'type' | 'isCalculable' | 'isEnabled'>;
@@ -28,15 +29,15 @@ const CategoryForm: React.FC<CategoryFormProps> = ({ initialData, onSuccess }) =
     try {
       if (initialData && initialData._id) {
         await updateCategory(initialData._id, { ...initialData, ...values });
-        message.success('Category updated successfully');
+        message.success('Categoría actualizada');
       } else {
         await createCategory(values as Category);
-        message.success('Category created successfully');
+        message.success('Categoría creada');
       }
 
       if (onSuccess) onSuccess();
     } catch (err) {
-      message.error(getErrorMessage(err, 'Error saving category'));
+      message.error(getErrorMessage(err, 'No se ha podido guardar la categoría'));
     }
   };
 
@@ -50,23 +51,23 @@ const CategoryForm: React.FC<CategoryFormProps> = ({ initialData, onSuccess }) =
     >
       <Form.Item
         name="name"
-        label="Category Name"
-        rules={[{ required: true, message: 'Please enter the category name' }]}
+        label="Nombre"
+        rules={[{ required: true, message: 'Introduce el nombre de la categoría' }]}
       >
-        <Input placeholder="e.g., Groceries, Rent, Salary" size="large" />
+        <Input placeholder="Ej.: comida, alquiler, nómina" size="large" />
       </Form.Item>
 
       <Form.Item
         name="type"
-        label="Transaction Type"
-        rules={[{ required: true, message: 'Please select a type' }]}
+        label="Tipo"
+        rules={[{ required: true, message: 'Selecciona un tipo' }]}
       >
         <Select
-          placeholder="Select type"
+          placeholder="Selecciona un tipo"
           size="large"
           options={[
-            { value: 'income', label: 'Income' },
-            { value: 'expense', label: 'Expense' },
+            { value: 'income', label: categoryTypeLabels.income },
+            { value: 'expense', label: categoryTypeLabels.expense },
           ]}
         />
       </Form.Item>
@@ -76,29 +77,29 @@ const CategoryForm: React.FC<CategoryFormProps> = ({ initialData, onSuccess }) =
         <Col span={12}>
           <Form.Item
             name="isCalculable"
-            label="Include in Metrics"
+            label="Incluir en los cálculos"
             valuePropName="checked"
             style={styles.noMargin}
           >
-            <Switch checkedChildren="YES" unCheckedChildren="NO" />
+            <Switch checkedChildren="SÍ" unCheckedChildren="NO" />
           </Form.Item>
         </Col>
 
         <Col span={12}>
           <Form.Item
             name="isEnabled"
-            label="Category Active"
+            label="Categoría activa"
             valuePropName="checked"
             style={styles.noMargin}
           >
-            <Switch checkedChildren="YES" unCheckedChildren="NO" />
+            <Switch checkedChildren="SÍ" unCheckedChildren="NO" />
           </Form.Item>
         </Col>
       </Row>
 
       <Form.Item style={styles.actionFormItem}>
         <Button type="primary" htmlType="submit" size="large" block style={styles.submitButton}>
-          {initialData ? 'Update Category' : 'Create Category'}
+          {initialData ? 'Guardar cambios' : 'Añadir categoría'}
         </Button>
       </Form.Item>
     </Form>

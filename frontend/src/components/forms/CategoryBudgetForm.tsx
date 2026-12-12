@@ -36,17 +36,17 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
       // Solo se envían los campos del formulario: el backend ignora el resto
       if (initialData?._id) {
         await updateCategoryBudget(initialData._id, values);
-        message.success('Budget updated successfully');
+        message.success('Presupuesto actualizado');
       } else {
         await createCategoryBudget(values);
-        message.success('Budget saved successfully');
+        message.success('Presupuesto creado');
       }
 
       if (onSuccess) onSuccess();
       if (!initialData) form.resetFields();
     } catch (err) {
       // El mensaje del backend (p. ej. el 409 por duplicado) llega en err.message
-      message.error((err as Error).message || 'Error saving category budget');
+      message.error((err as Error).message || 'No se ha podido guardar el presupuesto');
     }
   };
 
@@ -63,20 +63,20 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
     >
       <Form.Item
         name="budgetAmount"
-        label="Amount"
-        rules={[{ required: true, message: 'The amount is required' }]}
+        label="Importe"
+        rules={[{ required: true, message: 'Introduce el importe' }]}
       >
-        <AmountInput style={{ width: '100%' }} placeholder="Ex: 500" min={0} />
+        <AmountInput style={{ width: '100%' }} placeholder="Ej.: 500" min={0} />
       </Form.Item>
 
       <Row gutter={16}>
         <Col span={12}>
-          <Form.Item name="month" label="Month" rules={[{ required: true, message: 'Required' }]}>
+          <Form.Item name="month" label="Mes" rules={[{ required: true, message: 'Obligatorio' }]}>
             <InputNumber min={1} max={12} style={{ width: '100%' }} />
           </Form.Item>
         </Col>
         <Col span={12}>
-          <Form.Item name="year" label="Year" rules={[{ required: true, message: 'Required' }]}>
+          <Form.Item name="year" label="Año" rules={[{ required: true, message: 'Obligatorio' }]}>
             <InputNumber min={2000} style={{ width: '100%' }} />
           </Form.Item>
         </Col>
@@ -84,11 +84,11 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
 
       <Form.Item
         name="categoryId"
-        label="Category"
-        rules={[{ required: true, message: 'Select a category' }]}
+        label="Categoría"
+        rules={[{ required: true, message: 'Selecciona una categoría' }]}
       >
         <Select
-          placeholder="Select a category"
+          placeholder="Selecciona una categoría"
           options={categories.map((cat: Category) => ({
             value: cat._id,
             label: cat.name,
@@ -99,7 +99,7 @@ export const CategoryBudgetForm: React.FC<CategoryBudgetFormProps> = ({
 
       <Form.Item>
         <Button type="primary" htmlType="submit" block>
-          {initialData ? 'Update' : 'Create'} Budget
+          {initialData ? 'Guardar cambios' : 'Añadir presupuesto'}
         </Button>
       </Form.Item>
     </Form>

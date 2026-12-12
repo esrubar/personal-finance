@@ -8,5 +8,5 @@ export const clickDelete = (text: string) => {
 };
 
 /** Responde a la confirmación de borrado abierta. */
-export const answerConfirm = async (answer: 'Yes' | 'No') =>
+export const answerConfirm = async (answer: 'Sí' | 'No') =>
   fireEvent.click(await screen.findByText(answer));

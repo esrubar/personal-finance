@@ -48,8 +48,8 @@ const income: BankTransaction = {
 const apiError = (text: string) => new Error(text);
 
 // Por texto: `getByRole` es muy lento con la tabla de Ant Design en jsdom
-const saveButton = () => screen.getByText('Confirm & Commit All').closest('button')!;
-const processButton = () => screen.getByText('Process File').closest('button')!;
+const saveButton = () => screen.getByText('Guardar todo').closest('button')!;
+const processButton = () => screen.getByText('Procesar archivo').closest('button')!;
 
 const uploadFile = async (container: HTMLElement) => {
   const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -61,7 +61,7 @@ const uploadFile = async (container: HTMLElement) => {
 const renderWithTransactions = async () => {
   const { container } = render(<BankTransactionsPage />);
   await uploadFile(container);
-  await screen.findByText('Detected Transactions (2)');
+  await screen.findByText('Movimientos detectados (2)');
 };
 
 const spyOnError = () => vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
@@ -96,7 +96,7 @@ describe('BankTransactionsPage', () => {
     await userEvent.click(saveButton());
 
     await waitFor(() =>
-      expect(screen.queryByText(/Detected Transactions/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Movimientos detectados/)).not.toBeInTheDocument()
     );
     expect(createExpenses).toHaveBeenCalledWith([
       expect.objectContaining({ amount: 80, tempId: 'temp-expense' }),
@@ -114,7 +114,7 @@ describe('BankTransactionsPage', () => {
     await userEvent.click(saveButton());
 
     // Solo queda el ingreso, y sigue mostrando la descripción de su gasto (no el tempId)
-    expect(await screen.findByText('Detected Transactions (1)')).toBeInTheDocument();
+    expect(await screen.findByText('Movimientos detectados (1)')).toBeInTheDocument();
     expect(screen.getByText('Bizum de Ana')).toBeInTheDocument();
     expect(screen.getByTitle('Cena')).toBeInTheDocument();
     await waitFor(() => expect(errorSpy).toHaveBeenCalledTimes(1));
@@ -126,7 +126,7 @@ describe('BankTransactionsPage', () => {
     await userEvent.click(saveButton());
 
     await waitFor(() =>
-      expect(screen.queryByText(/Detected Transactions/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Movimientos detectados/)).not.toBeInTheDocument()
     );
     expect(createExpenses).toHaveBeenCalledTimes(1);
     expect(createIncomes).toHaveBeenCalledTimes(2);
@@ -143,7 +143,7 @@ describe('BankTransactionsPage', () => {
 
     await waitFor(() => expect(errorSpy).toHaveBeenCalledWith('El proyecto de ahorro no existe'));
     expect(createIncomes).not.toHaveBeenCalled();
-    expect(screen.getByText('Detected Transactions (2)')).toBeInTheDocument();
+    expect(screen.getByText('Movimientos detectados (2)')).toBeInTheDocument();
   });
 
   it('un segundo clic mientras guarda no envía los gastos otra vez', async () => {
@@ -158,7 +158,7 @@ describe('BankTransactionsPage', () => {
 
     finish([]);
     await waitFor(() =>
-      expect(screen.queryByText(/Detected Transactions/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Movimientos detectados/)).not.toBeInTheDocument()
     );
   });
 
@@ -170,7 +170,7 @@ describe('BankTransactionsPage', () => {
     await waitFor(() => expect(errorSpy).toHaveBeenCalledWith('El fichero no es válido'));
     await userEvent.click(processButton());
 
-    expect(await screen.findByText('Detected Transactions (2)')).toBeInTheDocument();
+    expect(await screen.findByText('Movimientos detectados (2)')).toBeInTheDocument();
     expect(fetchTransactions).toHaveBeenCalledTimes(2);
   });
 });

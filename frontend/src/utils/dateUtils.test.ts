@@ -13,7 +13,7 @@ describe('getMonthNameCapitalized', () => {
     expect(getMonthNameCapitalized(3, 'en-US')).toBe('March');
   });
 
-  it.each([0, 13, -1])('devuelve "Invalid month" para %i', (month) => {
-    expect(getMonthNameCapitalized(month)).toBe('Invalid month');
+  it.each([0, 13, -1])('devuelve "Mes no válido" para %i', (month) => {
+    expect(getMonthNameCapitalized(month)).toBe('Mes no válido');
   });
 });

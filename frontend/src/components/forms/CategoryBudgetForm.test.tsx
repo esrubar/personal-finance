@@ -53,12 +53,12 @@ describe('CategoryBudgetForm', () => {
   it('no guarda si faltan el importe y la categoría', async () => {
     render(<CategoryBudgetForm />);
 
-    await userEvent.click(screen.getByRole('button', { name: /create budget/i }));
+    await userEvent.click(screen.getByRole('button', { name: /añadir presupuesto/i }));
 
-    expect(await screen.findByText('The amount is required')).toBeInTheDocument();
-    // 'Select a category' es también el placeholder: se busca entre los errores de validación
+    expect(await screen.findByText('Introduce el importe')).toBeInTheDocument();
+    // 'Selecciona una categoría' es también el placeholder: se busca entre los errores de validación
     const errors = screen
-      .getAllByText('Select a category')
+      .getAllByText('Selecciona una categoría')
       .filter((el) => el.closest('.ant-form-item-explain-error'));
     expect(errors).toHaveLength(1);
     expect(createCategoryBudget).not.toHaveBeenCalled();
@@ -73,13 +73,13 @@ describe('CategoryBudgetForm', () => {
 
     await userEvent.clear(amount);
     await userEvent.type(amount, '350');
-    await userEvent.click(screen.getByRole('button', { name: /update budget/i }));
+    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
     await waitFor(() => expect(updateCategoryBudget).toHaveBeenCalledTimes(1));
     const [id, payload] = updateCategoryBudget.mock.calls[0];
     expect(id).toBe('budget-1');
     expect(payload).toEqual({ categoryId: 'cat-1', month: 3, year: 2026, budgetAmount: 350 });
-    expect(message.success).toHaveBeenCalledWith('Budget updated successfully');
+    expect(message.success).toHaveBeenCalledWith('Presupuesto actualizado');
     expect(onSuccess).toHaveBeenCalled();
     expect(createCategoryBudget).not.toHaveBeenCalled();
   });
@@ -91,7 +91,7 @@ describe('CategoryBudgetForm', () => {
     );
     render(<CategoryBudgetForm initialData={existingBudget} onSuccess={onSuccess} />);
 
-    await userEvent.click(screen.getByRole('button', { name: /update budget/i }));
+    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
     await waitFor(() =>
       expect(message.error).toHaveBeenCalledWith(

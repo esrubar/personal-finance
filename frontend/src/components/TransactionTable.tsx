@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import type { BankTransaction } from '../models/bankTransaction';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Category } from '../models/category';
+import { categoryTypeLabels } from '../utils/categoryType';
 import { ListModal } from './ListModal.tsx';
 import type { SavingProject } from '../models/savingProject.ts';
 import { AmountInput } from './AmountInput';
@@ -71,7 +72,7 @@ export const TransactionTable: React.FC<Props> = ({
 
   const columns: ColumnsType<BankTransaction> = [
     {
-      title: 'Amount / Type',
+      title: 'Importe / Tipo',
       dataIndex: 'amount',
       key: 'amount',
       width: 160,
@@ -94,23 +95,23 @@ export const TransactionTable: React.FC<Props> = ({
             onChange={(val) => onChange(val, record, 'type')}
             style={styles.typeSelect}
             allowClear
-            placeholder="Type"
+            placeholder="Tipo"
             options={[
               {
                 value: 'expense',
-                searchText: 'Expense', // La etiqueta no es texto: se busca por este campo
+                searchText: categoryTypeLabels.expense, // La etiqueta no es texto: se busca por este campo
                 label: (
                   <Tag color="volcano" style={styles.flatTag}>
-                    EXPENSE
+                    GASTO
                   </Tag>
                 ),
               },
               {
                 value: 'income',
-                searchText: 'Income',
+                searchText: categoryTypeLabels.income,
                 label: (
                   <Tag color="green" style={styles.flatTag}>
-                    INCOME
+                    INGRESO
                   </Tag>
                 ),
               },
@@ -120,7 +121,7 @@ export const TransactionTable: React.FC<Props> = ({
       ),
     },
     {
-      title: 'Description / Date',
+      title: 'Descripción / Fecha',
       dataIndex: 'description',
       key: 'description',
       render: (value, record) => (
@@ -143,7 +144,7 @@ export const TransactionTable: React.FC<Props> = ({
       ),
     },
     {
-      title: 'Category',
+      title: 'Categoría',
       dataIndex: 'categoryId',
       key: 'categoryId',
       width: 180,
@@ -154,13 +155,13 @@ export const TransactionTable: React.FC<Props> = ({
           onChange={(val) => onChange(val, record, 'categoryId')}
           style={styles.selectField}
           allowClear
-          placeholder="Select category"
+          placeholder="Elige categoría"
           options={categories.map((cat) => ({ value: cat._id, label: cat.name }))}
         />
       ),
     },
     {
-      title: 'Saving Target / Project',
+      title: 'Proyecto de ahorro',
       dataIndex: 'projectId',
       key: 'projectId',
       width: 180,
@@ -179,14 +180,14 @@ export const TransactionTable: React.FC<Props> = ({
             onChange={(val) => onChange(val, record, 'projectId')}
             style={styles.selectField}
             allowClear
-            placeholder="Link saving goal"
+            placeholder="Elige proyecto"
             options={savingProjects.map((project) => ({ value: project._id, label: project.name }))}
           />
         );
       },
     },
     {
-      title: 'Linked Expense',
+      title: 'Gasto vinculado',
       dataIndex: 'linkedExpenseId',
       key: 'linkedExpenseId',
       width: 190,
@@ -201,7 +202,7 @@ export const TransactionTable: React.FC<Props> = ({
         return (
           <Select
             showSearch={{ optionFilterProp: 'label' }}
-            placeholder="Link to expense"
+            placeholder="Elige gasto"
             value={record.linkedExpenseId ?? undefined}
             onChange={(val) => onChange(val, record, 'linkedExpenseId')}
             allowClear
@@ -220,7 +221,7 @@ export const TransactionTable: React.FC<Props> = ({
                     }}
                     style={styles.dropdownButton}
                   >
-                    Add new item
+                    Buscar otro gasto
                   </Button>
                 </Space>
               </>
@@ -231,7 +232,7 @@ export const TransactionTable: React.FC<Props> = ({
       },
     },
     {
-      title: 'Actions',
+      title: 'Acciones',
       key: 'actions',
       align: 'center' as const,
       width: 80,

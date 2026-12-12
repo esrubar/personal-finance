@@ -16,7 +16,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({ children, onClear, hasActi
       {children}
     </Space>
     <Button icon={<ClearOutlined />} onClick={onClear} disabled={!hasActiveFilters}>
-      Clear filters
+      Limpiar filtros
     </Button>
   </Card>
 );

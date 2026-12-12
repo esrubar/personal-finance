@@ -29,6 +29,7 @@ import { toAntdPagination } from '../utils/tablePagination.ts';
 import { matchesText } from '../utils/textSearch.ts';
 import { FilterBar, SearchFilter, SegmentedFilter } from '../components/filters';
 import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
+import { savingProjectStatusLabels } from '../utils/savingProjectStatus';
 
 const { Text, Title } = Typography;
 
@@ -41,14 +42,14 @@ const projectFilterSchema = {
 type ProjectFilters = FilterValues<typeof projectFilterSchema>;
 
 const statusOptions: { label: string; value: ProjectFilters['status'] }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Active', value: 'active' },
-  { label: 'Completed', value: 'completed' },
-  { label: 'Paused', value: 'paused' },
+  { label: 'Todos', value: 'all' },
+  { label: 'Activos', value: 'active' },
+  { label: 'Completados', value: 'completed' },
+  { label: 'Pausados', value: 'paused' },
 ];
 
 const kindOptions: { label: string; value: ProjectFilters['kind'] }[] = [
-  { label: 'All types', value: 'all' },
+  { label: 'Todos los tipos', value: 'all' },
   { label: savingProjectKindLabels.saving, value: 'saving' },
   { label: savingProjectKindLabels.provision, value: 'provision' },
 ];
@@ -116,7 +117,7 @@ export const SavingProjectsPage: React.FC = () => {
   // --- Column Definitions ---
   const columns: ColumnsType<SavingProject> = [
     {
-      title: 'Plan Name',
+      title: 'Nombre',
       dataIndex: 'name',
       key: 'name',
       // Sin ancho mínimo, las columnas fijas aprietan el nombre hasta partir palabras
@@ -124,23 +125,23 @@ export const SavingProjectsPage: React.FC = () => {
       render: (text) => <Text style={styles.projectName}>{text}</Text>,
     },
     {
-      title: 'Status',
+      title: 'Estado',
       dataIndex: 'status',
       key: 'status',
       width: 120,
-      render: (status: string) => {
+      render: (status: SavingProject['status']) => {
         const colors = { active: 'blue', completed: 'green', paused: 'orange' };
         return (
-          <Tag color={colors[status as keyof typeof colors] ?? 'default'} style={styles.flatTag}>
-            {status.toUpperCase()}
+          <Tag color={colors[status] ?? 'default'} style={styles.flatTag}>
+            {(savingProjectStatusLabels[status] ?? status).toUpperCase()}
           </Tag>
         );
       },
     },
     {
-      title: 'Type',
+      title: 'Tipo',
       key: 'kind',
-      width: 120,
+      width: 160,
       render: (_, record) =>
         isProvision(record) ? (
           <Tag color="purple" style={styles.flatTag}>
@@ -153,7 +154,7 @@ export const SavingProjectsPage: React.FC = () => {
         ),
     },
     {
-      title: 'Saved',
+      title: 'Saldo',
       key: 'amount',
       width: 140,
       // Un saldo negativo (más gastado que aportado) se resalta en rojo
@@ -164,7 +165,7 @@ export const SavingProjectsPage: React.FC = () => {
       ),
     },
     {
-      title: 'Progress',
+      title: 'Progreso',
       key: 'progress',
       width: 220,
       render: (_, record) => {
@@ -172,13 +173,13 @@ export const SavingProjectsPage: React.FC = () => {
         if (isProvision(record))
           return (
             <Text type="secondary" style={styles.fallbackText}>
-              Bills fund: no goal
+              Fondo para gastos: sin objetivo
             </Text>
           );
         if (!record.goal)
           return (
             <Text type="secondary" style={styles.fallbackText}>
-              No goal defined
+              Sin objetivo
             </Text>
           );
         const percent = Math.round((record.amount / record.goal) * 100);
@@ -192,14 +193,14 @@ export const SavingProjectsPage: React.FC = () => {
               style={styles.progressBar}
             />
             <Text style={styles.progressMetrics} type="secondary">
-              {formatAmount(record.amount)} of {formatAmount(record.goal)}
+              {formatAmount(record.amount)} de {formatAmount(record.goal)}
             </Text>
           </Space>
         );
       },
     },
     {
-      title: 'Remaining',
+      title: 'Falta',
       key: 'remaining',
       width: 140,
       render: (_, record) => {
@@ -211,19 +212,19 @@ export const SavingProjectsPage: React.FC = () => {
           </Text>
         ) : (
           <Text type="success" strong style={styles.remainingText}>
-            Completed!
+            Conseguido
           </Text>
         );
       },
     },
     {
-      title: 'Actions',
+      title: 'Acciones',
       key: 'actions',
       align: 'right' as const,
       width: 120,
       render: (_, record) => (
         <Space size="small" onClick={(e) => e.stopPropagation()}>
-          <Tooltip title="Edit">
+          <Tooltip title="Editar">
             <Button
               type="text"
               icon={<EditOutlined />}
@@ -232,12 +233,12 @@ export const SavingProjectsPage: React.FC = () => {
             />
           </Tooltip>
 
-          <Tooltip title="Delete">
+          <Tooltip title="Borrar">
             <Popconfirm
-              title="Delete project?"
-              description="This action cannot be undone."
+              title="¿Borrar el proyecto?"
+              description="Esta acción no se puede deshacer."
               onConfirm={() => handleDelete(record._id)}
-              okText="Yes"
+              okText="Sí"
               cancelText="No"
               placement="topRight"
             >
@@ -253,7 +254,7 @@ export const SavingProjectsPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          title="Execution Error"
+          title="No se han podido cargar los proyectos de ahorro"
           description={error.message}
           type="error"
           showIcon
@@ -267,10 +268,10 @@ export const SavingProjectsPage: React.FC = () => {
         <Col xs={24} lg={18}>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              Savings Plans
+              Proyectos de ahorro
             </Title>
             <Text type="secondary">
-              Track targets, allocation milestones, and project completion metrics
+              Consulta cuánto llevas ahorrado y cuánto falta para cada objetivo
             </Text>
           </Space>
         </Col>
@@ -282,25 +283,25 @@ export const SavingProjectsPage: React.FC = () => {
             onClick={handleOpenCreate}
             block
           >
-            New Project
+            Añadir proyecto
           </Button>
         </Col>
       </Row>
 
       <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
         <SearchFilter
-          placeholder="Search name"
+          placeholder="Buscar por nombre"
           value={filters.q}
           onChange={(q) => setFilter('q', q)}
         />
         <SegmentedFilter
-          ariaLabel="Status"
+          ariaLabel="Estado"
           options={statusOptions}
           value={filters.status}
           onChange={(status) => setFilter('status', status)}
         />
         <SegmentedFilter
-          ariaLabel="Type"
+          ariaLabel="Tipo"
           options={kindOptions}
           value={filters.kind}
           onChange={(kind) => setFilter('kind', kind)}
@@ -335,7 +336,9 @@ export const SavingProjectsPage: React.FC = () => {
         title={
           <Space style={styles.modalTitle}>
             <WalletOutlined style={editingProject ? styles.editIcon : styles.addIcon} />
-            <span>{editingProject ? 'Modify Savings Plan' : 'Create Savings Plan'}</span>
+            <span>
+              {editingProject ? 'Editar proyecto de ahorro' : 'Añadir proyecto de ahorro'}
+            </span>
           </Space>
         }
         destroyOnHidden

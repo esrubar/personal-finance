@@ -14,7 +14,7 @@ interface MonthFilterProps {
 export const MonthFilter: React.FC<MonthFilterProps> = ({ value, onChange }) => (
   <DatePicker
     picker="month"
-    aria-label="Month"
+    aria-label="Mes"
     value={value ? dayjs(`${value}-01`) : dayjs()}
     format="MMMM YYYY"
     allowClear={value !== undefined}

@@ -37,7 +37,7 @@ export const CategoryEntriesPage: React.FC = () => {
       .map(([month, total]) => ({
         month: dayjs(month, 'YYYY-MM').format('MMM YYYY'),
         value: roundTo2(total),
-        type: 'Expense',
+        type: 'Gasto',
         rawDate: month,
       }))
       .filter((item) => item.value > 0)
@@ -52,12 +52,21 @@ export const CategoryEntriesPage: React.FC = () => {
     columnStyle: {
       radius: [4, 4, 0, 0],
     },
-    emptyText: 'No data available to build chart',
+    // Sin esto, el tooltip muestra el nombre del campo ("value")
+    tooltip: {
+      items: [
+        (d: { type: string; value: number }) => ({
+          name: d.type,
+          value: formatAmount(d.value),
+        }),
+      ],
+    },
+    emptyText: 'Sin datos para el gráfico',
   };
 
   const columns = [
     {
-      title: 'Date',
+      title: 'Fecha',
       dataIndex: 'transactionDate',
       key: 'transactionDate',
       width: 150,
@@ -66,17 +75,17 @@ export const CategoryEntriesPage: React.FC = () => {
         dayjs(a.transactionDate).unix() - dayjs(b.transactionDate).unix(),
     },
     {
-      title: 'Description',
+      title: 'Descripción',
       dataIndex: 'description',
       key: 'description',
       render: (text: string) => (
         <Text style={styles.descriptionText}>
-          {text || <Text type="secondary">No description</Text>}
+          {text || <Text type="secondary">Sin descripción</Text>}
         </Text>
       ),
     },
     {
-      title: 'Amount',
+      title: 'Importe',
       dataIndex: 'realAmount',
       key: 'realAmount',
       align: 'right' as const,
@@ -98,21 +107,21 @@ export const CategoryEntriesPage: React.FC = () => {
         onClick={() => navigate(-1)}
         style={styles.backButton}
       >
-        Back to Categories
+        Volver a categorías
       </Button>
 
       {/* Cabecera y Resumen */}
       <Row justify="space-between" align="middle" style={styles.headerRow}>
         <Col>
           <Title level={2} style={styles.title}>
-            Expense History
+            Historial de gastos
           </Title>
-          <Text type="secondary">Detailed breakdown of all transactions in this category</Text>
+          <Text type="secondary">Todos los gastos de esta categoría</Text>
         </Col>
         <Col>
           <Card variant="borderless" style={styles.summaryCard}>
             <AmountStatistic
-              title="Total Spent"
+              title="Total gastado"
               value={totalAmount}
               prefix={<WalletOutlined style={{ color: '#ff4d4f' }} />}
               styles={{ content: styles.totalValue }}
@@ -122,7 +131,7 @@ export const CategoryEntriesPage: React.FC = () => {
       </Row>
 
       {/* Gráfico de Evolución Mensual */}
-      <Card title="Monthly Expenses Evolution" variant="borderless" style={styles.chartCard}>
+      <Card title="Evolución mensual de los gastos" variant="borderless" style={styles.chartCard}>
         {/*
           Renderizado condicional crítico:
           No intentamos montar el componente <Column /> hasta que loading sea false 
@@ -135,7 +144,7 @@ export const CategoryEntriesPage: React.FC = () => {
             style={{ height: 300, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <Text type="secondary">
-              {loading ? 'Loading chart...' : 'No expenses available for this category'}
+              {loading ? 'Cargando gráfico...' : 'Esta categoría no tiene gastos'}
             </Text>
           </div>
         )}
@@ -149,7 +158,7 @@ export const CategoryEntriesPage: React.FC = () => {
           rowKey="_id"
           loading={loading}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          locale={{ emptyText: 'No expenses found for this category' }}
+          locale={{ emptyText: 'Esta categoría no tiene gastos' }}
         />
       </Card>
     </div>

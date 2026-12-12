@@ -99,8 +99,9 @@ export const MonthlyPlanPage = () => {
 
   const handleSavePlan = async () => {
     // Un plan vacío solo tiene sentido para borrar el que ya estaba guardado
-    if (planItems.length === 0 && !hasSavedPlan) return message.warning('No items to save');
-    if (planItems.some((item) => !item.targetId)) return message.error('Map all entries');
+    if (planItems.length === 0 && !hasSavedPlan) return message.warning('El plan está vacío');
+    if (planItems.some((item) => !item.targetId))
+      return message.error('Elige la categoría o el proyecto de cada línea');
 
     const linesOf = (type: PlanItemType) => planItems.filter((item) => item.type === type);
     try {
@@ -108,10 +109,10 @@ export const MonthlyPlanPage = () => {
         budgets: linesOf('expense').map((i) => ({ categoryId: i.targetId, amount: i.amount })),
         savings: linesOf('saving').map((i) => ({ projectId: i.targetId, amount: i.amount })),
       });
-      message.success(`Plan saved for ${month}/${year}!`);
+      message.success(`Plan de ${month}/${year} guardado`);
       setPlanRefreshKey((key) => key + 1);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Error saving plan');
+      message.error(err instanceof Error ? err.message : 'No se ha podido guardar el plan');
     }
   };
 
@@ -149,26 +150,26 @@ export const MonthlyPlanPage = () => {
 
   const columns = [
     {
-      title: 'Type',
+      title: 'Tipo',
       dataIndex: 'type',
-      width: 120,
+      width: 170,
       render: (type: PlanItemType, record: PlanItem) => {
-        if (type === 'expense') return <Tag color="volcano">EXPENSE</Tag>;
+        if (type === 'expense') return <Tag color="volcano">GASTO</Tag>;
         // Una aportación a un fondo para gastos no es ahorro
         if (provisionIds.has(record.targetId))
           return <Tag color="purple">{savingProjectKindLabels.provision.toUpperCase()}</Tag>;
-        return <Tag color="green">SAVING</Tag>;
+        return <Tag color="green">AHORRO</Tag>;
       },
     },
     {
-      title: 'Category / Project',
+      title: 'Categoría / Proyecto',
       key: 'targetId',
       render: (_: unknown, record: PlanItem) => (
         <Select
           showSearch={{ optionFilterProp: 'label' }}
           style={{ width: '100%' }}
           size="large"
-          placeholder="Select..."
+          placeholder="Selecciona..."
           value={record.targetId || undefined}
           onChange={(val) => updateItem(record.key, 'targetId', val)}
           options={
@@ -185,7 +186,7 @@ export const MonthlyPlanPage = () => {
       ),
     },
     {
-      title: 'Amount',
+      title: 'Importe',
       dataIndex: 'amount',
       width: 180,
       render: (val: number, record: PlanItem) => (
@@ -215,7 +216,7 @@ export const MonthlyPlanPage = () => {
       <Row justify="space-between" align="middle" gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} lg={16}>
           <Title level={2} style={{ margin: 0 }}>
-            Monthly Budget Planner
+            Plan mensual
           </Title>
         </Col>
         <Col xs={24} lg={8} style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -226,7 +227,7 @@ export const MonthlyPlanPage = () => {
             loading={loadingPrevious}
             block
           >
-            Copy Last Month
+            Copiar el mes anterior
           </Button>
         </Col>
       </Row>
@@ -236,27 +237,27 @@ export const MonthlyPlanPage = () => {
           <Card variant="borderless">
             <Space size="middle" wrap style={{ width: '100%' }}>
               <Space.Compact>
-                <Space.Addon>Salary</Space.Addon>
+                <Space.Addon>A repartir</Space.Addon>
                 <AmountInput
-                  aria-label="Salary"
+                  aria-label="A repartir"
                   value={salary}
                   onChange={(v) => setSalaryOverride({ period, value: v || 0 })}
                   style={{ minWidth: 155 }}
                 />
               </Space.Compact>
               <Space.Compact>
-                <Space.Addon>Month</Space.Addon>
+                <Space.Addon>Mes</Space.Addon>
                 <InputNumber
-                  aria-label="Month"
+                  aria-label="Mes"
                   value={month}
                   onChange={(v) => setMonth(v || 1)}
                   style={{ minWidth: 140 }}
                 />
               </Space.Compact>
               <Space.Compact>
-                <Space.Addon>Year</Space.Addon>
+                <Space.Addon>Año</Space.Addon>
                 <InputNumber
-                  aria-label="Year"
+                  aria-label="Año"
                   value={year}
                   onChange={(v) => setYear(v || 2026)}
                   style={{ minWidth: 150 }}
@@ -268,7 +269,7 @@ export const MonthlyPlanPage = () => {
         <Col xs={24} lg={8}>
           <Card variant="borderless">
             <AmountStatistic
-              title="Available Balance"
+              title="Queda por repartir"
               value={availableFunds}
               styles={{ content: { color: availableFunds < 0 ? '#ff4d4f' : '#52c41a' } }}
             />
@@ -278,12 +279,12 @@ export const MonthlyPlanPage = () => {
 
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         {[
-          { title: 'Income This Month', value: income, color: '#52c41a' },
-          { title: 'Spent This Month', value: expenses, color: '#ff4d4f' },
-          { title: 'Set Aside for Bills', value: provisions, color: '#fa8c16' },
-          { title: 'Saved This Month', value: savings, color: '#1890ff' },
+          { title: 'Ingresos del mes', value: income, color: '#52c41a' },
+          { title: 'Gastos del mes', value: expenses, color: '#ff4d4f' },
+          { title: 'Apartado para facturas', value: provisions, color: '#fa8c16' },
+          { title: 'Ahorro del mes', value: savings, color: '#1890ff' },
           {
-            title: 'Free To Spend Or Save',
+            title: 'Remanente libre',
             value: freeRemainder,
             color: freeRemainder >= 0 ? '#722ed1' : '#f5222d',
           },
@@ -301,7 +302,7 @@ export const MonthlyPlanPage = () => {
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Could not load the saved plan for this month"
+          title="No se ha podido cargar el plan guardado de este mes"
         />
       )}
       {hasSavedPlan && (
@@ -309,21 +310,21 @@ export const MonthlyPlanPage = () => {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          title={`${month}/${year} already has a saved plan. Saving will replace it with this form.`}
+          title={`${month}/${year} ya tiene un plan guardado. Si guardas, se sustituirá por este.`}
         />
       )}
 
       <Card variant="borderless">
         <Space size="middle" wrap style={{ marginBottom: 20 }}>
           <Button type="primary" danger onClick={() => addItem('expense')}>
-            Add Expense
+            Añadir gasto
           </Button>
           <Button
             type="primary"
             onClick={() => addItem('saving')}
             style={{ background: '#52c41a' }}
           >
-            Add Saving
+            Añadir ahorro
           </Button>
         </Space>
 
@@ -339,13 +340,13 @@ export const MonthlyPlanPage = () => {
           <Popconfirm
             title={
               hasSavedPlan
-                ? `Replace the saved plan for ${month}/${year}?`
-                : 'Finalize and save this plan?'
+                ? `¿Sustituir el plan guardado de ${month}/${year}?`
+                : '¿Guardar este plan?'
             }
             onConfirm={handleSavePlan}
           >
             <Button type="primary" size="large" icon={<SaveOutlined />} loading={isSaving}>
-              Finalize Planning
+              Guardar plan
             </Button>
           </Popconfirm>
         </div>

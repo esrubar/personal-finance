@@ -24,7 +24,7 @@ const project: SavingProjectWithEntries = {
       projectId: 'p1',
       amount: 300,
       date: '2026-01-01T00:00:00.000Z',
-      note: 'Aportación',
+      note: 'Monthly Plan 12/2026',
     },
   ],
 };
@@ -57,7 +57,7 @@ describe('SavingEntryPage', () => {
   it('no muestra tag de categoría en las aportaciones', () => {
     renderPage();
 
-    const contributionRow = screen.getByText('Aportación').closest('tr')!;
+    const contributionRow = screen.getByText('Plan mensual 12/2026').closest('tr')!;
     expect(within(contributionRow).queryByText('Viajes')).not.toBeInTheDocument();
     expect(within(contributionRow).getByText('-')).toBeInTheDocument();
   });
@@ -66,8 +66,8 @@ describe('SavingEntryPage', () => {
     it('en un proyecto de ahorro no muestra la etiqueta de fondo', () => {
       renderPage();
 
-      expect(screen.queryByText('Bills fund')).not.toBeInTheDocument();
-      expect(screen.getByText('Total Saved')).toBeInTheDocument();
+      expect(screen.queryByText('Fondo para gastos')).not.toBeInTheDocument();
+      expect(screen.getByText('Total ahorrado')).toBeInTheDocument();
     });
 
     it('en un fondo para gastos muestra la etiqueta, el saldo del fondo y no el objetivo', () => {
@@ -79,10 +79,10 @@ describe('SavingEntryPage', () => {
 
       renderPage();
 
-      expect(screen.getByText('Bills fund')).toBeInTheDocument();
-      expect(screen.getByText('Fund Balance')).toBeInTheDocument();
-      expect(screen.queryByText('Target Goal')).not.toBeInTheDocument();
-      expect(screen.queryByText('Plan Progress')).not.toBeInTheDocument();
+      expect(screen.getByText('Fondo para gastos')).toBeInTheDocument();
+      expect(screen.getByText('Saldo del fondo')).toBeInTheDocument();
+      expect(screen.queryByText('Objetivo')).not.toBeInTheDocument();
+      expect(screen.queryByText('Progreso')).not.toBeInTheDocument();
     });
   });
 });

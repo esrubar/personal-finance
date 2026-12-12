@@ -52,13 +52,13 @@ describe('TransactionTable', () => {
     renderTable({ ...expense, projectId: 'proj-2' });
 
     expect(screen.getByText('Coche')).toBeInTheDocument();
-    expect(screen.queryByText('Link saving goal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Elige proyecto')).not.toBeInTheDocument();
   });
 
   it('muestra el texto de ayuda si el gasto no tiene proyecto', () => {
     renderTable(expense);
 
-    expect(screen.getByText('Link saving goal')).toBeInTheDocument();
+    expect(screen.getByText('Elige proyecto')).toBeInTheDocument();
   });
 
   it.each([
@@ -116,10 +116,10 @@ describe('TransactionTable', () => {
     };
     render(<Page />);
 
-    // El último desplegable de la fila es el de "Linked Expense"
+    // El último desplegable de la fila es el de "Gasto vinculado"
     const comboboxes = screen.getAllByRole('combobox');
     fireEvent.mouseDown(comboboxes[comboboxes.length - 1]);
-    fireEvent.click(screen.getByText('Add new item'));
+    fireEvent.click(screen.getByText('Buscar otro gasto'));
     fireEvent.click(screen.getByText('Pick expense'));
 
     // Sigue entre las opciones del desplegable (antes se perdía al cambiar `transactions`)

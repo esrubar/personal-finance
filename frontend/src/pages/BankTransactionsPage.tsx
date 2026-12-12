@@ -39,7 +39,7 @@ export const BankTransactionsPage: React.FC = () => {
         setSavedExpenses([]);
       }
     } catch (err) {
-      message.error(getErrorMessage(err, 'Error al procesar el fichero'));
+      message.error(getErrorMessage(err, 'Error al procesar el archivo'));
     }
   };
 
@@ -117,10 +117,10 @@ export const BankTransactionsPage: React.FC = () => {
         <Col>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              Import Bank Statement
+              Importar movimientos
             </Title>
             <Text type="secondary">
-              Upload your spreadsheet files to process and categorize statements into the system
+              Sube el extracto de tu banco para añadir sus gastos e ingresos
             </Text>
           </Space>
         </Col>
@@ -130,12 +130,12 @@ export const BankTransactionsPage: React.FC = () => {
       <Card variant="borderless" style={styles.actionCard}>
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           <Text strong style={styles.sectionLabel}>
-            Select statement file (.xlsx, .csv)
+            Selecciona el extracto (.xlsx o .xls)
           </Text>
           <div style={styles.uploadFlexContainer}>
             <Upload {...uploadProps}>
               <Button icon={<UploadOutlined />} size="large">
-                Choose Excel file
+                Elegir archivo de Excel
               </Button>
             </Upload>
 
@@ -146,7 +146,7 @@ export const BankTransactionsPage: React.FC = () => {
               size="large"
               style={styles.primaryBtn}
             >
-              Process File
+              Procesar archivo
             </Button>
           </div>
         </Space>
@@ -158,11 +158,11 @@ export const BankTransactionsPage: React.FC = () => {
           <Card variant="borderless" style={styles.tableCard} styles={{ body: { padding: 0 } }}>
             <div style={styles.tableHeaderZone}>
               <Text strong style={styles.tableTitle}>
-                Detected Transactions ({transactions.length})
+                Movimientos detectados ({transactions.length})
               </Text>
               <Text type="secondary" style={styles.tableSubtitle}>
-                Review data fields, allocate categories, or discard rows before staging
-                consolidation
+                Revisa los datos, asigna categorías y quita las filas que no quieras antes de
+                guardar
               </Text>
             </div>
 
@@ -187,7 +187,7 @@ export const BankTransactionsPage: React.FC = () => {
                 loading={saving}
                 style={styles.saveAllButton}
               >
-                Confirm & Commit All
+                Guardar todo
               </Button>
             </Col>
           </Row>

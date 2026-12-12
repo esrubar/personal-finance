@@ -32,8 +32,8 @@ page.on('pageerror', (e) => record(String(e)));
 page.on('response', (r) => r.status() >= 400 && record(`HTTP ${r.status()} ${r.url()}`));
 
 await page.goto(FRONT);
-await page.getByPlaceholder('Username').fill(USER);
-await page.getByPlaceholder('Password').fill(PASS);
+await page.getByPlaceholder('Usuario').fill(USER);
+await page.getByPlaceholder('Contraseña').fill(PASS);
 await page.locator('button[type=submit]').click();
 try {
   await page.waitForURL('**/overview', { timeout: 15000 });

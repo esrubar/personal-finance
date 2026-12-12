@@ -127,7 +127,7 @@ cd backend-node && npx tsc --noEmit -p .
   - On the login page, `GET /api/auth/me` returns 401 before you log in.
   - antd logs deprecation `Warning: ...` lines through `console.error`, and also warns that
     React 19 is unsupported.
-- **The header shows "Guest" even when logged in.** This is an existing app behaviour, not a
+- **The header shows "Invitado" even when logged in.** This is an existing app behaviour, not a
   login failure. A successful login lands on `/overview`.
 - **`seed.sh` is cumulative.** Every run adds 2 more expenses this month, so totals grow. For a
   clean slate, run `docker rm -f pf-mongo` and then `start.sh`.

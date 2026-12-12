@@ -80,14 +80,15 @@ describe('IncomesPage', () => {
     renderPage();
 
     expect(screen.getByText('Bizum cena')).toBeInTheDocument();
-    expect(screen.getByText('Total Month (Febrero)')).toBeInTheDocument();
+    expect(screen.getByText('10/02/2026')).toBeInTheDocument();
+    expect(screen.getByText('Total del mes (Febrero)')).toBeInTheDocument();
     expect(screen.getByText('2.015,00 €')).toBeInTheDocument();
   });
 
   it('el filtro de categorías solo ofrece categorías de ingreso y las que no tienen tipo', () => {
     renderPage();
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Categories' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Categorías' }));
 
     // Las opciones visibles del desplegable (el listbox accesible de antd solo expone ids)
     const options = [...document.querySelectorAll('.ant-select-item-option-content')].map(
@@ -99,7 +100,7 @@ describe('IncomesPage', () => {
   it('cambiar la vinculación actualiza la URL', () => {
     renderPage('/incomes?page=2');
 
-    fireEvent.click(screen.getByText('Not linked'));
+    fireEvent.click(screen.getByText('Sin vincular'));
 
     expect(screen.getByTestId('location')).toHaveTextContent('?linked=exclude');
   });
@@ -116,7 +117,7 @@ describe('IncomesPage', () => {
       renderPage();
 
       clickDelete('Bizum cena');
-      expect(await screen.findByText('Delete income?')).toBeInTheDocument();
+      expect(await screen.findByText('¿Borrar el ingreso?')).toBeInTheDocument();
       await answerConfirm('No');
 
       expect(deleteIncome).not.toHaveBeenCalled();
@@ -127,7 +128,7 @@ describe('IncomesPage', () => {
       renderPage();
 
       clickDelete('Bizum cena');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(mockedUseIncomes).toHaveBeenLastCalledWith(expect.anything(), 1));
       expect(deleteIncome).toHaveBeenCalledWith('i1');
@@ -140,7 +141,7 @@ describe('IncomesPage', () => {
       renderPage();
 
       clickDelete('Bizum cena');
-      await answerConfirm('Yes');
+      await answerConfirm('Sí');
 
       await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
       expect(mockedUseIncomes).toHaveBeenLastCalledWith(expect.anything(), 0);

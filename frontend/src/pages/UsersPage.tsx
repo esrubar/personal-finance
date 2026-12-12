@@ -34,10 +34,15 @@ const userFilterSchema = {
 type UserFilters = FilterValues<typeof userFilterSchema>;
 
 const roleOptions: { label: string; value: UserFilters['role'] }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Admin', value: 'admin' },
-  { label: 'User', value: 'user' },
+  { label: 'Todos', value: 'all' },
+  { label: 'Administradores', value: 'admin' },
+  { label: 'Usuarios', value: 'user' },
 ];
+
+const roleLabels: Record<User['role'], string> = {
+  admin: 'Administrador',
+  user: 'Usuario',
+};
 
 /** Filtra en el navegador: la lista de usuarios es corta y se carga entera. */
 const filterUsers = (users: User[], { q, role }: UserFilters) =>
@@ -55,24 +60,24 @@ export const UsersPage: React.FC = () => {
 
   const columns = [
     {
-      title: 'Name',
+      title: 'Nombre',
       dataIndex: 'name',
       key: 'name',
       render: (name: string) => <Text style={styles.userName}>{name}</Text>,
     },
     {
-      title: 'Role',
+      title: 'Rol',
       dataIndex: 'role',
       key: 'role',
       width: 140,
       render: (role: User['role']) => (
         <Tag color={role === 'admin' ? 'purple' : 'blue'} style={styles.flatTag}>
-          {role.toUpperCase()}
+          {(roleLabels[role] ?? role).toUpperCase()}
         </Tag>
       ),
     },
     {
-      title: 'Actions',
+      title: 'Acciones',
       key: 'actions',
       align: 'right' as const,
       width: 120,
@@ -88,18 +93,20 @@ export const UsersPage: React.FC = () => {
             style={styles.editButton}
           />
           <Popconfirm
-            title="Delete user?"
-            description="This action cannot be undone."
+            title="¿Borrar el usuario?"
+            description="Esta acción no se puede deshacer."
             onConfirm={async () => {
               try {
                 await deleteUser(record._id);
-                message.success('User deleted successfully');
+                message.success('Usuario borrado');
                 setRefreshKey((prev) => prev + 1);
               } catch (err) {
-                message.error(err instanceof Error ? err.message : 'Error deleting user');
+                message.error(
+                  err instanceof Error ? err.message : 'No se ha podido borrar el usuario'
+                );
               }
             }}
-            okText="Yes"
+            okText="Sí"
             cancelText="No"
             placement="topRight"
           >
@@ -124,7 +131,7 @@ export const UsersPage: React.FC = () => {
     <div style={styles.pageContainer}>
       {error && (
         <Alert
-          title="Connection Error"
+          title="No se han podido cargar los usuarios"
           description={error.message}
           type="error"
           showIcon
@@ -138,26 +145,26 @@ export const UsersPage: React.FC = () => {
         <Col>
           <Space orientation="vertical" size={0}>
             <Title level={2} style={styles.title}>
-              User Management
+              Usuarios
             </Title>
-            <Text type="secondary">Manage platform access and user profiles</Text>
+            <Text type="secondary">Gestiona quién puede entrar en la aplicación</Text>
           </Space>
         </Col>
         <Col>
           <Button type="primary" icon={<PlusOutlined />} size="large" onClick={handleOpenModal}>
-            New User
+            Añadir usuario
           </Button>
         </Col>
       </Row>
 
       <FilterBar onClear={clear} hasActiveFilters={hasActiveFilters}>
         <SearchFilter
-          placeholder="Search name"
+          placeholder="Buscar por nombre"
           value={filters.q}
           onChange={(q) => setFilter('q', q)}
         />
         <SegmentedFilter
-          ariaLabel="Role"
+          ariaLabel="Rol"
           options={roleOptions}
           value={filters.role}
           onChange={(role) => setFilter('role', role)}
@@ -183,7 +190,7 @@ export const UsersPage: React.FC = () => {
         title={
           <Space style={styles.modalTitle}>
             <UserOutlined style={editingUser ? styles.editIcon : styles.addIcon} />
-            <span>{editingUser ? 'Modify User Profile' : 'Register New User'}</span>
+            <span>{editingUser ? 'Editar usuario' : 'Añadir usuario'}</span>
           </Space>
         }
         destroyOnHidden

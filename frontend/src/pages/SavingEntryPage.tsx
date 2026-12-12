@@ -12,6 +12,12 @@ import { formatApiDay } from '../utils/calendarDay.ts';
 
 const { Title, Paragraph, Text } = Typography;
 
+/**
+ * El backend identifica las aportaciones del plan por su nota ("Monthly Plan 12/2026"), así que el
+ * dato guardado no se puede cambiar: se traduce solo al mostrarlo.
+ */
+const translateNote = (note?: string) => note?.replace(/^Monthly Plan (?=\d)/, 'Plan mensual ');
+
 export const SavingEntryPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -30,14 +36,14 @@ export const SavingEntryPage = () => {
 
   const columns: ColumnsType<SavingEntryDto> = [
     {
-      title: 'Date',
+      title: 'Fecha',
       dataIndex: 'date',
       key: 'date',
       width: 140,
       render: (date: string) => <Text>{formatApiDay(date)}</Text>,
     },
     {
-      title: 'Contribution',
+      title: 'Importe',
       dataIndex: 'amount',
       key: 'amount',
       width: 160,
@@ -52,7 +58,7 @@ export const SavingEntryPage = () => {
       },
     },
     {
-      title: 'Category',
+      title: 'Categoría',
       dataIndex: ['category', 'name'],
       key: 'category',
       width: 160,
@@ -66,12 +72,12 @@ export const SavingEntryPage = () => {
         ),
     },
     {
-      title: 'Note',
+      title: 'Nota',
       dataIndex: 'note',
       key: 'note',
       render: (note: string) => (
         <Paragraph ellipsis={{ rows: 1 }} style={styles.noteText}>
-          {note || '-'}
+          {translateNote(note) || '-'}
         </Paragraph>
       ),
     },
@@ -87,7 +93,7 @@ export const SavingEntryPage = () => {
         onClick={() => navigate(-1)}
         style={styles.backButton}
       >
-        Back to Savings Plans
+        Volver a proyectos de ahorro
       </Button>
 
       <Card variant="borderless" style={styles.summaryCard}>
@@ -106,11 +112,11 @@ export const SavingEntryPage = () => {
               </Space>
               {hasMismatch ? (
                 <Tag color="warning" icon={<CalculatorOutlined />}>
-                  Calculated Total: {formatAmount(calculatedTotal)} (Mismatch)
+                  Los movimientos suman {formatAmount(calculatedTotal)} (no coincide con el saldo)
                 </Tag>
               ) : (
                 <Tag color="success" icon={<CheckCircleOutlined />}>
-                  Calculated Total matches DB ({formatAmount(calculatedTotal)})
+                  El saldo coincide con los movimientos ({formatAmount(calculatedTotal)})
                 </Tag>
               )}
             </Space>
@@ -118,7 +124,7 @@ export const SavingEntryPage = () => {
 
           <Col xs={12} md={6}>
             <AmountStatistic
-              title={provision ? 'Fund Balance' : 'Total Saved'}
+              title={provision ? 'Saldo del fondo' : 'Total ahorrado'}
               value={project.amount}
               styles={project.amount < 0 ? { content: styles.negativeBalance } : undefined}
             />
@@ -126,7 +132,7 @@ export const SavingEntryPage = () => {
 
           {showGoal && (
             <Col xs={12} md={6}>
-              <AmountStatistic title="Target Goal" value={project.goal!} />
+              <AmountStatistic title="Objetivo" value={project.goal!} />
             </Col>
           )}
 
@@ -134,7 +140,7 @@ export const SavingEntryPage = () => {
             <Col span={24} style={styles.progressWrapper}>
               <Space orientation="vertical" style={styles.fullWidth} size={4}>
                 <div style={styles.progressLabelRow}>
-                  <span style={styles.progressLabel}>Plan Progress</span>
+                  <span style={styles.progressLabel}>Progreso</span>
                   <span style={styles.progressPercentage}>{percent}%</span>
                 </div>
                 <Progress
@@ -150,7 +156,7 @@ export const SavingEntryPage = () => {
       </Card>
 
       <Title level={4} style={styles.sectionTitle}>
-        Contribution History
+        Historial de movimientos
       </Title>
 
       <Card variant="borderless" style={styles.tableCard}>

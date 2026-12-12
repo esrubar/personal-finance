@@ -48,11 +48,11 @@ describe('ExpenseForm', () => {
   it('no guarda si faltan campos obligatorios', async () => {
     render(<ExpenseForm />);
 
-    await userEvent.click(screen.getByRole('button', { name: /log expense record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /añadir gasto/i }));
 
-    expect(await screen.findByText('Please specify the amount spent')).toBeInTheDocument();
-    expect(screen.getByText('Please enter a transaction description')).toBeInTheDocument();
-    expect(screen.getByText('Please map this to a tracking category')).toBeInTheDocument();
+    expect(await screen.findByText('Introduce el importe')).toBeInTheDocument();
+    expect(screen.getByText('Introduce una descripción')).toBeInTheDocument();
+    expect(screen.getByText('Selecciona una categoría')).toBeInTheDocument();
     expect(createExpense).not.toHaveBeenCalled();
   });
 
@@ -66,7 +66,7 @@ describe('ExpenseForm', () => {
     const description = screen.getByDisplayValue('Mercadona');
     await userEvent.clear(description);
     await userEvent.type(description, 'Mercadona centro');
-    await userEvent.click(screen.getByRole('button', { name: /update transaction entry/i }));
+    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
     await waitFor(() => expect(updateExpense).toHaveBeenCalledTimes(1));
     const [id, payload] = updateExpense.mock.calls[0];

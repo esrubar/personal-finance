@@ -7,6 +7,7 @@ import {
 import type { SavingProject } from '../../models/savingProject';
 import { getErrorMessage } from '../../utils/toError';
 import { savingProjectKindLabels } from '../../utils/savingProjectKind';
+import { savingProjectStatusLabels } from '../../utils/savingProjectStatus';
 import { AmountInput } from '../AmountInput';
 
 type SavingProjectFormValues = Pick<SavingProject, 'name' | 'amount' | 'goal' | 'status' | 'kind'>;
@@ -33,15 +34,15 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
     try {
       if (initialData && initialData._id) {
         await updateSavingProject(initialData._id, { ...initialData, ...values });
-        message.success('Savings plan updated successfully');
+        message.success('Proyecto actualizado');
       } else {
         await createSavingProject(values as SavingProject);
-        message.success('Savings plan created successfully');
+        message.success('Proyecto creado');
       }
 
       if (onSuccess) onSuccess();
     } catch (err) {
-      message.error(getErrorMessage(err, 'Error saving savings plan'));
+      message.error(getErrorMessage(err, 'No se ha podido guardar el proyecto'));
     }
   };
 
@@ -55,16 +56,21 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
     >
       <Form.Item
         name="name"
-        label="Plan Name"
-        rules={[{ required: true, message: 'Please enter a name (e.g., New Car, Emergency Fund)' }]}
+        label="Nombre"
+        rules={[
+          {
+            required: true,
+            message: 'Introduce un nombre (ej.: coche nuevo, fondo de emergencia)',
+          },
+        ]}
       >
-        <Input placeholder="What are you saving for?" size="large" />
+        <Input placeholder="¿Para qué es el dinero?" size="large" />
       </Form.Item>
 
       <Form.Item
         name="kind"
-        label="Type"
-        extra="Savings: money you could choose not to spend (a trip, furniture...). Bills fund: money set aside for bills you already have but pay irregularly (electricity, water...). Bills fund contributions don't count as savings."
+        label="Tipo"
+        extra="Ahorro: dinero que podrías no gastar (un viaje, muebles...). Fondo para gastos: dinero apartado para facturas que ya tienes pero que no pagas todos los meses (luz, agua...). Lo que aportas a un fondo para gastos no cuenta como ahorro."
       >
         <Radio.Group
           optionType="button"
@@ -80,31 +86,31 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
         <Col span={12}>
           <Form.Item
             name="amount"
-            label="Initial Balance"
-            rules={[{ required: true, message: 'Please specify the starting balance' }]}
+            label="Saldo inicial"
+            rules={[{ required: true, message: 'Introduce el saldo inicial' }]}
           >
             <AmountInput style={styles.fullWidth} placeholder="0,00" min={0} size="large" />
           </Form.Item>
         </Col>
         <Col span={12}>
-          <Form.Item name="goal" label="Target Goal (Optional)">
-            <AmountInput style={styles.fullWidth} placeholder="e.g., 3000" min={0} size="large" />
+          <Form.Item name="goal" label="Objetivo (opcional)">
+            <AmountInput style={styles.fullWidth} placeholder="Ej.: 3000" min={0} size="large" />
           </Form.Item>
         </Col>
       </Row>
 
       <Form.Item
         name="status"
-        label="Plan Status"
-        rules={[{ required: true, message: 'Please select a status' }]}
+        label="Estado"
+        rules={[{ required: true, message: 'Selecciona un estado' }]}
       >
         <Select
-          placeholder="Select status"
+          placeholder="Selecciona un estado"
           size="large"
           options={[
-            { value: 'active', label: 'Active' },
-            { value: 'paused', label: 'Paused' },
-            { value: 'completed', label: 'Completed' },
+            { value: 'active', label: savingProjectStatusLabels.active },
+            { value: 'paused', label: savingProjectStatusLabels.paused },
+            { value: 'completed', label: savingProjectStatusLabels.completed },
           ]}
         />
       </Form.Item>
@@ -113,7 +119,7 @@ const SavingProjectForm: React.FC<SavingProjectFormProps> = ({ initialData, onSu
 
       <Form.Item style={styles.actionFormItem}>
         <Button type="primary" htmlType="submit" block size="large" style={styles.submitButton}>
-          {initialData ? 'Update Plan' : 'Create Savings Plan'}
+          {initialData ? 'Guardar cambios' : 'Añadir proyecto'}
         </Button>
       </Form.Item>
     </Form>
