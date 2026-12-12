@@ -32,11 +32,12 @@ export const formatExcelDate = (cellValue: unknown): string | null => {
     }
   }
 
-  // 3. Si es un objeto Date nativo
+  // 3. Si es un objeto Date nativo. SheetJS (`cellDates`) da las 00:00 UTC del día, así que se
+  // lee en UTC para que no dependa de la zona horaria del servidor
   if (cellValue instanceof Date && !isNaN(cellValue.getTime())) {
-    const day = String(cellValue.getDate()).padStart(2, '0');
-    const month = String(cellValue.getMonth() + 1).padStart(2, '0');
-    const year = cellValue.getFullYear();
+    const day = String(cellValue.getUTCDate()).padStart(2, '0');
+    const month = String(cellValue.getUTCMonth() + 1).padStart(2, '0');
+    const year = cellValue.getUTCFullYear();
     return `${day}/${month}/${year}`;
   }
 

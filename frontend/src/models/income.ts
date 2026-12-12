@@ -1,13 +1,17 @@
-import dayjs from 'dayjs';
 import type { Auditable } from './auditable';
 import type { BankTransaction } from './bankTransaction';
 import type { MinimalCategory } from './category';
+import { bankDateToApiDay } from '../utils/calendarDay.ts';
 
 export interface Income {
   _id?: string;
   amount: number;
   category: MinimalCategory;
-  transactionDate?: Date;
+  /**
+   * Día de calendario: se envía como `AAAA-MM-DD` y la API lo devuelve a las 00:00 UTC
+   * (`2026-05-01T00:00:00.000Z`). Se lee con `fromApiDay`/`formatApiDay`.
+   */
+  transactionDate?: string;
   description?: string;
   auditable?: Auditable;
   /** Gasto vinculado; al editar, `null` quita el vínculo. */
@@ -37,7 +41,7 @@ export const createIncomeFromTransaction = (
   return {
     amount: transaction.amount,
     category: category,
-    transactionDate: transaction.date ? dayjs(transaction.date, 'DD/MM/YYYY').toDate() : undefined,
+    transactionDate: transaction.date ? bankDateToApiDay(transaction.date) : undefined,
     description: transaction.description,
     linkedExpenseId: transaction.linkedExpenseId,
   };

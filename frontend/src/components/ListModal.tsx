@@ -3,8 +3,8 @@ import { Modal, Input, Button, Table, DatePicker } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { Expense } from '../models/expense.ts';
 import { useExpensesByDescription } from '../hooks/useExpenses.ts';
-import dayjs from 'dayjs';
 import { formatAmount } from '../utils/numberUtils';
+import { fromApiDay } from '../utils/calendarDay.ts';
 
 interface UserFormProps {
   isModalOpen: boolean;
@@ -39,9 +39,9 @@ export const ListModal = ({ onSelectExpense, isModalOpen, handleCloseModal }: Us
     {
       title: 'Date',
       dataIndex: 'transactionDate',
-      render: (date: Date) => (
+      render: (date: string) => (
         <DatePicker
-          value={date ? dayjs(date) : undefined}
+          value={date ? fromApiDay(date) : undefined}
           format="DD/MM/YYYY"
           variant="borderless"
         />

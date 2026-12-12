@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseCalendarDay, toCalendarDay } from '../utils/dateUtils';
 
 /**
  * Mensaje de error de un campo: `required` si no se envía y `invalid` si se envía con un valor
@@ -26,12 +27,24 @@ export const textField = (required: string, invalid: string) =>
     .trim()
     .min(1, required);
 
-/** Fecha como texto que entiende `Date` (p. ej. ISO 8601, como la envía `JSON.stringify`). */
+/**
+ * Fecha de un movimiento, guardada como día de calendario (00:00 UTC). Llega como `AAAA-MM-DD`;
+ * también se acepta un instante con hora (ISO 8601, como lo envía `JSON.stringify`), que se
+ * convierte al día en el que cae en la zona horaria de la app.
+ */
 export const dateField = (required: string, invalid: string) =>
-  z
-    .string({ error: fieldError(required, invalid) })
-    .refine((value) => !Number.isNaN(Date.parse(value)), invalid)
-    .transform((value) => new Date(value));
+  z.string({ error: fieldError(required, invalid) }).transform((value, ctx) => {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? parseCalendarDay(value)
+      : Number.isNaN(Date.parse(value))
+        ? null
+        : toCalendarDay(new Date(value));
+    if (!day) {
+      ctx.addIssue({ code: 'custom', message: invalid });
+      return z.NEVER;
+    }
+    return day;
+  });
 
 /**
  * Referencia a otra entidad que puede llegar como id o como objeto con `_id` (p. ej. la categoría

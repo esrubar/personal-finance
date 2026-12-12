@@ -7,6 +7,7 @@ import { useCategories } from '../../hooks/useCategories';
 import { useSavingProjects } from '../../hooks/useSavingProjects'; // Importamos el hook de proyectos
 import { categoriesForType, type Category } from '../../models/category';
 import { getErrorMessage } from '../../utils/toError';
+import { fromApiDay, toApiDay } from '../../utils/calendarDay.ts';
 
 interface ExpenseFormValues {
   amount: number;
@@ -33,7 +34,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
       form.setFieldsValue({
         ...initialData,
         transactionDate: initialData.transactionDate
-          ? dayjs(initialData.transactionDate)
+          ? fromApiDay(initialData.transactionDate)
           : undefined,
         categoryId: initialData.category?._id,
         projectId: initialData.savingProject?._id, // Mapeamos el proyecto existente
@@ -47,7 +48,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
     try {
       const payload = {
         ...values,
-        transactionDate: values.transactionDate ? values.transactionDate.toDate() : undefined,
+        // Solo el día, sin hora: la API lo guarda como día de calendario
+        transactionDate: values.transactionDate ? toApiDay(values.transactionDate) : undefined,
         category: { _id: values.categoryId, name: '' },
         // null quita el proyecto; undefined no se enviaría en el JSON y el gasto lo conservaría
         projectId: values.projectId || null,

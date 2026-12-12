@@ -41,6 +41,7 @@ import {
   SearchFilter,
   SegmentedFilter,
 } from '../components/filters';
+import { fromApiDay } from '../utils/calendarDay.ts';
 
 const { Title, Text } = Typography;
 
@@ -103,7 +104,10 @@ export const IncomesPage: React.FC = () => {
       key: 'date',
       width: 130,
       render: (_: unknown, record: Income) => {
-        const dateToShow = record.transactionDate ?? record.auditable?.createdAt;
+        // La fecha del movimiento es un día de calendario (00:00 UTC); la de alta, un instante
+        const dateToShow = record.transactionDate
+          ? fromApiDay(record.transactionDate).toDate()
+          : record.auditable?.createdAt;
         return <Text style={styles.dateText}>{new Date(dateToShow!).toLocaleDateString()}</Text>;
       },
     },

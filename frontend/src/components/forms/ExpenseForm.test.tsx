@@ -18,7 +18,7 @@ const existingExpense: Expense = {
   _id: 'exp-1',
   amount: 42.5,
   description: 'Mercadona',
-  transactionDate: new Date(2025, 2, 5),
+  transactionDate: '2025-03-05T00:00:00.000Z',
   category: { _id: 'cat-1', name: 'Comida' },
 };
 
@@ -78,7 +78,8 @@ describe('ExpenseForm', () => {
       projectId: null,
       savingProject: undefined,
     });
-    expect(payload.transactionDate).toEqual(existingExpense.transactionDate);
+    // Se reenvía el mismo día, sin hora
+    expect(payload.transactionDate).toBe('2025-03-05');
     expect(onSuccess).toHaveBeenCalled();
     expect(createExpense).not.toHaveBeenCalled();
   });

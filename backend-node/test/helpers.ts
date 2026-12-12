@@ -6,6 +6,12 @@ import { ExpenseModel } from '../src/expense/expenseModel';
 import { IncomeModel } from '../src/income/incomeModel';
 import { SavingProjectModel } from '../src/savingProject/savingProjectModel';
 import { UserRole } from '../src/user/user';
+import { today } from '../src/utils/dateUtils';
+
+/**
+ * Día de calendario `AAAA-MM-DD` tal y como se guardan las fechas de los movimientos (00:00 UTC).
+ */
+export const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
 
 export const USER = 'alice';
 export const OTHER_USER = 'bob';
@@ -42,7 +48,7 @@ export const createExpenseDoc = (data: {
   const { userName = USER, ...rest } = data;
   return ExpenseModel.create({
     realAmount: rest.amount,
-    transactionDate: new Date(),
+    transactionDate: today(),
     description: 'Gasto de prueba',
     ...rest,
     auditable: createAuditable(userName),
@@ -59,7 +65,7 @@ export const createIncomeDoc = (data: {
 }) => {
   const { userName = USER, ...rest } = data;
   return IncomeModel.create({
-    transactionDate: new Date(),
+    transactionDate: today(),
     description: 'Ingreso de prueba',
     ...rest,
     auditable: createAuditable(userName),

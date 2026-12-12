@@ -8,6 +8,7 @@
     "test:debug": "vitest run --inspect-brk --no-file-parallelism --test-timeout=0",
     "test:ui": "vitest --ui --watch --test-timeout=0",
     "start": "tsx src/index.ts",
+    "migrate:calendar-days": "tsx scripts/normalize-calendar-days.ts",
     "dev": "tsx watch src/index.ts",
     "format": "prettier --write 'src/**/*.ts'",
     "lint": "eslint .",

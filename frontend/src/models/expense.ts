@@ -1,9 +1,9 @@
-import dayjs from 'dayjs';
 import type { Auditable } from './auditable';
 import type { BankTransaction } from './bankTransaction';
 import type { MinimalCategory } from './category';
 import type { MinimalIncome } from './income.ts';
 import type { MinimalSavingProject } from './savingProject.ts';
+import { bankDateToApiDay } from '../utils/calendarDay.ts';
 
 export interface Expense {
   _id?: string;
@@ -16,7 +16,11 @@ export interface Expense {
    * `savingProject`.
    */
   projectId?: string | null;
-  transactionDate?: Date;
+  /**
+   * Día de calendario: se envía como `AAAA-MM-DD` y la API lo devuelve a las 00:00 UTC
+   * (`2026-05-01T00:00:00.000Z`). Se lee con `fromApiDay`/`formatApiDay`.
+   */
+  transactionDate?: string;
   description?: string;
   auditable?: Auditable;
   tempId?: string;
@@ -49,7 +53,7 @@ export const createExpenseFromTransaction = (
     amount: transaction.amount,
     category: category,
     savingProject: savingProject,
-    transactionDate: transaction.date ? dayjs(transaction.date, 'DD/MM/YYYY').toDate() : undefined,
+    transactionDate: transaction.date ? bankDateToApiDay(transaction.date) : undefined,
     description: transaction.description,
     tempId: transaction.tempId,
   };

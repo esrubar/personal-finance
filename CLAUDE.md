@@ -82,6 +82,9 @@ Viven en `.env` (ignorados por git, no leerlos ni commitearlos):
 - `CORS_ORIGINS`: orígenes del frontend separados por comas (`https://a.app,https://b.app`). Sin
   ella solo se permiten `http://localhost:5173` y `http://localhost:3000`, así que en producción
   (Vercel) es obligatoria. Se lee en `backend-node/src/config/cors.ts`.
+- `APP_TIMEZONE` (opcional, por defecto `Europe/Madrid`): zona con la que se decide qué día es
+  "hoy" y a qué día corresponde una fecha que llega con hora. Se lee en
+  `backend-node/src/config/timezone.ts`.
 - Frontend: `VITE_API_URL` (por defecto `http://localhost:3000`).
 
 ## Arquitectura del backend (`backend-node/src`)
@@ -110,6 +113,11 @@ Puntos clave:
   hooks de Mongoose.
 - Paginación y filtros de listados compartidos en `utils/list/`; otros filtros en
   `utils/queryHelper.ts`.
+- Las fechas de los movimientos (`transactionDate` de gastos e ingresos, `date` de las
+  aportaciones) son días de calendario sin hora: la API las recibe como `AAAA-MM-DD` y las guarda
+  a las 00:00 UTC. Meses y rangos se calculan en UTC (`utils/dateUtils.ts`), así que no dependen de
+  la zona del servidor; en el frontend se leen con `utils/calendarDay.ts`. Las fechas antiguas se
+  migran con `yarn --cwd backend-node migrate:calendar-days` (sin `--apply` solo informa).
 - Errores con código HTTP (`NotFoundError`, `ForbiddenError`...) y `errorMiddleware` en `errors/`.
 
 ## Arquitectura del frontend (`frontend/src`)

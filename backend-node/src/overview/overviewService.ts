@@ -7,11 +7,11 @@ import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { roundToCents } from '../savingProject/projectBalance';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import {
+  currentMonth,
   getFullYear,
   getMonthRange,
   monthNames,
   previousMonth,
-  serverTimeZone,
 } from '../utils/dateUtils';
 import { excludeProjectExpenses } from '../utils/queryHelper';
 import {
@@ -238,12 +238,12 @@ export const getTotalMonthlyBudget = async (overviewParams: OverviewParams): Pro
 };
 
 /**
- * Mes (1-12) de la fecha indicada (`transactionDate` por defecto) en la zona horaria del servidor, la misma con la que
- * `getMonthRange` calcula las cifras del mes. Sin ella MongoDB usa UTC y un movimiento de las
- * primeras horas del día 1 caería en el gráfico en el mes anterior al de las tarjetas.
+ * Mes (1-12) de la fecha indicada (`transactionDate` por defecto). Las fechas son días de
+ * calendario guardados a las 00:00 UTC, así que el mes se toma en UTC, igual que en
+ * `getMonthRange`, y no depende de la zona horaria del servidor.
  */
 const monthOfTransaction = (dateField = '$transactionDate') => ({
-  $month: { date: dateField, timezone: serverTimeZone() },
+  $month: { date: dateField, timezone: 'UTC' },
 });
 
 export const getAnualIncomesAndExpenses = async (
@@ -537,12 +537,10 @@ export const getSavingsBalanceHistory = async (
   today: Date = new Date(),
 ): Promise<SavingsBalancePoint[]> => {
   const { userName } = overviewParams;
+  const current = currentMonth(today);
   const isFuture =
-    overviewParams.year * 12 + overviewParams.month >
-    today.getFullYear() * 12 + today.getMonth() + 1;
-  let { month, year } = isFuture
-    ? { month: today.getMonth() + 1, year: today.getFullYear() }
-    : overviewParams;
+    overviewParams.year * 12 + overviewParams.month > current.year * 12 + current.month;
+  let { month, year } = isFuture ? current : overviewParams;
 
   const months: { month: number; year: number }[] = [];
   for (let i = 0; i < SAVINGS_HISTORY_MONTHS; i++) {

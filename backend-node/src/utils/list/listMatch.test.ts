@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
 import { buildListMatch, escapeRegex } from './listMatch';
+import { day } from '../../../test/helpers';
 
 const range = {
-  from: new Date(2026, 1, 1),
-  toExclusive: new Date(2026, 2, 1),
+  from: day('2026-02-01'),
+  toExclusive: day('2026-03-01'),
   label: { from: '2026-02-01', to: '2026-02-28' },
 };
 
