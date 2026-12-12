@@ -11,7 +11,7 @@ import {
 } from '../hooks/useMonthlyPlan.ts';
 import { useMonthTotals } from '../hooks/useOverview.ts';
 import type { MonthPlanLine } from '../models/monthlyPlan';
-import type { MonthTotals } from '../models/overview';
+import type { MonthStats } from '../models/overview';
 
 vi.mock('../hooks/useCategories');
 vi.mock('../hooks/useSavingProjects');
@@ -29,8 +29,14 @@ const SAVED_PLAN: MonthPlanLine[] = [
   { _id: 's1', projectId: 'p1', amount: 130 },
 ];
 
-// Cifras reales del mes: disponible = 900 - 300 - 100 = 500
-const TOTALS: MonthTotals = { income: 900, expenses: 300, savings: 100, provisions: 50 };
+// Cifras reales del mes: sin plan quedan 900 - 300 - 100 - 50 = 450
+const TOTALS: MonthStats = {
+  income: 900,
+  expenses: 300,
+  savings: 100,
+  provisions: 50,
+  expensesByCategory: [{ categoryId: 'c1', amount: 200 }],
+};
 
 /** Texto de la cifra de una tarjeta `Statistic`, buscada por su título. */
 const statistic = (title: string) =>
@@ -210,7 +216,7 @@ describe('MonthlyPlanPage', () => {
     expect(useMonthPlan).toHaveBeenLastCalledWith(currentMonth, currentYear, 1);
   });
 
-  it('muestra las cifras reales del mes y rellena Salary con los ingresos', () => {
+  it('muestra las cifras reales del mes, sin input de salario ni tarjeta de saldo aparte', () => {
     render(<MonthlyPlanPage />);
 
     expect(useMonthTotals).toHaveBeenCalledWith(currentMonth, currentYear, 0);
@@ -220,34 +226,54 @@ describe('MonthlyPlanPage', () => {
     expect(statistic('Ahorro del mes')).toBe('100,00 €');
     // 900 - 300 - 50 - 100
     expect(statistic('Remanente libre')).toBe('450,00 €');
-    expect(screen.getByLabelText('A repartir')).toHaveValue('900,00');
-    expect(statistic('Queda por repartir')).toBe('900,00 €');
+    expect(screen.queryByText('A repartir')).not.toBeInTheDocument();
+    expect(screen.queryByText('Queda por repartir')).not.toBeInTheDocument();
   });
 
-  it('Queda por repartir es Salary menos lo asignado en el plan', () => {
+  it('Remanente libre baja al escribir en una línea y sube al borrarla, sin guardar', () => {
+    render(<MonthlyPlanPage />);
+
+    fireEvent.click(screen.getByText('Añadir ahorro'));
+    const amount = document.querySelector('tr.ant-table-row .ant-input-number-input')!;
+    fireEvent.change(amount, { target: { value: '130' } });
+    expect(statistic('Remanente libre')).toBe('320,00 €');
+    // Las cifras reales no cambian
+    expect(statistic('Ahorro del mes')).toBe('100,00 €');
+
+    fireEvent.change(amount, { target: { value: '500' } });
+    expect(statistic('Remanente libre')).toBe('-50,00 €');
+    expect(
+      screen.getByText('Remanente libre').closest('.ant-statistic')?.querySelector('[style]')
+    ).toHaveStyle({ color: '#f5222d' });
+
+    fireEvent.click(document.querySelector('tr.ant-table-row .anticon-delete')!);
+    expect(statistic('Remanente libre')).toBe('450,00 €');
+    expect(saveMonthPlan).not.toHaveBeenCalled();
+  });
+
+  it('Remanente libre no descuenta dos veces lo ya gastado ni lo ya aportado por el plan', () => {
     mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+    vi.mocked(useMonthTotals).mockReturnValue({
+      monthTotals: { ...TOTALS, savings: 130, provisions: 0 },
+      ...idle,
+    });
 
     render(<MonthlyPlanPage />);
 
-    // 900 - (250 + 130)
-    expect(statistic('Queda por repartir')).toBe('520,00 €');
+    // 900 - 250 de Comida (200 ya gastados) - 100 de otros gastos - 130 de Japón
+    expect(statistic('Remanente libre')).toBe('420,00 €');
   });
 
-  it('Salary se puede cambiar a mano y al cambiar de mes vuelve a los ingresos de ese mes', () => {
-    const otherMonth = currentMonth === 12 ? 11 : currentMonth + 1;
-    const otherTotals: MonthTotals = { income: 700, expenses: 0, savings: 0, provisions: 0 };
-    vi.mocked(useMonthTotals).mockImplementation((month: number) => ({
-      monthTotals: month === otherMonth ? otherTotals : TOTALS,
-      ...idle,
-    }));
+  it('si no se pueden cargar las cifras del mes no muestra un remanente falso', () => {
+    vi.mocked(useMonthTotals).mockReturnValue({
+      monthTotals: TOTALS,
+      loading: false,
+      error: new Error('Network Error'),
+    });
+
     render(<MonthlyPlanPage />);
 
-    fireEvent.change(screen.getByLabelText('A repartir'), { target: { value: '2000' } });
-    expect(statistic('Queda por repartir')).toBe('2.000,00 €');
-
-    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: String(otherMonth) } });
-    expect(screen.getByLabelText('A repartir')).toHaveValue('700,00');
-    expect(statistic('Ingresos del mes')).toBe('700,00 €');
+    expect(statistic('Remanente libre')).toBe('–');
   });
 
   it('después de guardar vuelve a pedir las cifras del mes', async () => {

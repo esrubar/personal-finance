@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import * as overviewDataSource from '../data/overviewDataSource';
-import type { MonthTotals, OverviewData } from '../models/overview';
+import type { MonthStats, OverviewData } from '../models/overview';
 import { useQuery } from './useQuery';
 
 const EMPTY_OVERVIEW: OverviewData = {
@@ -32,7 +32,13 @@ export function useMensualStats(month: number, year: number, refreshKey?: number
   return { overviewData, loading, error };
 }
 
-const EMPTY_TOTALS: MonthTotals = { income: 0, expenses: 0, savings: 0, provisions: 0 };
+const EMPTY_TOTALS: MonthStats = {
+  income: 0,
+  expenses: 0,
+  savings: 0,
+  provisions: 0,
+  expensesByCategory: [],
+};
 
 /** Totales del mes sin el resto del resumen: lo que usa el plan mensual. */
 export function useMonthTotals(month: number, year: number, refreshKey?: number) {

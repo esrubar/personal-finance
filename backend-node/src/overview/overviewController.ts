@@ -8,7 +8,7 @@ import {
   getTotalMonthlyBudget,
   getAnualIncomesAndExpenses,
   getMonthlyExpenseComparison,
-  getMonthTotals,
+  getMonthStats,
   getPreviousMonthTotals,
   getSavingsBalanceHistory,
 } from './overviewService';
@@ -24,9 +24,9 @@ const periodParams = (req: PeriodRequest) => ({
   userName: getUserName(req),
 });
 
-/** Solo los totales del mes (ingresos, gastos y aportaciones), sin evolución ni comparativas. */
-export const getMonthTotalsHandler = async (req: PeriodRequest, res: Response) => {
-  res.json(await getMonthTotals(periodParams(req)));
+/** Solo los totales del mes y sus gastos por categoría, sin evolución ni comparativas. */
+export const getMonthStatsHandler = async (req: PeriodRequest, res: Response) => {
+  res.json(await getMonthStats(periodParams(req)));
 };
 
 export const getStats = async (req: PeriodRequest, res: Response) => {

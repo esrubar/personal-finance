@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import * as overviewDataSource from '../data/overviewDataSource';
-import type { MonthTotals, OverviewData } from '../models/overview';
+import type { MonthStats, OverviewData } from '../models/overview';
 import { deferred } from '../test/deferred';
 import { useMensualStats, useMonthTotals } from './useOverview';
 
@@ -38,16 +38,17 @@ describe('useMensualStats', () => {
 });
 
 describe('useMonthTotals', () => {
-  const totals = (income: number): MonthTotals => ({
+  const totals = (income: number): MonthStats => ({
     income,
     expenses: 0,
     savings: 0,
     provisions: 0,
+    expensesByCategory: [],
   });
 
   it('pide solo los totales del mes y la respuesta lenta del mes anterior no pisa a la actual', async () => {
-    const january = deferred<MonthTotals>();
-    const february = deferred<MonthTotals>();
+    const january = deferred<MonthStats>();
+    const february = deferred<MonthStats>();
     const getMonthTotals = vi
       .mocked(overviewDataSource.getMonthTotals)
       .mockReturnValueOnce(january.promise)

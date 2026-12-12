@@ -21,6 +21,7 @@ import {
   MensualExpenseCompare,
   MonthlyComparisonResponse,
   MonthlyContributions,
+  MonthStats,
   MonthTotals,
   OverviewParams,
   SavingsBalancePoint,
@@ -508,7 +509,6 @@ export const getPreviousMonthTotals = async (
 
 /**
  * Ingresos, gastos y aportaciones del mes, con los mismos criterios que las tarjetas del resumen.
- * Solo consulta ese mes: es lo que necesita el plan mensual.
  */
 export const getMonthTotals = async (overviewParams: OverviewParams): Promise<MonthTotals> => {
   const [income, expenses, contributions] = await Promise.all([
@@ -517,6 +517,22 @@ export const getMonthTotals = async (overviewParams: OverviewParams): Promise<Mo
     getMonthlyContributions(overviewParams),
   ]);
   return { income, expenses, ...contributions };
+};
+
+/**
+ * Totales del mes y sus gastos por categoría (suman `expenses`). Solo consulta ese mes: es lo que
+ * necesita el plan mensual.
+ */
+export const getMonthStats = async (overviewParams: OverviewParams): Promise<MonthStats> => {
+  const { firstDay, lastDay } = getMonthRange(overviewParams.year, overviewParams.month);
+  const [totals, expenses] = await Promise.all([
+    getMonthTotals(overviewParams),
+    fetchMonthlyExpenses(overviewParams.userName, firstDay, lastDay),
+  ]);
+  return {
+    ...totals,
+    expensesByCategory: expenses.map(({ categoryId, amount }) => ({ categoryId, amount })),
+  };
 };
 
 // Meses que cubre la evolución del saldo ahorrado

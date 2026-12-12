@@ -16,6 +16,11 @@ export interface Stats {
 /** Cifras de un mes que se comparan con las del mes anterior en las tarjetas del resumen. */
 export type MonthTotals = Pick<Stats, 'income' | 'expenses' | 'savings' | 'provisions'>;
 
+/** Totales del mes con sus gastos (`expenses`) por categoría: lo que usa el plan mensual. */
+export interface MonthStats extends MonthTotals {
+  expensesByCategory: { categoryId: string; amount: number }[];
+}
+
 /** Saldo total de los proyectos de ahorro (sin fondos para gastos) al final de un mes. */
 export interface SavingsBalancePoint {
   month: string;

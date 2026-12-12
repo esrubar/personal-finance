@@ -25,9 +25,10 @@ import {
   useSaveMonthPlan,
 } from '../hooks/useMonthlyPlan.ts';
 import { useMonthTotals } from '../hooks/useOverview.ts';
-import type { MonthPlanLine } from '../models/monthlyPlan';
+import type { MonthPlanLine, SaveMonthPlan } from '../models/monthlyPlan';
 import { AmountStatistic } from '../components/AmountStatistic';
 import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
+import { monthlyPlanRemainder } from '../utils/monthlyPlanRemainder';
 import { AmountInput } from '../components/AmountInput';
 
 const { Title } = Typography;
@@ -56,10 +57,6 @@ export const MonthlyPlanPage = () => {
   const [year, setYear] = useState<number>(dayjs().year());
   const [planItems, setPlanItems] = useState<PlanItem[]>([]);
   const [planRefreshKey, setPlanRefreshKey] = useState(0);
-  // Importe base del plan escrito a mano, solo para el mes en que se escribió
-  const [salaryOverride, setSalaryOverride] = useState<{ period: string; value: number } | null>(
-    null
-  );
 
   const { categories } = useEnabledCategories();
   const { savingProjects } = useSavingProjects();
@@ -71,17 +68,15 @@ export const MonthlyPlanPage = () => {
     error: planError,
   } = useMonthPlan(month, year, planRefreshKey);
   const { saveMonthPlan, loading: isSaving } = useSaveMonthPlan();
-  const { monthTotals } = useMonthTotals(month, year, planRefreshKey);
+  const {
+    monthTotals,
+    loading: loadingTotals,
+    error: totalsError,
+  } = useMonthTotals(month, year, planRefreshKey);
 
   // Cifras reales del mes, como en Overview
   const { income, expenses, savings, provisions } = monthTotals;
-  // Lo apartado en fondos para gastos sale del sueldo como un gasto más
-  const freeRemainder = income - expenses - provisions - savings;
   const provisionIds = new Set(savingProjects.filter(isProvision).map((p) => p._id));
-
-  // El importe base del plan son los ingresos reales del mes, salvo que se haya cambiado a mano
-  const period = `${month}/${year}`;
-  const salary = salaryOverride?.period === period ? salaryOverride.value : income;
 
   const hasSavedPlan = !loadingPlan && monthPlan.length > 0;
 
@@ -97,18 +92,22 @@ export const MonthlyPlanPage = () => {
     if (!loadingPlan) setPlanItems(toPlanItems(monthPlan));
   }
 
+  const linesOf = (type: PlanItemType) => planItems.filter((item) => item.type === type);
+  const draftPlan: SaveMonthPlan = {
+    budgets: linesOf('expense').map((i) => ({ categoryId: i.targetId, amount: i.amount })),
+    savings: linesOf('saving').map((i) => ({ projectId: i.targetId, amount: i.amount })),
+  };
+  // Se recalcula al editar las líneas, para no repartir más de lo que hay
+  const freeRemainder = monthlyPlanRemainder(monthTotals, monthPlan, draftPlan);
+
   const handleSavePlan = async () => {
     // Un plan vacío solo tiene sentido para borrar el que ya estaba guardado
     if (planItems.length === 0 && !hasSavedPlan) return message.warning('El plan está vacío');
     if (planItems.some((item) => !item.targetId))
       return message.error('Elige la categoría o el proyecto de cada línea');
 
-    const linesOf = (type: PlanItemType) => planItems.filter((item) => item.type === type);
     try {
-      await saveMonthPlan(year, month, {
-        budgets: linesOf('expense').map((i) => ({ categoryId: i.targetId, amount: i.amount })),
-        savings: linesOf('saving').map((i) => ({ projectId: i.targetId, amount: i.amount })),
-      });
+      await saveMonthPlan(year, month, draftPlan);
       message.success(`Plan de ${month}/${year} guardado`);
       setPlanRefreshKey((key) => key + 1);
     } catch (err) {
@@ -144,9 +143,6 @@ export const MonthlyPlanPage = () => {
   };
 
   const removeItem = (key: string) => setPlanItems((prev) => prev.filter((i) => i.key !== key));
-
-  const totalAssigned = planItems.reduce((sum, i) => sum + i.amount, 0);
-  const availableFunds = salary - totalAssigned;
 
   const columns = [
     {
@@ -233,18 +229,9 @@ export const MonthlyPlanPage = () => {
       </Row>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={24} lg={16}>
+        <Col span={24}>
           <Card variant="borderless">
             <Space size="middle" wrap style={{ width: '100%' }}>
-              <Space.Compact>
-                <Space.Addon>A repartir</Space.Addon>
-                <AmountInput
-                  aria-label="A repartir"
-                  value={salary}
-                  onChange={(v) => setSalaryOverride({ period, value: v || 0 })}
-                  style={{ minWidth: 155 }}
-                />
-              </Space.Compact>
               <Space.Compact>
                 <Space.Addon>Mes</Space.Addon>
                 <InputNumber
@@ -266,15 +253,6 @@ export const MonthlyPlanPage = () => {
             </Space>
           </Card>
         </Col>
-        <Col xs={24} lg={8}>
-          <Card variant="borderless">
-            <AmountStatistic
-              title="Queda por repartir"
-              value={availableFunds}
-              styles={{ content: { color: availableFunds < 0 ? '#ff4d4f' : '#52c41a' } }}
-            />
-          </Card>
-        </Col>
       </Row>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
@@ -287,11 +265,19 @@ export const MonthlyPlanPage = () => {
             title: 'Remanente libre',
             value: freeRemainder,
             color: freeRemainder >= 0 ? '#722ed1' : '#f5222d',
+            // Sin el plan y las cifras del mismo mes el resultado sería falso
+            loading: loadingPlan || loadingTotals,
+            unavailable: Boolean(planError || totalsError),
           },
-        ].map(({ title, value, color }) => (
+        ].map(({ title, value, color, ...status }) => (
           <Col key={title} xs={12} md={8} xl={{ flex: '20%' }}>
             <Card variant="borderless">
-              <AmountStatistic title={title} value={value} styles={{ content: { color } }} />
+              <AmountStatistic
+                title={title}
+                value={value}
+                styles={{ content: { color } }}
+                {...status}
+              />
             </Card>
           </Col>
         ))}
