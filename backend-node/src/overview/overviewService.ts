@@ -386,7 +386,8 @@ export const getMonthlyExpenseComparison = async (
   };
 };
 
-async function fetchMonthlyExpenses(
+/** Lo gastado en cada categoría calculable en un periodo, sin lo pagado desde proyectos. */
+export async function fetchMonthlyExpenses(
   userName: string,
   start: Date,
   end: Date,
@@ -432,7 +433,8 @@ async function fetchMonthlyExpenses(
   ]);
 }
 
-async function fetchMonthlyBudgets(
+/** Lo presupuestado en el mes en cada categoría calculable de gasto. */
+export async function fetchMonthlyBudgets(
   userName: string,
   month: number,
   year: number,

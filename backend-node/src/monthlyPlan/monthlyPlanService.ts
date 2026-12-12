@@ -4,11 +4,12 @@ import { assertOwnCategories } from '../category/categoryOwnership';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { BadRequestError } from '../errors/errors';
 import { OverviewParams } from '../overview/overview';
+import { fetchMonthlyBudgets, fetchMonthlyExpenses } from '../overview/overviewService';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { adjustProjectBalance, roundToCents } from '../savingProject/projectBalance';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
-import { getMonthRange } from '../utils/dateUtils';
-import { MonthPlanLineDto } from './monthlyPlanDTO';
+import { currentMonth, getMonthRange, previousMonth } from '../utils/dateUtils';
+import { CategoryHistoryDto, MonthPlanLineDto, PlanHistoryDto } from './monthlyPlanDTO';
 import { SaveMonthPlanInput } from './monthlyPlanSchema';
 
 const PROJECT_NOT_FOUND = 'El proyecto de ahorro no existe';
@@ -252,4 +253,68 @@ export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
 
   const result: MonthPlanLineDto[] = [...formattedBudgets, ...formattedSavings];
   return result;
+};
+
+// Meses que se tienen en cuenta para ajustar la previsión
+const PLAN_HISTORY_MONTHS = 3;
+
+/**
+ * Últimos meses terminados antes del mes del plan, del más antiguo al más reciente. El mes en curso
+ * no cuenta: está a medias y bajaría la media.
+ */
+const finishedMonthsBefore = (month: number, year: number, now: Date) => {
+  const current = currentMonth(now);
+  const isFuture = year * 12 + month > current.year * 12 + current.month;
+  let period = isFuture ? current : { month, year };
+
+  const months: { month: number; year: number }[] = [];
+  for (let i = 0; i < PLAN_HISTORY_MONTHS; i++) {
+    period = previousMonth(period.month, period.year);
+    months.unshift(period);
+  }
+  return months;
+};
+
+/**
+ * Lo previsto y lo gastado por categoría en los 3 últimos meses terminados antes del mes del plan,
+ * con los mismos criterios que el resumen. En la media, un mes sin gasto cuenta como 0 €. Solo
+ * incluye las categorías con presupuesto o gasto en alguno de esos meses.
+ */
+export const getPlanHistory = async (
+  { month, year, userName }: OverviewParams,
+  now: Date = new Date(),
+): Promise<PlanHistoryDto> => {
+  const months = finishedMonthsBefore(month, year, now);
+
+  const monthData = await Promise.all(
+    months.map(async (period) => {
+      const { firstDay, lastDay } = getMonthRange(period.year, period.month);
+      const [budgets, expenses] = await Promise.all([
+        fetchMonthlyBudgets(userName, period.month, period.year),
+        fetchMonthlyExpenses(userName, firstDay, lastDay),
+      ]);
+      return {
+        planned: new Map(budgets.map((b) => [b.categoryId, b.amount])),
+        spent: new Map(expenses.map((e) => [e.categoryId, e.amount])),
+      };
+    }),
+  );
+
+  const categoryIds = new Set(
+    monthData.flatMap(({ planned, spent }) => [...planned.keys(), ...spent.keys()]),
+  );
+  const categories = [...categoryIds].map((categoryId): CategoryHistoryDto => {
+    const categoryMonths = monthData.map(({ planned, spent }) => ({
+      planned: planned.get(categoryId) ?? null,
+      spent: roundToCents(spent.get(categoryId) ?? 0),
+    }));
+    const total = categoryMonths.reduce((sum, m) => sum + m.spent, 0);
+    return {
+      categoryId,
+      average: roundToCents(total / PLAN_HISTORY_MONTHS),
+      months: categoryMonths,
+    };
+  });
+
+  return { months, categories };
 };

@@ -1,5 +1,5 @@
 import axios from '../api/axios';
-import type { MonthPlanLine, SaveMonthPlan } from '../models/monthlyPlan';
+import type { MonthPlanLine, PlanHistory, SaveMonthPlan } from '../models/monthlyPlan';
 
 const API_URL = '/api/monthly-plan';
 
@@ -21,6 +21,19 @@ export const getMonthPlan = async (
   signal?: AbortSignal
 ): Promise<MonthPlanLine[]> => {
   const { data } = await axios.get<MonthPlanLine[]>(API_URL, {
+    params: { month, year },
+    signal,
+  });
+  return data;
+};
+
+/** Lo previsto y lo gastado por categoría en los 3 últimos meses terminados antes del plan. */
+export const getPlanHistory = async (
+  year: number,
+  month: number,
+  signal?: AbortSignal
+): Promise<PlanHistory> => {
+  const { data } = await axios.get<PlanHistory>(`${API_URL}/history`, {
     params: { month, year },
     signal,
   });

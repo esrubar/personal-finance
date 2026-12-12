@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Col,
+  Dropdown,
   InputNumber,
   Row,
   Select,
@@ -14,7 +15,7 @@ import {
   message,
   Popconfirm,
 } from 'antd';
-import { CopyOutlined, SaveOutlined, DeleteOutlined } from '@ant-design/icons';
+import { CopyOutlined, DownOutlined, SaveOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
 import { useEnabledCategories } from '../hooks/useCategories';
@@ -22,6 +23,7 @@ import { useSavingProjects } from '../hooks/useSavingProjects';
 import {
   useFetchPreviousPlanning,
   useMonthPlan,
+  usePlanHistory,
   useSaveMonthPlan,
 } from '../hooks/useMonthlyPlan.ts';
 import { useMonthTotals } from '../hooks/useOverview.ts';
@@ -29,6 +31,11 @@ import type { MonthPlanLine, SaveMonthPlan } from '../models/monthlyPlan';
 import { AmountStatistic } from '../components/AmountStatistic';
 import { isProvision, savingProjectKindLabels } from '../utils/savingProjectKind';
 import { monthlyPlanRemainder } from '../utils/monthlyPlanRemainder';
+import { getMonthNameCapitalized } from '../utils/dateUtils';
+import { formatAmount } from '../utils/numberUtils';
+import { releasableAmount, suggestedAmount, unplannedCategories } from '../utils/planHistory';
+import { AverageCell, LastMonthCell } from '../components/monthlyPlan/PlanHistoryCells';
+import { UnplannedExpenses } from '../components/monthlyPlan/UnplannedExpenses';
 import { AmountInput } from '../components/AmountInput';
 
 const { Title } = Typography;
@@ -74,6 +81,10 @@ export const MonthlyPlanPage = () => {
     error: totalsError,
   } = useMonthTotals(month, year, planRefreshKey);
 
+  const { planHistory, error: historyError } = usePlanHistory(month, year, planRefreshKey);
+  const historyByCategory = new Map(planHistory.categories.map((c) => [c.categoryId, c]));
+  const lastHistoryMonth = planHistory.months[planHistory.months.length - 1];
+
   // Cifras reales del mes, como en Overview
   const { income, expenses, savings, provisions } = monthTotals;
   const provisionIds = new Set(savingProjects.filter(isProvision).map((p) => p._id));
@@ -100,6 +111,16 @@ export const MonthlyPlanPage = () => {
   // Se recalcula al editar las líneas, para no repartir más de lo que hay
   const freeRemainder = monthlyPlanRemainder(monthTotals, monthPlan, draftPlan);
 
+  const releasable = releasableAmount(draftPlan.budgets, historyByCategory);
+  // Solo las categorías activas: las demás no se pueden elegir en una línea
+  const categoryNames = new Map(categories.map((c) => [c._id, c.name]));
+  const unplanned = loadingPlan
+    ? []
+    : unplannedCategories(draftPlan.budgets, planHistory.categories).flatMap((c) => {
+        const name = categoryNames.get(c.categoryId);
+        return name === undefined ? [] : [{ ...c, name }];
+      });
+
   const handleSavePlan = async () => {
     // Un plan vacío solo tiene sentido para borrar el que ya estaba guardado
     if (planItems.length === 0 && !hasSavedPlan) return message.warning('El plan está vacío');
@@ -115,7 +136,8 @@ export const MonthlyPlanPage = () => {
     }
   };
 
-  const getLastMonthPlanning = async () => {
+  /** Copia el mes anterior; con `useAverage`, los gastos con histórico llevan su media real. */
+  const getLastMonthPlanning = async (useAverage: boolean) => {
     // Se pide al pulsar el botón: casi nunca se usa y no hace falta al cargar la página
     let previousPlanning: MonthPlanLine[];
     try {
@@ -130,12 +152,24 @@ export const MonthlyPlanPage = () => {
       return;
     }
 
-    setPlanItems(toPlanItems(previousPlanning));
-    message.info('Mes anterior cargado. Ajusta el mes y el año si hace falta.');
+    const items = toPlanItems(previousPlanning);
+    setPlanItems(
+      useAverage
+        ? items.map((item) => {
+            const history = historyByCategory.get(item.targetId);
+            return history ? { ...item, amount: suggestedAmount(history) } : item;
+          })
+        : items
+    );
+    message.info(
+      useAverage
+        ? 'Mes anterior cargado con la media real de cada gasto. Revisa los importes.'
+        : 'Mes anterior cargado. Ajusta el mes y el año si hace falta.'
+    );
   };
 
-  const addItem = (type: PlanItemType) => {
-    setPlanItems([...planItems, { key: crypto.randomUUID(), type, targetId: '', amount: 0 }]);
+  const addItem = (type: PlanItemType, targetId = '', amount = 0) => {
+    setPlanItems((prev) => [...prev, { key: crypto.randomUUID(), type, targetId, amount }]);
   };
 
   const updateItem = <K extends keyof PlanItem>(key: string, field: K, value: PlanItem[K]) => {
@@ -196,6 +230,33 @@ export const MonthlyPlanPage = () => {
       ),
     },
     {
+      title: lastHistoryMonth
+        ? `${getMonthNameCapitalized(lastHistoryMonth.month)} (plan → real)`
+        : 'Último mes (plan → real)',
+      key: 'lastMonth',
+      width: 220,
+      render: (_: unknown, record: PlanItem) => (
+        <LastMonthCell
+          category={historyByCategory.get(record.targetId)}
+          months={planHistory.months}
+        />
+      ),
+    },
+    {
+      title: 'Media 3 meses',
+      key: 'average',
+      width: 210,
+      render: (_: unknown, record: PlanItem) => (
+        <AverageCell
+          category={historyByCategory.get(record.targetId)}
+          amount={record.amount}
+          onUse={(amount) => updateItem(record.key, 'amount', amount)}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      width: 60,
       render: (_: unknown, record: PlanItem) => (
         <Button
           danger
@@ -216,15 +277,24 @@ export const MonthlyPlanPage = () => {
           </Title>
         </Col>
         <Col xs={24} lg={8} style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button
-            icon={<CopyOutlined />}
-            size="large"
-            onClick={getLastMonthPlanning}
-            loading={loadingPrevious}
-            block
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'planned', label: 'Con lo previsto' },
+                {
+                  key: 'average',
+                  label: 'Con la media real de 3 meses',
+                  disabled: planHistory.categories.length === 0,
+                },
+              ],
+              onClick: ({ key }) => getLastMonthPlanning(key === 'average'),
+            }}
           >
-            Copiar el mes anterior
-          </Button>
+            <Button icon={<CopyOutlined />} size="large" loading={loadingPrevious} block>
+              Copiar el mes anterior <DownOutlined />
+            </Button>
+          </Dropdown>
         </Col>
       </Row>
 
@@ -300,6 +370,27 @@ export const MonthlyPlanPage = () => {
         />
       )}
 
+      {historyError && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="No se ha podido cargar lo gastado los últimos meses. Puedes editar el plan igualmente."
+        />
+      )}
+      {releasable > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`Puedes liberar ${formatAmount(releasable)} ajustando a la media las categorías en las que siempre gastas menos de lo previsto (en azul).`}
+        />
+      )}
+      <UnplannedExpenses
+        categories={unplanned}
+        onAdd={(categoryId, amount) => addItem('expense', categoryId, amount)}
+      />
+
       <Card variant="borderless">
         <Space size="middle" wrap style={{ marginBottom: 20 }}>
           <Button type="primary" danger onClick={() => addItem('expense')}>
@@ -320,6 +411,7 @@ export const MonthlyPlanPage = () => {
           pagination={false}
           rowKey="key"
           loading={loadingPlan}
+          scroll={{ x: 1050 }}
         />
 
         <div style={{ marginTop: 24, textAlign: 'right' }}>

@@ -7,10 +7,11 @@ import { useSavingProjects } from '../hooks/useSavingProjects';
 import {
   useFetchPreviousPlanning,
   useMonthPlan,
+  usePlanHistory,
   useSaveMonthPlan,
 } from '../hooks/useMonthlyPlan.ts';
 import { useMonthTotals } from '../hooks/useOverview.ts';
-import type { MonthPlanLine } from '../models/monthlyPlan';
+import type { MonthPlanLine, PlanHistory } from '../models/monthlyPlan';
 import type { MonthStats } from '../models/overview';
 
 vi.mock('../hooks/useCategories');
@@ -38,6 +39,46 @@ const TOTALS: MonthStats = {
   expensesByCategory: [{ categoryId: 'c1', amount: 200 }],
 };
 
+const NO_HISTORY: PlanHistory = { months: [], categories: [] };
+const HISTORY: PlanHistory = {
+  months: [
+    { month: 9, year: 2026 },
+    { month: 10, year: 2026 },
+    { month: 11, year: 2026 },
+  ],
+  categories: [
+    {
+      categoryId: 'c1',
+      average: 57.3,
+      months: [
+        { planned: 250, spent: 51.9 },
+        { planned: 250, spent: 60 },
+        { planned: 250, spent: 60 },
+      ],
+    },
+    // Con gasto y sin línea en el plan
+    {
+      categoryId: 'c2',
+      average: 20,
+      months: [
+        { planned: null, spent: 0 },
+        { planned: null, spent: 0 },
+        { planned: null, spent: 60 },
+      ],
+    },
+    // Categoría desactivada: no se puede añadir
+    {
+      categoryId: 'desactivada',
+      average: 90,
+      months: [
+        { planned: null, spent: 90 },
+        { planned: null, spent: 90 },
+        { planned: null, spent: 90 },
+      ],
+    },
+  ],
+};
+
 /** Texto de la cifra de una tarjeta `Statistic`, buscada por su título. */
 const statistic = (title: string) =>
   screen
@@ -58,10 +99,16 @@ const confirmSave = async () => {
   fireEvent.click(await screen.findByText('OK'));
 };
 
+/** Copia el mes anterior con la opción indicada del desplegable. */
+const copyPrevious = async (option = 'Con lo previsto') => {
+  fireEvent.click(screen.getByText('Copiar el mes anterior'));
+  fireEvent.click(await screen.findByText(option));
+};
+
 /** Copia el plan del mes anterior y lo guarda. */
 const copyAndSave = async () => {
   render(<MonthlyPlanPage />);
-  fireEvent.click(screen.getByText('Copiar el mes anterior'));
+  await copyPrevious();
   await screen.findByDisplayValue('300,00');
   await confirmSave();
 };
@@ -83,7 +130,10 @@ describe('MonthlyPlanPage', () => {
     saveMonthPlan.mockReset().mockResolvedValue([]);
 
     vi.mocked(useEnabledCategories).mockReturnValue({
-      categories: [{ _id: 'c1', name: 'Comida', type: 'expense', isEnabled: true }],
+      categories: [
+        { _id: 'c1', name: 'Comida', type: 'expense', isEnabled: true },
+        { _id: 'c2', name: 'Farmacia', type: 'expense', isEnabled: true },
+      ],
       ...idle,
     } as unknown as ReturnType<typeof useEnabledCategories>);
     vi.mocked(useSavingProjects).mockReturnValue({
@@ -97,6 +147,7 @@ describe('MonthlyPlanPage', () => {
     ]);
     vi.mocked(useFetchPreviousPlanning).mockReturnValue({ fetchPreviousPlanning, ...idle });
     mockMonthPlans({});
+    vi.mocked(usePlanHistory).mockReturnValue({ planHistory: NO_HISTORY, ...idle });
     vi.mocked(useMonthTotals).mockReturnValue({ monthTotals: TOTALS, ...idle });
   });
 
@@ -130,7 +181,7 @@ describe('MonthlyPlanPage', () => {
   it('al copiar el mes anterior lo pide, carga sus líneas y lo avisa', async () => {
     render(<MonthlyPlanPage />);
 
-    fireEvent.click(screen.getByText('Copiar el mes anterior'));
+    await copyPrevious();
 
     expect(await screen.findByDisplayValue('300,00')).toBeInTheDocument();
     expect(fetchPreviousPlanning).toHaveBeenCalledTimes(1);
@@ -146,7 +197,7 @@ describe('MonthlyPlanPage', () => {
     fetchPreviousPlanning.mockResolvedValue([]);
     render(<MonthlyPlanPage />);
 
-    fireEvent.click(screen.getByText('Copiar el mes anterior'));
+    await copyPrevious();
 
     await waitFor(() =>
       expect(warning).toHaveBeenCalledWith('No hay planificación del mes anterior')
@@ -159,7 +210,7 @@ describe('MonthlyPlanPage', () => {
     fetchPreviousPlanning.mockRejectedValue(new Error('Network Error'));
     render(<MonthlyPlanPage />);
 
-    fireEvent.click(screen.getByText('Copiar el mes anterior'));
+    await copyPrevious();
 
     await waitFor(() =>
       expect(error).toHaveBeenCalledWith('No se ha podido cargar el plan del mes anterior')
@@ -305,5 +356,84 @@ describe('MonthlyPlanPage', () => {
     );
     expect(tags).toEqual(['AHORRO', 'FONDO PARA GASTOS']);
     expect(screen.getByText('Fijos piso (Fondo para gastos)')).toBeInTheDocument();
+  });
+
+  describe('con histórico', () => {
+    beforeEach(() => {
+      vi.mocked(usePlanHistory).mockReturnValue({ planHistory: HISTORY, ...idle });
+    });
+
+    const rowTexts = () =>
+      [...document.querySelectorAll('tr.ant-table-row')].map((row) =>
+        row.textContent?.replace(/\u00a0/g, ' ')
+      );
+
+    it('muestra el último mes y la media en los gastos, y un guion en el ahorro', () => {
+      mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+      render(<MonthlyPlanPage />);
+
+      expect(screen.getAllByText('Noviembre (plan → real)')[0]).toBeInTheDocument();
+      const [expense, saving] = rowTexts();
+      expect(expense).toContain('250,00 € → 60,00 €');
+      expect(expense).toContain('57,30 €');
+      expect(saving).toContain('——');
+    });
+
+    it('"Usar" pone la media redondeada hacia arriba, sin guardar, y quita lo liberable', () => {
+      mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+      render(<MonthlyPlanPage />);
+      expect(screen.getByText(/Puedes liberar 192,00/)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText(/^Usar 58/));
+
+      expect(screen.getByDisplayValue('58,00')).toBeInTheDocument();
+      expect(screen.queryByText(/^Usar/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Puedes liberar/)).not.toBeInTheDocument();
+      expect(saveMonthPlan).not.toHaveBeenCalled();
+    });
+
+    it('al copiar con la media cambia los gastos y deja igual el ahorro', async () => {
+      render(<MonthlyPlanPage />);
+
+      await copyPrevious('Con la media real de 3 meses');
+
+      expect(await screen.findByDisplayValue('58,00')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('100,00')).toBeInTheDocument();
+      expect(screen.queryByDisplayValue('300,00')).not.toBeInTheDocument();
+    });
+
+    it('al copiar con la media, un gasto sin histórico conserva lo previsto', async () => {
+      fetchPreviousPlanning.mockResolvedValue([{ categoryId: 'otra', amount: 75 }]);
+      render(<MonthlyPlanPage />);
+
+      await copyPrevious('Con la media real de 3 meses');
+
+      expect(await screen.findByDisplayValue('75,00')).toBeInTheDocument();
+    });
+
+    it('lista los gastos sin planificar de categorías activas y los añade con su media', () => {
+      mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+      render(<MonthlyPlanPage />);
+      expect(screen.getAllByText(/\/mes$/)).toHaveLength(1);
+
+      fireEvent.click(screen.getByText(/^Farmacia · 20,00/));
+
+      expect(screen.getByDisplayValue('20,00')).toBeInTheDocument();
+      expect(screen.queryByText('Gastos sin planificar')).not.toBeInTheDocument();
+    });
+  });
+
+  it('si no se puede cargar el histórico avisa y el plan se puede editar', () => {
+    mockMonthPlans({ [currentMonth]: SAVED_PLAN });
+    vi.mocked(usePlanHistory).mockReturnValue({
+      planHistory: NO_HISTORY,
+      loading: false,
+      error: new Error('Network Error'),
+    });
+
+    render(<MonthlyPlanPage />);
+
+    expect(screen.getByText(/No se ha podido cargar lo gastado/)).toBeInTheDocument();
+    expect(screen.getByDisplayValue('250,00')).toBeInTheDocument();
   });
 });

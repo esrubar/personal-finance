@@ -14,3 +14,18 @@ export interface SaveMonthPlan {
   budgets: { categoryId: string; amount: number }[];
   savings: { projectId: string; amount: number }[];
 }
+
+/** Lo previsto y lo gastado en una categoría en los meses de `PlanHistory.months`. */
+export interface CategoryHistory {
+  categoryId: string;
+  /** Media de lo gastado; un mes sin gasto cuenta como 0. */
+  average: number;
+  /** En el mismo orden que `PlanHistory.months`. `planned` es `null` si no había presupuesto. */
+  months: { planned: number | null; spent: number }[];
+}
+
+/** Histórico de los 3 últimos meses terminados, del más antiguo al más reciente. */
+export interface PlanHistory {
+  months: { month: number; year: number }[];
+  categories: CategoryHistory[];
+}

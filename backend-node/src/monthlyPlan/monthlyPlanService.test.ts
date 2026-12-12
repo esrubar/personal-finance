@@ -1,11 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import mongoose, { Types } from 'mongoose';
-import { getLastMonthPlan, getMonthPlan, monthPlanNote, saveMonthPlan } from './monthlyPlanService';
+import {
+  getLastMonthPlan,
+  getMonthPlan,
+  getPlanHistory,
+  monthPlanNote,
+  saveMonthPlan,
+} from './monthlyPlanService';
 import { createAuditable } from '../auditable/auditableService';
+import { CategoryModel } from '../category/categoryModel';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
-import { day, OTHER_USER, USER, createCategory, createSavingProject } from '../../test/helpers';
+import {
+  day,
+  OTHER_USER,
+  USER,
+  createCategory,
+  createExpenseDoc,
+  createSavingProject,
+} from '../../test/helpers';
 
 /**
  * Hace que el primer commit falle con un TransientTransactionError real: aborta la transacción en
@@ -300,5 +314,114 @@ describe('getMonthPlan', () => {
       { _id: expect.any(String), categoryId, amount: 300 },
       { _id: expect.any(String), projectId: projectId.toString(), amount: 100 },
     ]);
+  });
+});
+
+describe('getPlanHistory', () => {
+  const NOW = day('2026-12-12');
+  const JANUARY = { userName: USER, month: 1, year: 2027 };
+
+  const createExpenseCategory = async (data: object = {}) =>
+    (
+      await CategoryModel.create({
+        name: 'Compra',
+        type: 'expense',
+        isCalculable: true,
+        auditable: createAuditable(USER),
+        ...data,
+      })
+    )._id;
+
+  const spend = (category: Types.ObjectId, date: string, amount: number, data: object = {}) =>
+    createExpenseDoc({ category, transactionDate: day(date), amount, ...data });
+
+  const budget = (categoryId: Types.ObjectId, year: number, month: number, budgetAmount: number) =>
+    CategoryBudgetModel.create({
+      categoryId: categoryId.toString(),
+      year,
+      month,
+      budgetAmount,
+      auditable: createAuditable(USER),
+    });
+
+  it.each([
+    { name: 'un plan pasado usa los 3 anteriores', month: 2, year: 2026, months: [11, 12, 1] },
+    { name: 'el del mes en curso, también', month: 12, year: 2026, months: [9, 10, 11] },
+    { name: 'uno futuro no usa el mes en curso', month: 1, year: 2027, months: [9, 10, 11] },
+    { name: 'ni meses aún sin empezar', month: 6, year: 2027, months: [9, 10, 11] },
+  ])('$name', async ({ month, year, months }) => {
+    const history = await getPlanHistory({ userName: USER, month, year }, NOW);
+
+    expect(history.months.map((m) => m.month)).toEqual(months);
+    expect(history.categories).toEqual([]);
+  });
+
+  it('en el cambio de año cada mes lleva su año', async () => {
+    const { months } = await getPlanHistory({ userName: USER, month: 2, year: 2026 }, NOW);
+
+    expect(months).toEqual([
+      { month: 11, year: 2025 },
+      { month: 12, year: 2025 },
+      { month: 1, year: 2026 },
+    ]);
+  });
+
+  it('devuelve lo previsto y lo gastado de cada mes y la media, con los meses vacíos a 0', async () => {
+    const category = await createExpenseCategory();
+    await budget(category, 2026, 10, 30);
+    await budget(category, 2026, 11, 30);
+    await spend(category, '2026-10-31', 60);
+    await spend(category, '2026-11-01', 25);
+    await spend(category, '2026-11-30', 15.01);
+    // Fuera de los 3 meses
+    await spend(category, '2026-08-31', 999);
+    await spend(category, '2026-12-01', 999);
+
+    expect((await getPlanHistory(JANUARY, NOW)).categories).toEqual([
+      {
+        categoryId: category.toString(),
+        average: 33.34,
+        months: [
+          { planned: null, spent: 0 },
+          { planned: 30, spent: 60 },
+          { planned: 30, spent: 40.01 },
+        ],
+      },
+    ]);
+  });
+
+  it('suma lo realmente gastado (realAmount), no el importe del cargo', async () => {
+    const category = await createExpenseCategory();
+    await spend(category, '2026-11-10', 90, { realAmount: 30 });
+
+    const [history] = (await getPlanHistory(JANUARY, NOW)).categories;
+
+    expect(history.average).toBe(10);
+  });
+
+  it('incluye una categoría con presupuesto y sin gasto, y otra con gasto y sin presupuesto', async () => {
+    const planned = await createExpenseCategory({ name: 'Ocio' });
+    const unplanned = await createExpenseCategory({ name: 'Farmacia' });
+    await budget(planned, 2026, 11, 100);
+    await spend(unplanned, '2026-11-10', 30);
+
+    const { categories } = await getPlanHistory(JANUARY, NOW);
+
+    expect(categories.map(({ categoryId, average }) => [categoryId, average])).toEqual([
+      [planned.toString(), 0],
+      [unplanned.toString(), 10],
+    ]);
+  });
+
+  it('no cuenta gastos de proyectos, categorías no calculables ni datos de otro usuario', async () => {
+    const category = await createExpenseCategory();
+    const notCalculable = await createExpenseCategory({ name: 'Traspasos', isCalculable: false });
+    const project = await createSavingProject();
+    await spend(category, '2026-11-10', 500, { projectId: project._id });
+    await spend(category, '2026-11-10', 500, { userName: OTHER_USER });
+    await spend(notCalculable, '2026-11-10', 500);
+    await budget(notCalculable, 2026, 11, 500);
+
+    expect((await getPlanHistory(JANUARY, NOW)).categories).toEqual([]);
   });
 });

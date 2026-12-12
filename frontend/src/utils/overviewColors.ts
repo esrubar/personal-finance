@@ -21,6 +21,14 @@ export const BUDGET_COLORS = {
   noBudget: '#bfbfbf',
 } as const;
 
+// Desviación de lo gastado frente al plan (ver `planDeviation`); `within` usa el color del texto
+export const PLAN_DEVIATION_COLORS = {
+  over: '#f5222d',
+  warning: '#d46b08',
+  below: '#1677ff',
+  within: undefined,
+} as const;
+
 // Variación frente al mes anterior: buena, mala o sin cambio
 export const CHANGE_COLORS = {
   good: '#52c41a',

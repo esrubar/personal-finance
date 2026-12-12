@@ -34,6 +34,22 @@ describe('/api/monthly-plan?month=&year=', () => {
     expect((await SavingProjectModel.findById(project._id).lean())?.amount).toBe(1130);
   });
 
+  it('GET /history devuelve los meses y las categorías del histórico', async () => {
+    const res = await request(app)
+      .get('/api/monthly-plan/history?month=3&year=2026')
+      .set('Cookie', authCookie());
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      months: [
+        { month: 12, year: 2025 },
+        { month: 1, year: 2026 },
+        { month: 2, year: 2026 },
+      ],
+      categories: [],
+    });
+  });
+
   it('PUT acepta un plan sin budgets ni savings y redondea los importes a céntimos', async () => {
     const categoryId = (await createCategory())._id.toString();
 
@@ -89,6 +105,7 @@ describe('/api/monthly-plan?month=&year=', () => {
   it.each([
     ['get', '/api/monthly-plan?month=13&year=2026', 'El mes debe estar entre 1 y 12'],
     ['get', '/api/monthly-plan/previous?month=0&year=2026', 'El mes debe estar entre 1 y 12'],
+    ['get', '/api/monthly-plan/history?month=13&year=2026', 'El mes debe estar entre 1 y 12'],
     ['put', '/api/monthly-plan?month=1.5&year=2026', 'El mes debe estar entre 1 y 12'],
     ['get', '/api/monthly-plan?month=12&year=abc', 'El año no es válido'],
     ['get', '/api/monthly-plan', 'El mes debe estar entre 1 y 12. El año no es válido'],
@@ -103,6 +120,7 @@ describe('/api/monthly-plan?month=&year=', () => {
     ['GET', URL],
     ['PUT', URL],
     ['GET', '/api/monthly-plan/previous?month=12&year=2026'],
+    ['GET', '/api/monthly-plan/history?month=12&year=2026'],
   ])('%s %s pide sesión', async (method, url) => {
     const res = await request(app)[method === 'GET' ? 'get' : 'put'](url);
 
