@@ -16,5 +16,9 @@ const SavingEntrySchema = new mongoose.Schema({
   },
 });
 
+// Aportaciones de un usuario por fecha (totales del mes) y por nota (plan del mes)
+SavingEntrySchema.index({ 'auditable.createdBy': 1, date: -1 });
+SavingEntrySchema.index({ 'auditable.createdBy': 1, note: 1 });
+
 export const SavingEntryModel: Model<SavingEntry> =
   mongoose.models.SavingEntry ?? mongoose.model<SavingEntry>('SavingEntry', SavingEntrySchema);

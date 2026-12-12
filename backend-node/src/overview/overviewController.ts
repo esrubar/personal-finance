@@ -8,6 +8,7 @@ import {
   getTotalMonthlyBudget,
   getAnualIncomesAndExpenses,
   getMonthlyExpenseComparison,
+  getMonthTotals,
   getPreviousMonthTotals,
   getSavingsBalanceHistory,
 } from './overviewService';
@@ -15,15 +16,21 @@ import { Request, Response } from 'express';
 import { getUserName } from '../middlewares/authMiddleware';
 import { PeriodQuery } from '../validation/common';
 
-export const getStats = async (
-  req: Request<object, unknown, unknown, Record<keyof PeriodQuery, string>>,
-  res: Response,
-) => {
-  const overviewParams = {
-    month: Number(req.query.month),
-    year: Number(req.query.year),
-    userName: getUserName(req),
-  };
+type PeriodRequest = Request<object, unknown, unknown, Record<keyof PeriodQuery, string>>;
+
+const periodParams = (req: PeriodRequest) => ({
+  month: Number(req.query.month),
+  year: Number(req.query.year),
+  userName: getUserName(req),
+});
+
+/** Solo los totales del mes (ingresos, gastos y aportaciones), sin evolución ni comparativas. */
+export const getMonthTotalsHandler = async (req: PeriodRequest, res: Response) => {
+  res.json(await getMonthTotals(periodParams(req)));
+};
+
+export const getStats = async (req: PeriodRequest, res: Response) => {
+  const overviewParams = periodParams(req);
 
   const [
     incomes,

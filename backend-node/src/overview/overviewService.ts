@@ -27,6 +27,24 @@ import {
   SpentFromSavingsLine,
 } from './overview';
 
+/**
+ * Tras agrupar por categoría (`_id` = id de la categoría), descarta los grupos cuya categoría no es
+ * calculable, no es del tipo indicado o ya no existe. Así el `$lookup` se hace una vez por
+ * categoría y no una por movimiento.
+ */
+const calculableCategoryStages = (type: CategoryType): PipelineStage[] => [
+  {
+    $lookup: {
+      from: 'categories',
+      localField: '_id',
+      foreignField: '_id',
+      pipeline: [{ $match: { isCalculable: true, type } }, { $project: { _id: 1 } }],
+      as: 'cat',
+    },
+  },
+  { $match: { cat: { $ne: [] } } },
+];
+
 export const getTotalMonthlyIncome = async (overviewParams: OverviewParams): Promise<number> => {
   const { firstDay, lastDay } = getMonthRange(overviewParams.year, overviewParams.month);
 
@@ -37,27 +55,10 @@ export const getTotalMonthlyIncome = async (overviewParams: OverviewParams): Pro
         transactionDate: { $gte: firstDay, $lte: lastDay },
       },
     },
-    {
-      $lookup: {
-        from: 'categories',
-        localField: 'category',
-        foreignField: '_id',
-        as: 'categoryDetails',
-      },
-    },
-    { $unwind: '$categoryDetails' },
-    {
-      $match: {
-        'categoryDetails.isCalculable': true,
-        'categoryDetails.type': CategoryType.INCOME,
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        totalAmount: { $sum: '$amount' },
-      },
-    },
+    // Se suma primero por categoría y luego se busca cada categoría una sola vez
+    { $group: { _id: '$category', totalAmount: { $sum: '$amount' } } },
+    ...calculableCategoryStages(CategoryType.INCOME),
+    { $group: { _id: null, totalAmount: { $sum: '$totalAmount' } } },
   ]);
 
   return result.length > 0 ? result[0].totalAmount : 0;
@@ -74,27 +75,9 @@ export const getTotalMonthlyExpense = async (overviewParams: OverviewParams): Pr
         ...excludeProjectExpenses(),
       },
     },
-    {
-      $lookup: {
-        from: 'categories',
-        localField: 'category',
-        foreignField: '_id',
-        as: 'categoryDetails',
-      },
-    },
-    { $unwind: '$categoryDetails' },
-    {
-      $match: {
-        'categoryDetails.isCalculable': true,
-        'categoryDetails.type': CategoryType.EXPENSE,
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        totalAmount: { $sum: '$realAmount' },
-      },
-    },
+    { $group: { _id: '$category', totalAmount: { $sum: '$realAmount' } } },
+    ...calculableCategoryStages(CategoryType.EXPENSE),
+    { $group: { _id: null, totalAmount: { $sum: '$totalAmount' } } },
   ]);
 
   return result.length > 0 ? result[0].totalAmount : 0;
@@ -517,14 +500,21 @@ const mergeCategoryData = (
 export const getPreviousMonthTotals = async (
   overviewParams: OverviewParams,
 ): Promise<MonthTotals> => {
-  const params = {
+  return getMonthTotals({
     ...overviewParams,
     ...previousMonth(overviewParams.month, overviewParams.year),
-  };
+  });
+};
+
+/**
+ * Ingresos, gastos y aportaciones del mes, con los mismos criterios que las tarjetas del resumen.
+ * Solo consulta ese mes: es lo que necesita el plan mensual.
+ */
+export const getMonthTotals = async (overviewParams: OverviewParams): Promise<MonthTotals> => {
   const [income, expenses, contributions] = await Promise.all([
-    getTotalMonthlyIncome(params),
-    getTotalMonthlyExpense(params),
-    getMonthlyContributions(params),
+    getTotalMonthlyIncome(overviewParams),
+    getTotalMonthlyExpense(overviewParams),
+    getMonthlyContributions(overviewParams),
   ]);
   return { income, expenses, ...contributions };
 };

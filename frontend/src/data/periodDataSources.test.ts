@@ -1,5 +1,5 @@
 import axios from '../api/axios';
-import { getStats } from './overviewDataSource';
+import { getMonthTotals, getStats } from './overviewDataSource';
 import { getMonthPlan, getPreviousPlanning, saveMonthPlan } from './monthlyPlanDataSource';
 
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(), put: vi.fn() } }));
@@ -16,6 +16,14 @@ describe('rutas con mes y año en la query', () => {
     await getStats(2026, 5);
 
     expect(axios.get).toHaveBeenCalledWith('/api/overview', { params });
+  });
+
+  it('getMonthTotals pide /api/overview/stats', async () => {
+    const signal = new AbortController().signal;
+
+    await getMonthTotals(2026, 5, signal);
+
+    expect(axios.get).toHaveBeenCalledWith('/api/overview/stats', { params, signal });
   });
 
   it('getMonthPlan pide /api/monthly-plan', async () => {
