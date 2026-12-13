@@ -1,6 +1,7 @@
-import { Table, Typography, Card, Row, Col, Button, Progress, Space, Tag } from 'antd';
+import { Typography, Card, Row, Col, Button, Progress, Space, Tag } from 'antd';
 import { ArrowLeftOutlined, CheckCircleOutlined, CalculatorOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { useSavingProjectDetails } from '../hooks/useSavingProjects.ts';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
@@ -111,11 +112,11 @@ export const SavingEntryPage = () => {
                 )}
               </Space>
               {hasMismatch ? (
-                <Tag color="warning" icon={<CalculatorOutlined />}>
+                <Tag color="warning" icon={<CalculatorOutlined />} style={styles.balanceTag}>
                   Los movimientos suman {formatAmount(calculatedTotal)} (no coincide con el saldo)
                 </Tag>
               ) : (
-                <Tag color="success" icon={<CheckCircleOutlined />}>
+                <Tag color="success" icon={<CheckCircleOutlined />} style={styles.balanceTag}>
                   El saldo coincide con los movimientos ({formatAmount(calculatedTotal)})
                 </Tag>
               )}
@@ -160,9 +161,14 @@ export const SavingEntryPage = () => {
       </Title>
 
       <Card variant="borderless" style={styles.tableCard}>
-        <Table
+        <ResponsiveTable
           dataSource={project.savingEntries}
           columns={columns}
+          mobile={{
+            title: 'note',
+            value: 'amount',
+            meta: ['date', { key: 'category', when: (entry) => !!entry.category }],
+          }}
           rowKey="_id"
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
           bordered={false}
@@ -233,6 +239,10 @@ const styles = {
     fontWeight: 600,
     fontSize: '11px',
     borderRadius: '4px',
+  },
+  // El texto es largo: en el móvil tiene que poder partirse en dos líneas
+  balanceTag: {
+    whiteSpace: 'normal' as const,
   },
   noteText: {
     margin: 0,

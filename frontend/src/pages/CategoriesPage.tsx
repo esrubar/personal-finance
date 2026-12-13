@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Table,
   Tag,
   Typography,
   Space,
@@ -23,6 +22,7 @@ import {
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { useCategories } from '../hooks/useCategories';
 import { useDeleteCategory } from '../hooks/useCategoryMutations';
 import { categoriesForType } from '../models/category';
@@ -290,9 +290,14 @@ export const CategoriesPage: React.FC = () => {
 
       {/* Main Content Table Wrapper */}
       <Card variant="borderless" style={styles.tableCard}>
-        <Table
+        <ResponsiveTable
           dataSource={filteredCategories}
           columns={columns}
+          mobile={{
+            title: 'name',
+            meta: ['type', { key: 'isCalculable', withLabel: true }],
+            actions: 'actions',
+          }}
           rowKey="_id"
           loading={loading}
           pagination={toAntdPagination(

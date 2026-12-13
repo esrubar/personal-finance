@@ -49,8 +49,10 @@ svg {
   overflow-x: auto;
 }
 
-.ant-table {
-  min-width: 700px;
+@media (min-width: 768px) {
+  .ant-table {
+    min-width: 700px;
+  }
 }
 
 .ant-drawer-content-wrapper {
@@ -58,8 +60,38 @@ svg {
 }
 
 @media (max-width: 767px) {
-  .ant-table {
-    min-width: 620px;
+  /* Los márgenes del marco, la página y la tarjeta se suman: en el móvil dejaban media pantalla.
+     `!important` porque los de escritorio son estilos en línea. */
+  .page-frame {
+    margin: 0 !important;
+  }
+
+  .page-content {
+    padding: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .page-content > div {
+    padding: 16px 12px !important;
+  }
+
+  .ant-card > .ant-card-body:has(.ant-table-wrapper) {
+    padding: 12px;
+  }
+
+  /* Tablas en fichas (`ResponsiveTable`) */
+  .mobile-cards .ant-table-tbody > tr > td.ant-table-cell {
+    padding: 12px 4px;
+  }
+
+  /* Las fichas son altas: la casilla va junto al título, no centrada */
+  .mobile-cards .ant-table-tbody > tr > td.ant-table-selection-column {
+    vertical-align: top;
+  }
+
+  .mobile-card-actions .ant-btn {
+    min-width: 40px;
+    min-height: 40px;
   }
 
   .ant-modal {

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Button, DatePicker, Divider, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, DatePicker, Divider, Select, Space, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
+import { ResponsiveTable } from './ResponsiveTable';
 import type { BankTransaction, DuplicateMatch } from '../models/bankTransaction';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Category } from '../models/category';
@@ -301,8 +302,19 @@ export const TransactionTable: React.FC<Props> = ({
 
   return (
     <>
-      <Table
+      <ResponsiveTable
         rowKey="tempId"
+        mobile={{
+          title: 'description',
+          value: 'actions',
+          fields: [
+            { key: 'amount', hideLabel: true },
+            { key: 'categoryId', hideLabel: true },
+            { key: 'projectId', hideLabel: true, when: ({ type }) => type !== 'income' },
+            { key: 'linkedExpenseId', hideLabel: true, when: ({ type }) => type !== 'expense' },
+          ],
+          selectionTitle: 'Marcar todos',
+        }}
         rowSelection={{
           selectedRowKeys: transactions.filter((t) => !t.skipped).map((t) => t.tempId),
           onChange: (keys) => onSelectionChange(keys.map(String)),

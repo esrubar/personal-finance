@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Modal, Input, Button, Table, DatePicker } from 'antd';
+import { Modal, Input, Button, DatePicker } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { ResponsiveTable } from './ResponsiveTable';
 import type { Expense } from '../models/expense.ts';
 import { useExpensesByDescription } from '../hooks/useExpenses.ts';
 import { formatAmount } from '../utils/numberUtils';
@@ -65,9 +66,10 @@ export const ListModal = ({ onSelectExpense, isModalOpen, handleCloseModal }: Us
       {expenses === null ? (
         <></>
       ) : (
-        <Table
+        <ResponsiveTable
           rowKey="_id"
           columns={columns}
+          mobile={{ title: 'description', value: 'amount', meta: ['transactionDate'] }}
           dataSource={expenses}
           loading={loading}
           onRow={(record) => ({

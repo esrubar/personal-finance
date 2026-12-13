@@ -9,7 +9,6 @@ import {
   Popconfirm,
   Row,
   Space,
-  Table,
   Tag as AntTag,
   Tooltip,
   Typography,
@@ -17,6 +16,7 @@ import {
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from 'react-router-dom';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { FilterBar, SearchFilter, SegmentedFilter } from '../components/filters';
 import { TagForm } from '../components/forms/TagForm';
 import { useDeleteTag } from '../hooks/useTagMutations';
@@ -201,12 +201,15 @@ export const TagsPage: React.FC = () => {
       </FilterBar>
 
       <Card variant="borderless" style={styles.tableCard}>
-        <Table<Tag>
+        <ResponsiveTable<Tag>
           dataSource={filteredTags}
           columns={columns}
+          mobile={{
+            title: 'name',
+            meta: ['isEnabled'],
+            actions: 'actions',
+          }}
           rowKey="_id"
-          // En el móvil la tabla se desplaza en horizontal para llegar a las acciones
-          scroll={{ x: 'max-content' }}
           loading={loading}
           pagination={toAntdPagination({ total: filteredTags.length }, page, limit, setPagination)}
           onRow={(tag) => ({ style: tag.isEnabled ? undefined : styles.disabledRow })}

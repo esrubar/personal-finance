@@ -8,7 +8,6 @@ import {
   InputNumber,
   Row,
   Select,
-  Table,
   Typography,
   Space,
   Tag,
@@ -18,6 +17,7 @@ import {
 import { CopyOutlined, DownOutlined, SaveOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
 import {
@@ -415,9 +415,19 @@ export const MonthlyPlanPage = () => {
           </Button>
         </Space>
 
-        <Table
+        <ResponsiveTable
           dataSource={planItems}
           columns={columns}
+          mobile={{
+            title: 'type',
+            value: 'actions',
+            fields: [
+              { key: 'targetId', hideLabel: true },
+              { key: 'amount', hideLabel: true },
+              { key: 'lastMonth', half: true },
+              { key: 'average', half: true },
+            ],
+          }}
           pagination={false}
           rowKey="key"
           loading={loadingPlan}
