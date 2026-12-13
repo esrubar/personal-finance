@@ -6,12 +6,18 @@ import { useExpenses } from '../hooks/useExpenses';
 import { useCategories } from '../hooks/useCategories.ts';
 import { useDeleteExpense } from '../hooks/useExpenseMutations';
 import { answerConfirm, clickDelete } from '../test/confirmDelete';
+import { useTags } from '../hooks/useTags';
 
+vi.mock('../hooks/useTags');
 vi.mock('../hooks/useExpenses');
 vi.mock('../hooks/useCategories.ts');
 vi.mock('../hooks/useExpenseMutations');
-// El formulario no se usa en estos tests y trae sus propias dependencias
-vi.mock('../components/forms/ExpenseForm.tsx', () => ({ ExpenseForm: () => null }));
+// El formulario se prueba aparte; aquí basta con poder simular que se ha guardado
+vi.mock('../components/forms/ExpenseForm.tsx', () => ({
+  ExpenseForm: ({ onSuccess }: { onSuccess: () => void }) => (
+    <button onClick={onSuccess}>Guardar</button>
+  ),
+}));
 
 const mockedUseExpenses = vi.mocked(useExpenses);
 
@@ -19,6 +25,7 @@ const response = {
   data: [
     {
       _id: 'e1',
+      tags: [{ _id: 't1', name: 'Oporto', color: 'blue' as const }],
       amount: 50,
       realAmount: 50,
       description: 'Mercadona',
@@ -44,6 +51,11 @@ const renderPage = (url = '/expenses') =>
 
 describe('ExpensesPage', () => {
   beforeEach(() => {
+    vi.mocked(useTags).mockReturnValue({
+      tags: [{ _id: 't1', name: 'Oporto', color: 'blue', isEnabled: true }],
+      loading: false,
+      error: null,
+    });
     mockedUseExpenses.mockReset();
     mockedUseExpenses.mockReturnValue({ expenses: response, loading: false, error: null });
     vi.mocked(useCategories).mockReturnValue({
@@ -60,6 +72,30 @@ describe('ExpensesPage', () => {
       deleteExpense: vi.fn(),
       loading: false,
     } as unknown as ReturnType<typeof useDeleteExpense>);
+  });
+
+  it('muestra los tags de cada movimiento con un enlace a su resumen', () => {
+    renderPage();
+
+    expect(screen.getByText('Oporto').closest('a')).toHaveAttribute('href', '/tags/t1');
+  });
+
+  it('al guardar vuelve a pedir los tags, porque se pueden crear en el formulario', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByText('Añadir gasto'));
+    fireEvent.click(await screen.findByText('Guardar'));
+
+    await waitFor(() => expect(useTags).toHaveBeenLastCalledWith(1));
+  });
+
+  it('filtra por los tags de la URL', () => {
+    renderPage('/expenses?tag=t1&tag=t2');
+
+    expect(mockedUseExpenses).toHaveBeenLastCalledWith(
+      { page: 1, limit: 10, tag: ['t1', 't2'] },
+      0
+    );
   });
 
   it('pide los gastos con los filtros de la URL', () => {

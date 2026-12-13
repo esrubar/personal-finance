@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { message } from 'antd';
 import { BankTransactionsPage } from './BankTransactionsPage';
@@ -8,7 +8,10 @@ import { useCreateIncomes } from '../hooks/useIncomeMutations';
 import { useEnabledCategories } from '../hooks/useCategories';
 import { useSavingProjects } from '../hooks/useSavingProjects';
 import type { BankTransaction } from '../models/bankTransaction';
+import { useTagCatalog } from '../hooks/useTagCatalog';
+import type { Tag } from '../models/tag';
 
+vi.mock('../hooks/useTagCatalog');
 vi.mock('../hooks/useImportTransactionMutation');
 vi.mock('../hooks/useExpenseMutations');
 vi.mock('../hooks/useIncomeMutations');
@@ -66,10 +69,16 @@ const renderWithTransactions = async () => {
 
 const spyOnError = () => vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
 
+const tags: Tag[] = [
+  { _id: 't1', name: 'Oporto', color: 'blue', isEnabled: true },
+  { _id: 't2', name: 'Hotel', color: 'green', isEnabled: true },
+];
+
 describe('BankTransactionsPage', () => {
   let errorSpy: ReturnType<typeof spyOnError>;
 
   beforeEach(() => {
+    vi.mocked(useTagCatalog).mockReturnValue({ tags, addTag: vi.fn() });
     fetchTransactions.mockReset().mockResolvedValue([expense, income]);
     createExpenses.mockReset().mockResolvedValue([]);
     createIncomes.mockReset().mockResolvedValue([]);
@@ -270,5 +279,23 @@ describe('BankTransactionsPage', () => {
         ])
       );
     });
+  });
+
+  it('guarda cada movimiento con los tags elegidos en su fila', async () => {
+    await renderWithTransactions();
+
+    for (const [row, tag] of [
+      ['Cena', 'Oporto'],
+      ['Bizum de Ana', 'Hotel'],
+    ]) {
+      const select = screen.getByRole('combobox', { name: `Tags de ${row}` });
+      fireEvent.change(select, { target: { value: tag } });
+      fireEvent.keyDown(select, { key: 'Enter', keyCode: 13 });
+    }
+    await userEvent.click(saveButton());
+
+    await waitFor(() => expect(createIncomes).toHaveBeenCalled());
+    expect(createExpenses).toHaveBeenCalledWith([expect.objectContaining({ tagIds: ['t1'] })]);
+    expect(createIncomes).toHaveBeenCalledWith([expect.objectContaining({ tagIds: ['t2'] })]);
   });
 });

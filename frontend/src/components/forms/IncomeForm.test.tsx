@@ -7,7 +7,10 @@ import { useCategories } from '../../hooks/useCategories';
 import { useExpense, useExpensesByDescription } from '../../hooks/useExpenses';
 import type { Expense } from '../../models/expense';
 import type { Income } from '../../models/income';
+import { useTagCatalog } from '../../hooks/useTagCatalog';
+import type { Tag } from '../../models/tag';
 
+vi.mock('../../hooks/useTagCatalog');
 vi.mock('../../hooks/useIncomeMutations');
 vi.mock('../../hooks/useCategories');
 vi.mock('../../hooks/useExpenses');
@@ -38,8 +41,14 @@ const mockSearch = (expenses: Expense[] | null) =>
 
 const submit = () => userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
+const tags: Tag[] = [
+  { _id: 't1', name: 'Oporto', color: 'blue', isEnabled: true },
+  { _id: 't2', name: 'Hotel', color: 'green', isEnabled: true },
+];
+
 describe('IncomeForm', () => {
   beforeEach(() => {
+    vi.mocked(useTagCatalog).mockReturnValue({ tags, addTag: vi.fn() });
     vi.spyOn(message, 'success').mockReturnValue(undefined as never);
     updateIncome.mockReset().mockResolvedValue({});
     vi.mocked(useCreateIncome).mockReturnValue({
@@ -101,5 +110,22 @@ describe('IncomeForm', () => {
 
     await waitFor(() => expect(updateIncome).toHaveBeenCalledTimes(1));
     expect(updateIncome.mock.calls[0][1]).toMatchObject({ linkedExpenseId: null });
+  });
+
+  it('al editar conserva los tags que ya tenía y, si se quita el último, envía la lista vacía', async () => {
+    const initialTags = [{ _id: 't1', name: 'Oporto', color: 'blue' as const }];
+    render(<IncomeForm initialData={{ ...existingIncome, tags: initialTags }} />);
+    const save = () => userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
+
+    expect(screen.getByText('Oporto')).toBeInTheDocument();
+    await save();
+    await waitFor(() => expect(updateIncome).toHaveBeenCalledTimes(1));
+    expect(updateIncome.mock.calls[0][1]).toMatchObject({ tagIds: ['t1'], tags: undefined });
+
+    const tag = screen.getByText('Oporto').closest('.ant-tag')!;
+    await userEvent.click(tag.querySelector('.ant-tag-close-icon')!);
+    await save();
+    await waitFor(() => expect(updateIncome).toHaveBeenCalledTimes(2));
+    expect(updateIncome.mock.calls[1][1]).toMatchObject({ tagIds: [] });
   });
 });

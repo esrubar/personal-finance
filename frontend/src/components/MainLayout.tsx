@@ -10,6 +10,7 @@ import {
   SafetyOutlined,
   UserOutlined,
   SettingOutlined,
+  TagsOutlined,
   UploadOutlined,
   CloudServerOutlined,
   MenuOutlined,
@@ -48,6 +49,7 @@ export const MainLayout = () => {
       { key: 'expenses', label: 'Gastos', to: '/expenses', icon: <CreditCardOutlined /> },
       { key: 'saving-plans', label: 'Proyectos de ahorro', to: '/saving-plans', icon: <SafetyOutlined /> },
       { key: 'categories', label: 'Categorías', to: '/categories', icon: <SettingOutlined /> },
+      { key: 'tags', label: 'Tags', to: '/tags', icon: <TagsOutlined /> },
       { key: 'category-budgets', label: 'Presupuestos', to: '/category-budgets', icon: <AppstoreOutlined /> },
       { key: 'upload-transactions', label: 'Importar movimientos', to: '/upload-transactions', icon: <UploadOutlined /> },
       ...(user?.role === 'admin'

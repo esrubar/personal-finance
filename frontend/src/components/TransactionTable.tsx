@@ -8,7 +8,9 @@ import type { Category } from '../models/category';
 import { categoryTypeLabels } from '../utils/categoryType';
 import { ListModal } from './ListModal.tsx';
 import type { SavingProject } from '../models/savingProject.ts';
+import type { Tag as MovementTag } from '../models/tag';
 import { AmountInput } from './AmountInput';
+import { TagSelect } from './TagSelect';
 import { formatApiDay } from '../utils/calendarDay';
 
 const { Paragraph, Text } = Typography;
@@ -43,6 +45,10 @@ interface Props {
   savedExpenses: BankTransaction[];
   categories: Category[];
   savingProjects: SavingProject[];
+  tags: MovementTag[];
+  onCreateTag: (name: string) => Promise<MovementTag | null>;
+  /** Aparte de `onChange`: al crear un tag, la fila puede haber cambiado cuando llega. */
+  onTagsChange: (tempId: string, tagIds: string[]) => void;
   onChange: <K extends keyof BankTransaction>(
     value: BankTransaction[K],
     record: BankTransaction,
@@ -58,6 +64,9 @@ export const TransactionTable: React.FC<Props> = ({
   savedExpenses,
   categories,
   savingProjects,
+  tags,
+  onCreateTag,
+  onTagsChange,
   onChange,
   onDelete,
   onSelectionChange,
@@ -171,12 +180,12 @@ export const TransactionTable: React.FC<Props> = ({
       ),
     },
     {
-      title: 'Categoría',
+      title: 'Categoría / Tags',
       dataIndex: 'categoryId',
       key: 'categoryId',
-      width: 180,
+      width: 200,
       render: (value, record) => (
-        <>
+        <Space orientation="vertical" size={4} style={styles.controlWrapper}>
           <Select
             showSearch={{ optionFilterProp: 'label' }}
             value={value ?? undefined}
@@ -191,7 +200,15 @@ export const TransactionTable: React.FC<Props> = ({
               Sugerida
             </Text>
           )}
-        </>
+          <TagSelect
+            tags={tags}
+            onCreate={onCreateTag}
+            value={record.tagIds}
+            onChange={(tagIds) => onTagsChange(record.tempId, tagIds)}
+            placeholder="Añade tags"
+            aria-label={`Tags de ${record.description}`}
+          />
+        </Space>
       ),
     },
     {

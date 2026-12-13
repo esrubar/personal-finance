@@ -6,12 +6,18 @@ import { useIncomes } from '../hooks/useIncomes';
 import { useCategories } from '../hooks/useCategories.ts';
 import { useDeleteIncome } from '../hooks/useIncomeMutations';
 import { answerConfirm, clickDelete } from '../test/confirmDelete';
+import { useTags } from '../hooks/useTags';
 
+vi.mock('../hooks/useTags');
 vi.mock('../hooks/useIncomes');
 vi.mock('../hooks/useCategories.ts');
 vi.mock('../hooks/useIncomeMutations');
-// El formulario no se usa en estos tests y trae sus propias dependencias
-vi.mock('../components/forms/IncomeForm.tsx', () => ({ IncomeForm: () => null }));
+// El formulario se prueba aparte; aquí basta con poder simular que se ha guardado
+vi.mock('../components/forms/IncomeForm.tsx', () => ({
+  IncomeForm: ({ onSuccess }: { onSuccess: () => void }) => (
+    <button onClick={onSuccess}>Guardar</button>
+  ),
+}));
 
 const mockedUseIncomes = vi.mocked(useIncomes);
 
@@ -19,6 +25,7 @@ const response = {
   data: [
     {
       _id: 'i1',
+      tags: [{ _id: 't1', name: 'Oporto', color: 'blue' as const }],
       amount: 15,
       description: 'Bizum cena',
       category: { _id: 'c1', name: 'Reembolsos' },
@@ -42,6 +49,11 @@ const renderPage = (url = '/incomes') =>
 
 describe('IncomesPage', () => {
   beforeEach(() => {
+    vi.mocked(useTags).mockReturnValue({
+      tags: [{ _id: 't1', name: 'Oporto', color: 'blue', isEnabled: true }],
+      loading: false,
+      error: null,
+    });
     mockedUseIncomes.mockReset();
     mockedUseIncomes.mockReturnValue({ incomes: response, loading: false, error: null });
     vi.mocked(useCategories).mockReturnValue({
@@ -57,6 +69,27 @@ describe('IncomesPage', () => {
       deleteIncome: vi.fn(),
       loading: false,
     } as unknown as ReturnType<typeof useDeleteIncome>);
+  });
+
+  it('muestra los tags de cada movimiento con un enlace a su resumen', () => {
+    renderPage();
+
+    expect(screen.getByText('Oporto').closest('a')).toHaveAttribute('href', '/tags/t1');
+  });
+
+  it('al guardar vuelve a pedir los tags, porque se pueden crear en el formulario', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByText('Añadir ingreso'));
+    fireEvent.click(await screen.findByText('Guardar'));
+
+    await waitFor(() => expect(useTags).toHaveBeenLastCalledWith(1));
+  });
+
+  it('filtra por los tags de la URL', () => {
+    renderPage('/incomes?tag=t1&tag=t2');
+
+    expect(mockedUseIncomes).toHaveBeenLastCalledWith({ page: 1, limit: 10, tag: ['t1', 't2'] }, 0);
   });
 
   it('pide los ingresos con los filtros de la URL', () => {

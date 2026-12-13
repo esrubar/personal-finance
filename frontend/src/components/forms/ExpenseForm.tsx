@@ -8,13 +8,16 @@ import { useSavingProjects } from '../../hooks/useSavingProjects'; // Importamos
 import { categoriesForType, type Category } from '../../models/category';
 import { getErrorMessage } from '../../utils/toError';
 import { fromApiDay, toApiDay } from '../../utils/calendarDay.ts';
+import { useTagCatalog } from '../../hooks/useTagCatalog';
 import { AmountInput } from '../AmountInput';
+import { TagSelect } from '../TagSelect';
 
 interface ExpenseFormValues {
   amount: number;
   description?: string;
   transactionDate?: Dayjs;
   categoryId: string;
+  tagIds?: string[];
   projectId?: string;
 }
 
@@ -26,6 +29,7 @@ interface ExpenseFormProps {
 export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess }) => {
   const [form] = Form.useForm<ExpenseFormValues>();
   const { categories } = useCategories();
+  const { tags, addTag } = useTagCatalog();
   const { savingProjects = [] } = useSavingProjects(); // Traemos los proyectos de ahorro
   const { createExpense } = useCreateExpense();
   const { updateExpense } = useUpdateExpense();
@@ -38,6 +42,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
           ? fromApiDay(initialData.transactionDate)
           : undefined,
         categoryId: initialData.category?._id,
+        tagIds: initialData.tags?.map((tag) => tag._id),
         projectId: initialData.savingProject?._id, // Mapeamos el proyecto existente
       });
     } else {
@@ -52,6 +57,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
         // Solo el día, sin hora: la API lo guarda como día de calendario
         transactionDate: values.transactionDate ? toApiDay(values.transactionDate) : undefined,
         category: { _id: values.categoryId, name: '' },
+        // Los tags viajan en `tagIds`; la lista vacía los quita todos
+        tagIds: values.tagIds ?? [],
+        tags: undefined,
         // null quita el proyecto; undefined no se enviaría en el JSON y el gasto lo conservaría
         projectId: values.projectId || null,
         // El proyecto viaja en `projectId`; no se reenvía el `savingProject` que traía el gasto
@@ -134,6 +142,16 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ initialData, onSuccess
             value: project._id,
             label: project.name,
           }))}
+        />
+      </Form.Item>
+
+      <Form.Item name="tagIds" label="Tags">
+        <TagSelect
+          tags={tags}
+          onCreate={addTag}
+          initialTags={initialData?.tags}
+          placeholder="Opcional: elige o escribe un tag..."
+          size="large"
         />
       </Form.Item>
 

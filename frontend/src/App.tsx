@@ -26,6 +26,10 @@ const SavingProjectsPage = lazy(() =>
 const CategoriesPage = lazy(() =>
   import('./pages/CategoriesPage').then((m) => ({ default: m.CategoriesPage }))
 );
+const TagsPage = lazy(() => import('./pages/TagsPage').then((m) => ({ default: m.TagsPage })));
+const TagSummaryPage = lazy(() =>
+  import('./pages/TagSummaryPage').then((m) => ({ default: m.TagSummaryPage }))
+);
 const CategoryBudgetsPage = lazy(() =>
   import('./pages/CategoryBudgetsPage').then((m) => ({ default: m.CategoryBudgetsPage }))
 );
@@ -57,6 +61,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/saving-plans" element={<SavingProjectsPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/tags" element={<TagsPage />} />
+          <Route path="/tags/:id" element={<TagSummaryPage />} />
           <Route path="/category-budgets" element={<CategoryBudgetsPage />} />
           <Route path="/upload-transactions" element={<BankTransactionsPage />} />
           <Route path="/entries/:id" element={<SavingEntryPage />} />

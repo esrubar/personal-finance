@@ -10,13 +10,16 @@ import type { Expense } from '../../models/expense';
 import { formatAmount } from '../../utils/numberUtils';
 import { getErrorMessage } from '../../utils/toError';
 import { fromApiDay, toApiDay } from '../../utils/calendarDay.ts';
+import { useTagCatalog } from '../../hooks/useTagCatalog';
 import { AmountInput } from '../AmountInput';
+import { TagSelect } from '../TagSelect';
 
 interface IncomeFormValues {
   amount: number;
   description?: string;
   transactionDate?: Dayjs;
   categoryId: string;
+  tagIds?: string[];
   linkedExpenseId?: string;
 }
 
@@ -33,6 +36,7 @@ interface IncomeFormProps {
 export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }) => {
   const [form] = Form.useForm<IncomeFormValues>();
   const { categories } = useCategories();
+  const { tags, addTag } = useTagCatalog();
 
   // Estado local para capturar lo que el usuario escribe en el Select de gastos
   const [expenseSearchText, setExpenseSearchText] = useState('');
@@ -68,6 +72,7 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
           ? fromApiDay(initialData.transactionDate)
           : undefined,
         categoryId: initialData.category?._id,
+        tagIds: initialData.tags?.map((tag) => tag._id),
         linkedExpenseId: initialData.linkedExpenseId ?? undefined,
       });
     } else {
@@ -82,6 +87,9 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
         // Solo el día, sin hora: la API lo guarda como día de calendario
         transactionDate: values.transactionDate ? toApiDay(values.transactionDate) : undefined,
         category: { _id: values.categoryId, name: '' },
+        // Los tags viajan en `tagIds`; la lista vacía los quita todos
+        tagIds: values.tagIds ?? [],
+        tags: undefined,
         // null quita el vínculo; undefined no se enviaría en el JSON y el ingreso lo conservaría
         linkedExpenseId: values.linkedExpenseId || null,
       };
@@ -164,6 +172,16 @@ export const IncomeForm: React.FC<IncomeFormProps> = ({ initialData, onSuccess }
           loading={loadingExpenses}
           notFoundContent={loadingExpenses ? 'Buscando gastos...' : 'No se han encontrado gastos'}
           options={expenseOptions}
+        />
+      </Form.Item>
+
+      <Form.Item name="tagIds" label="Tags">
+        <TagSelect
+          tags={tags}
+          onCreate={addTag}
+          initialTags={initialData?.tags}
+          placeholder="Opcional: elige o escribe un tag..."
+          size="large"
         />
       </Form.Item>
 

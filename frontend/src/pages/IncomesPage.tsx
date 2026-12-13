@@ -19,6 +19,8 @@ import type { Income } from '../models/income';
 import { useDeleteIncome } from '../hooks/useIncomeMutations';
 import { useIncomes } from '../hooks/useIncomes';
 import { useCategories } from '../hooks/useCategories.ts';
+import { useTags } from '../hooks/useTags';
+import { TagList } from '../components/TagList';
 import { categoriesForType } from '../models/category.ts';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { IncomeForm } from '../components/forms/IncomeForm.tsx';
@@ -40,6 +42,7 @@ import {
   MonthFilter,
   SearchFilter,
   SegmentedFilter,
+  TagFilter,
 } from '../components/filters';
 import { fromApiDay } from '../utils/calendarDay.ts';
 
@@ -48,6 +51,7 @@ const { Title, Text } = Typography;
 const incomeFilterSchema = {
   month: monthField(),
   category: multiField(),
+  tag: multiField(),
   q: textField(),
   linked: enumField(['all', 'only', 'exclude'] as const, 'all'),
 };
@@ -67,6 +71,8 @@ export const IncomesPage: React.FC = () => {
   const { incomes, loading, error } = useIncomes(apiParams as FilteredIncomeParams, refreshKey);
   const { deleteIncome, loading: deleting } = useDeleteIncome();
   const { categories } = useCategories();
+  // También al guardar: en el formulario se pueden crear tags
+  const { tags } = useTags(refreshKey);
 
   // Mes del rango que ha aplicado el backend (por defecto, el mes actual)
   const usedMonth = incomes?.range ? dayjs(incomes.range.from).month() + 1 : undefined;
@@ -87,6 +93,12 @@ export const IncomesPage: React.FC = () => {
       title: 'Descripción',
       dataIndex: 'description',
       key: 'description',
+      render: (description: string | undefined, record: Income) => (
+        <>
+          {description}
+          <TagList tags={record.tags} />
+        </>
+      ),
     },
     {
       title: 'Categoría',
@@ -213,6 +225,7 @@ export const IncomesPage: React.FC = () => {
           value={filters.category}
           onChange={(category) => setFilter('category', category)}
         />
+        <TagFilter tags={tags} value={filters.tag} onChange={(tag) => setFilter('tag', tag)} />
         <SearchFilter value={filters.q} onChange={(q) => setFilter('q', q)} />
         <SegmentedFilter
           ariaLabel="Vinculación a un gasto"
