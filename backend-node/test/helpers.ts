@@ -5,6 +5,8 @@ import { CategoryModel } from '../src/category/categoryModel';
 import { ExpenseModel } from '../src/expense/expenseModel';
 import { IncomeModel } from '../src/income/incomeModel';
 import { SavingProjectModel } from '../src/savingProject/savingProjectModel';
+import { toTagNameKey } from '../src/tag/tag';
+import { TagModel } from '../src/tag/tagModel';
 import { UserRole } from '../src/user/user';
 import { today } from '../src/utils/dateUtils';
 
@@ -28,6 +30,9 @@ export const authCookie = (name = USER, role: UserRole = UserRole.USER) => {
 export const createCategory = (name = 'Comida', userName = USER) =>
   CategoryModel.create({ name, auditable: createAuditable(userName) });
 
+export const createTag = (name = 'Oporto', userName = USER) =>
+  TagModel.create({ name, nameKey: toTagNameKey(name), auditable: createAuditable(userName) });
+
 export const createSavingProject = (amount = 1000, userName = USER) =>
   SavingProjectModel.create({
     name: 'Vacaciones',
@@ -41,6 +46,7 @@ export const createExpenseDoc = (data: {
   category: Types.ObjectId;
   transactionDate?: Date;
   description?: string;
+  tagIds?: Types.ObjectId[];
   projectId?: Types.ObjectId;
   tempId?: string;
   userName?: string;
@@ -61,6 +67,7 @@ export const createIncomeDoc = (data: {
   linkedExpenseId?: Types.ObjectId;
   transactionDate?: Date;
   description?: string;
+  tagIds?: Types.ObjectId[];
   userName?: string;
 }) => {
   const { userName = USER, ...rest } = data;

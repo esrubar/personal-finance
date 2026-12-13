@@ -91,7 +91,7 @@ Viven en `.env` (ignorados por git, no leerlos ni commitearlos):
 
 Organizado por módulo de dominio (`expense/`, `income/`, `category/`, `categoryBudget/`,
 `savingProject/`, `savingEntry/`, `monthlyPlan/`, `overview/`, `importTransaction/`, `user/`,
-`auth/`). Cada módulo sigue el patrón:
+`auth/`, `tag/`). Cada módulo sigue el patrón:
 
 - `<modulo>.ts` — interfaz/tipo de dominio.
 - `<modulo>Model.ts` — esquema Mongoose (`mongoose.models.X ?? mongoose.model(...)`).

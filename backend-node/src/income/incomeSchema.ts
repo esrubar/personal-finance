@@ -5,6 +5,7 @@ import {
   objectIdField,
   optionalTextField,
   refField,
+  tagIdsField,
 } from '../validation/common';
 
 /** Gasto vinculado como id; `null` o texto vacío quitan el vínculo. */
@@ -15,14 +16,16 @@ const linkedExpenseIdField = z.preprocess(
 
 /**
  * Campos de un ingreso que puede enviar el cliente (lista blanca). `_id`, `auditable` y cualquier
- * otro campo se descartan. Que la categoría y el gasto vinculado existan y sean del usuario lo
- * comprueba el service.
+ * otro campo se descartan. Que la categoría, el gasto vinculado y los tags existan y sean del
+ * usuario lo comprueba el service.
  */
 const incomeFields = z.object({
   amount: numberField('El importe es obligatorio', 'El importe debe ser un número'),
   transactionDate: dateField('La fecha es obligatoria', 'La fecha no es válida').optional(),
   description: optionalTextField('La descripción debe ser un texto'),
   category: refField('La categoría es obligatoria', 'La categoría no es válida'),
+  // Si no se envía, al editar no cambian
+  tagIds: tagIdsField.optional(),
   linkedExpenseId: linkedExpenseIdField.optional(),
 });
 

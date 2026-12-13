@@ -8,6 +8,8 @@ export interface Expense {
   projectId?: Types.ObjectId | string | null;
   transactionDate?: Date;
   description?: string;
+  /** Los movimientos anteriores a los tags no lo tienen. */
+  tagIds?: (Types.ObjectId | string)[];
   tempId?: string;
   auditable: {
     createdAt: Date;
