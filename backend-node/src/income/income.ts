@@ -5,6 +5,8 @@ export interface Income {
   category: Types.ObjectId | string;
   transactionDate?: Date;
   description?: string;
+  /** Los movimientos anteriores a los tags no lo tienen. */
+  tagIds?: (Types.ObjectId | string)[];
   linkedExpenseId?: Types.ObjectId | string | null;
   auditable: {
     createdAt: Date;

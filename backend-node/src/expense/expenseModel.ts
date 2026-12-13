@@ -8,6 +8,7 @@ const ExpenseSchema = new mongoose.Schema({
   projectId: { type: Schema.Types.ObjectId, ref: 'SavingProject', required: false },
   transactionDate: { type: Date },
   description: { type: String },
+  tagIds: [{ type: Schema.Types.ObjectId, ref: 'Tag' }],
   tempId: { type: String },
   auditable: {
     type: {
@@ -23,6 +24,8 @@ const ExpenseSchema = new mongoose.Schema({
 
 // Consultas de listado: por usuario y fecha, opcionalmente por categoría
 ExpenseSchema.index({ 'auditable.createdBy': 1, transactionDate: -1, category: 1 });
+// Movimientos de un tag
+ExpenseSchema.index({ 'auditable.createdBy': 1, tagIds: 1 });
 
 export const ExpenseModel: Model<Expense> =
   mongoose.models.Expense ?? mongoose.model<Expense>('Expense', ExpenseSchema);

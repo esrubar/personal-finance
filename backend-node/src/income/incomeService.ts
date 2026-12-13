@@ -12,6 +12,8 @@ import { ListResponse } from '../utils/list/listResponse';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { syncExpenseBalance } from '../expense/expenseBalance';
 import { assertOwnCategories, assertOwnCategory } from '../category/categoryOwnership';
+import { assertOwnTags } from '../tag/tagOwnership';
+import { MinimalTag, tagConditions, tagFilter, tagsLookupStages } from '../tag/tagList';
 import { CreateIncomeInput, CreateIncomesInput, UpdateIncomeInput } from './incomeSchema';
 
 /** Aplica al gasto (y a su proyecto) un ingreso recién vinculado; falla si el gasto no es válido. */
@@ -44,6 +46,7 @@ export const createIncome = async (data: CreateIncomeInput, userName: string) =>
   mongoose.connection.transaction(async (session) => {
     const { category: categoryId, linkedExpenseId = null, ...fields } = data;
     const category = await assertOwnCategory(categoryId, userName, session);
+    await assertOwnTags(fields.tagIds ?? [], userName, session);
     const [income] = await IncomeModel.create(
       [
         {
@@ -100,6 +103,12 @@ export const createIncomes = async (data: CreateIncomesInput, userName: string) 
       session,
     );
 
+    await assertOwnTags(
+      data.flatMap((income) => income.tagIds ?? []),
+      userName,
+      session,
+    );
+
     const incomes = data.map(({ category: _category, linkedExpenseId, ...fields }, index) => {
       // Un gasto que no es del usuario (o no existe) no está en el lookup: el ingreso queda sin
       // vincular, como al importar un ingreso cuyo gasto no se ha guardado
@@ -135,14 +144,15 @@ const linkedConditions = {
   exclude: [{ $or: [{ linkedExpenseId: { $exists: false } }, { linkedExpenseId: null }] }],
 };
 
-/** Ingreso del listado, con su categoría (`_id` y `name`). */
-export interface IncomeListRow extends Omit<Income, 'category'> {
+/** Ingreso del listado, con su categoría (`_id` y `name`) y sus tags. */
+export interface IncomeListRow extends Omit<Income, 'category' | 'tagIds'> {
+  tags: MinimalTag[];
   _id: Types.ObjectId;
   category: { _id: Types.ObjectId; name: string };
 }
 
 export type IncomeListSummary = {
-  /** Total ingresado en el periodo, sin filtros de categoría/texto/vinculación. */
+  /** Total ingresado en el periodo, sin filtros de categoría/texto/vinculación/tag. */
   periodTotal: number;
   /** Total de los ingresos que cumplen los filtros. */
   filteredTotal: number;
@@ -150,20 +160,20 @@ export type IncomeListSummary = {
 
 /**
  * Listado paginado de ingresos con filtros (`page`, `limit`, `from`, `to`, `category`, `q`,
- * `linked=all|only|exclude`: vinculados o no a un gasto). Lanza `BadRequestError` si la query no
+ * `linked=all|only|exclude`: vinculados o no a un gasto, `tag`). Lanza `BadRequestError` si la query no
  * es válida.
  */
 export const getIncomes = async (
   rawQuery: Record<string, unknown>,
   userName: string,
 ): Promise<ListResponse<IncomeListRow, IncomeListSummary>> => {
-  const query = parseListQuery(rawQuery, { linked: linkedFilter });
+  const query = parseListQuery(rawQuery, { linked: linkedFilter, tag: tagFilter });
 
   const [list, [period]] = await Promise.all([
     paginatedAggregate<IncomeListRow, 'filteredTotal'>(IncomeModel, {
       match: buildListMatch(query, {
         userName,
-        extraConditions: linkedConditions[query.linked],
+        extraConditions: [...linkedConditions[query.linked], ...tagConditions(query.tag)],
       }),
       dataPipeline: [
         {
@@ -176,6 +186,7 @@ export const getIncomes = async (
           },
         },
         { $unwind: '$category' },
+        ...tagsLookupStages,
       ],
       sort: { transactionDate: -1 },
       summary: { filteredTotal: { $sum: '$amount' } },
@@ -242,6 +253,7 @@ export const updateIncome = async (id: string, data: UpdateIncomeInput, userName
     const oldExpenseId = income.linkedExpenseId?.toString();
 
     const { category, linkedExpenseId, ...fields } = data;
+    await assertOwnTags(fields.tagIds ?? [], userName, session);
     income.set(fields);
     if (category !== undefined) {
       income.category = await assertOwnCategory(category, userName, session);

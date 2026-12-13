@@ -16,6 +16,8 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/errors
 import { adjustProjectBalance } from '../savingProject/projectBalance';
 import { calculateRealAmount } from './expenseBalance';
 import { assertOwnCategories, assertOwnCategory } from '../category/categoryOwnership';
+import { assertOwnTags } from '../tag/tagOwnership';
+import { tagConditions, tagFilter, tagsLookupStages } from '../tag/tagList';
 import { CreateExpenseInput, CreateExpensesInput, UpdateExpenseInput } from './expenseSchema';
 
 /** Resta un gasto del saldo del proyecto al que se asigna; falla si el proyecto no es válido. */
@@ -38,6 +40,7 @@ export const createExpense = async (data: CreateExpenseInput, userName: string) 
   mongoose.connection.transaction(async (session) => {
     const { category: categoryId, projectId = null, ...fields } = data;
     const category = await assertOwnCategory(categoryId, userName, session);
+    await assertOwnTags(fields.tagIds ?? [], userName, session);
     const [expense] = await ExpenseModel.create(
       [
         {
@@ -65,6 +68,12 @@ export const createExpenses = async (body: CreateExpensesInput, userName: string
   mongoose.connection.transaction(async (session) => {
     const categories = await assertOwnCategories(
       body.map((expense) => expense.category),
+      userName,
+      session,
+    );
+
+    await assertOwnTags(
+      body.flatMap((expense) => expense.tagIds ?? []),
       userName,
       session,
     );
@@ -108,7 +117,7 @@ const incomesLookupStages: PipelineStage[] = [
   { $addFields: { realAmount: { $subtract: ['$amount', { $sum: '$incomes.amount' }] } } },
 ];
 
-/** Nombres de categoría y proyecto, solo para la página que se devuelve. */
+/** Nombres de categoría, proyecto y tags, solo para la página que se devuelve. */
 const displayLookupStages: PipelineStage.FacetPipelineStage[] = [
   {
     $lookup: {
@@ -130,10 +139,11 @@ const displayLookupStages: PipelineStage.FacetPipelineStage[] = [
     },
   },
   { $unwind: { path: '$projectId', preserveNullAndEmptyArrays: true } },
+  ...tagsLookupStages,
 ];
 
 export type ExpenseListSummary = {
-  /** Gasto real del periodo, sin filtros de categoría/texto/proyecto y sin gastos de proyecto. */
+  /** Gasto real del periodo, sin filtros de categoría/texto/proyecto/tag y sin gastos de proyecto. */
   periodTotal: number;
   /** Gasto real que cumple los filtros, sin gastos de proyecto. */
   filteredTotal: number;
@@ -143,13 +153,13 @@ export type ExpenseListSummary = {
 
 /**
  * Listado paginado de gastos con filtros (`page`, `limit`, `from`, `to`, `category`, `q`,
- * `project=all|only|exclude`). Lanza `BadRequestError` si la query no es válida.
+ * `project=all|only|exclude`, `tag`). Lanza `BadRequestError` si la query no es válida.
  */
 export const getFilteredExpenses = async (
   rawQuery: Record<string, unknown>,
   userName: string,
 ): Promise<ListResponse<PaginatedExpense, ExpenseListSummary>> => {
-  const query = parseListQuery(rawQuery, { project: projectFilter });
+  const query = parseListQuery(rawQuery, { project: projectFilter, tag: tagFilter });
 
   const projectConditions = {
     all: [],
@@ -161,7 +171,10 @@ export const getFilteredExpenses = async (
 
   const [list, periodTotal] = await Promise.all([
     paginatedAggregate<ExpenseListRow, 'filteredTotal' | 'projectTotal'>(ExpenseModel, {
-      match: buildListMatch(query, { userName, extraConditions: projectConditions }),
+      match: buildListMatch(query, {
+        userName,
+        extraConditions: [...projectConditions, ...tagConditions(query.tag)],
+      }),
       prePipeline: incomesLookupStages,
       dataPipeline: displayLookupStages,
       sort: { transactionDate: -1 },
@@ -227,6 +240,7 @@ export const updateExpense = async (id: string, data: UpdateExpenseInput, userNa
     const oldRealAmount = expense.realAmount;
 
     const { category, projectId, ...fields } = data;
+    await assertOwnTags(fields.tagIds ?? [], userName, session);
     expense.set(fields);
     if (category !== undefined) {
       expense.category = await assertOwnCategory(category, userName, session);

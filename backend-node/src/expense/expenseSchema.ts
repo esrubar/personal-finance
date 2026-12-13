@@ -5,6 +5,7 @@ import {
   objectIdField,
   optionalTextField,
   refField,
+  tagIdsField,
 } from '../validation/common';
 
 const PROJECT_INVALID = 'El proyecto de ahorro no es válido';
@@ -17,8 +18,8 @@ const projectIdField = z.preprocess(
 
 /**
  * Campos de un gasto que puede enviar el cliente (lista blanca). `_id`, `realAmount`, `incomes`,
- * `auditable` y cualquier otro campo se descartan. Que la categoría y el proyecto existan y sean del
- * usuario lo comprueba el servicio.
+ * `auditable` y cualquier otro campo se descartan. Que la categoría, el proyecto y los tags existan
+ * y sean del usuario lo comprueba el servicio.
  */
 const expenseFields = z.object({
   amount: numberField('El importe es obligatorio', 'El importe debe ser un número'),
@@ -26,6 +27,8 @@ const expenseFields = z.object({
   description: optionalTextField('La descripción debe ser un texto'),
   // `{ _id, name }` desde el formulario y la importación, o el id directamente
   category: refField('La categoría es obligatoria', 'La categoría no es válida'),
+  // Si no se envía, al editar no cambian
+  tagIds: tagIdsField.optional(),
   // El proyecto llega en `projectId` (formulario) o en `savingProject._id` (importación)
   projectId: projectIdField.optional(),
   savingProject: z

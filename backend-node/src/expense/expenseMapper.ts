@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { PaginatedExpense } from './expenseDTO';
+import { MinimalTag } from '../tag/tagList';
 
 /** Gasto tal como sale del aggregate del listado (`incomesLookupStages` + `displayLookupStages`). */
 export interface ExpenseListRow {
@@ -14,13 +15,14 @@ export interface ExpenseListRow {
   }[];
   category: { _id: Types.ObjectId; name: string };
   projectId?: { _id: Types.ObjectId; name: string; amount: number } | null;
+  tags: MinimalTag[];
   transactionDate?: Date;
   description?: string;
 }
 
 /**
  * Convierte un gasto del aggregate del listado (con `category` y `projectId` ya resueltos,
- * `incomes` vinculados y `realAmount`) al DTO que recibe el frontend.
+ * `incomes` vinculados, `tags` y `realAmount`) al DTO que recibe el frontend.
  */
 export const mapToPaginatedExpense = (expense: ExpenseListRow): PaginatedExpense => ({
   _id: expense._id,
@@ -43,6 +45,7 @@ export const mapToPaginatedExpense = (expense: ExpenseListRow): PaginatedExpense
         amount: expense.projectId.amount,
       }
     : undefined,
+  tags: expense.tags,
   description: expense.description,
   transactionDate: expense.transactionDate,
 });

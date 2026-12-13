@@ -86,17 +86,24 @@ const parseRange = (rawFrom: unknown, rawTo: unknown): ListRange => {
   };
 };
 
-/** `category` puede llegar como string (un valor) o array (`?category=a&category=b`). */
-const parseCategories = (raw: unknown): Types.ObjectId[] => {
-  if (raw === undefined || raw === '') return [];
-  const values = Array.isArray(raw) ? raw : [raw];
-  return values.map((value) => {
-    if (typeof value !== 'string' || !isObjectId(value.trim())) {
-      throw new BadRequestError(`La categoría "${String(value)}" no es un identificador válido`);
-    }
-    return new Types.ObjectId(value.trim());
-  });
-};
+/**
+ * Parser de una lista de ids, que puede llegar como string (un valor) o array
+ * (`?category=a&category=b`). `label` es el sujeto del mensaje de error ("La categoría").
+ */
+export const idList =
+  (label: string): ExtraParser<Types.ObjectId[]> =>
+  (raw) => {
+    if (raw === undefined || raw === '') return [];
+    const values = Array.isArray(raw) ? raw : [raw];
+    return values.map((value) => {
+      if (typeof value !== 'string' || !isObjectId(value.trim())) {
+        throw new BadRequestError(`${label} "${String(value)}" no es un identificador válido`);
+      }
+      return new Types.ObjectId(value.trim());
+    });
+  };
+
+const parseCategories = idList('La categoría');
 
 const parseSearch = (raw: unknown): string | undefined => {
   const value = single(raw, 'q')?.trim();
@@ -142,7 +149,7 @@ export const parseListQuery = <
     limit,
     skip: (page - 1) * limit,
     range: parseRange(raw.from, raw.to),
-    categories: parseCategories(raw.category),
+    categories: parseCategories(raw.category, 'category'),
     q: parseSearch(raw.q),
     ...parsedExtras,
   };

@@ -6,6 +6,7 @@ const IncomeSchema = new mongoose.Schema({
   category: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
   transactionDate: { type: Date },
   description: { type: String },
+  tagIds: [{ type: Schema.Types.ObjectId, ref: 'Tag' }],
   linkedExpenseId: { type: Schema.Types.ObjectId, ref: 'Expense', required: false },
   auditable: {
     type: {
@@ -21,6 +22,8 @@ const IncomeSchema = new mongoose.Schema({
 
 // Consultas de listado: por usuario y fecha, opcionalmente por categoría
 IncomeSchema.index({ 'auditable.createdBy': 1, transactionDate: -1, category: 1 });
+// Movimientos de un tag
+IncomeSchema.index({ 'auditable.createdBy': 1, tagIds: 1 });
 
 export const IncomeModel: Model<Income> =
   mongoose.models.Income ?? mongoose.model<Income>('Income', IncomeSchema);

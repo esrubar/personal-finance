@@ -60,6 +60,13 @@ export const refField = (required: string, invalid: string) =>
 export const optionalTextField = (invalid: string) =>
   z.string({ error: invalid }).nullable().optional();
 
+/** Tags de un movimiento: lista de ids, sin repetidos. Una lista vacía los quita todos. */
+export const tagIdsField = z
+  .array(objectIdField('El tag no es válido', 'El tag no es válido'), {
+    error: 'Los tags deben ser una lista',
+  })
+  .transform((ids) => [...new Set(ids.map((id) => id.toLowerCase()))]);
+
 /** Mes (1-12) y año de la query `?month=&year=`, que llegan como texto. */
 export const periodQuery = z.object({
   month: z.coerce
