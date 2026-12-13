@@ -20,6 +20,7 @@ import { useCreateIncomes } from '../hooks/useIncomeMutations';
 import { createIncomeFromTransaction, type Income } from '../models/income';
 import { createExpenseFromTransaction, type Expense } from '../models/expense';
 import { useEnabledCategories } from '../hooks/useCategories';
+import { useTagCatalog } from '../hooks/useTagCatalog';
 import { useSavingProjects } from '../hooks/useSavingProjects';
 import { getErrorMessage } from '../utils/toError';
 
@@ -62,6 +63,7 @@ export const BankTransactionsPage: React.FC = () => {
   const { createIncomes } = useCreateIncomes();
   const { categories } = useEnabledCategories();
   const { savingProjects } = useSavingProjects();
+  const { tags, addTag } = useTagCatalog();
 
   const handleUpload = async () => {
     if (!file) return;
@@ -109,6 +111,10 @@ export const BankTransactionsPage: React.FC = () => {
         : item
     );
     setTransactions(newData);
+  };
+
+  const handleTagsChange = (tempId: string, tagIds: string[]) => {
+    setTransactions((prev) => prev.map((t) => (t.tempId === tempId ? { ...t, tagIds } : t)));
   };
 
   const handleSelectionChange = (selectedIds: string[]) => {
@@ -238,6 +244,9 @@ export const BankTransactionsPage: React.FC = () => {
               savedExpenses={savedExpenses}
               categories={categories}
               savingProjects={savingProjects}
+              tags={tags}
+              onCreateTag={addTag}
+              onTagsChange={handleTagsChange}
               onDelete={handleDelete}
               onChange={handleUpdate}
               onSelectionChange={handleSelectionChange}

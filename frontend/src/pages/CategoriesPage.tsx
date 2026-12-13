@@ -14,7 +14,13 @@ import {
   Col,
   Alert,
 } from 'antd';
-import { EditOutlined, DeleteOutlined, PlusOutlined, TagOutlined } from '@ant-design/icons';
+import {
+  EditOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+  TagOutlined,
+  TagsOutlined,
+} from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
 import { useCategories } from '../hooks/useCategories';
@@ -22,6 +28,7 @@ import { useDeleteCategory } from '../hooks/useCategoryMutations';
 import { categoriesForType } from '../models/category';
 import type { Category, CategoryType } from '../models/category';
 import CategoryForm from '../components/forms/CategoryForm';
+import { ConvertCategoryForm } from '../components/forms/ConvertCategoryForm';
 import { enumField, textField, useUrlFilters } from '../hooks/useUrlFilters.ts';
 import type { FilterValues } from '../hooks/useUrlFilters.ts';
 import { toAntdPagination } from '../utils/tablePagination.ts';
@@ -78,6 +85,7 @@ const filterCategories = (
 export const CategoriesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [convertingCategory, setConvertingCategory] = useState<Category | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const { categories, loading, error } = useCategories(refreshKey);
@@ -174,7 +182,7 @@ export const CategoriesPage: React.FC = () => {
       title: 'Acciones',
       key: 'actions',
       align: 'right' as const,
-      width: 120,
+      width: 160,
       render: (_, record) => (
         <Space size="small" onClick={(e) => e.stopPropagation()}>
           <Tooltip title="Editar">
@@ -183,6 +191,16 @@ export const CategoriesPage: React.FC = () => {
               icon={<EditOutlined />}
               onClick={() => handleOpenEdit(record)}
               style={record.isEnabled === false ? styles.disabledActionButton : styles.editButton}
+            />
+          </Tooltip>
+
+          <Tooltip title="Convertir en tag">
+            <Button
+              type="text"
+              aria-label={`Convertir ${record.name} en tag`}
+              icon={<TagsOutlined />}
+              onClick={() => setConvertingCategory(record)}
+              style={record.isEnabled === false ? styles.disabledActionButton : undefined}
             />
           </Tooltip>
 
@@ -307,6 +325,25 @@ export const CategoriesPage: React.FC = () => {
         destroyOnHidden
       >
         <CategoryForm initialData={editingCategory || undefined} onSuccess={handleCloseModal} />
+      </Modal>
+
+      <Modal
+        open={convertingCategory !== null}
+        onCancel={() => setConvertingCategory(null)}
+        footer={null}
+        title={`Convertir «${convertingCategory?.name ?? ''}» en tag`}
+        destroyOnHidden
+      >
+        {convertingCategory && (
+          <ConvertCategoryForm
+            category={convertingCategory}
+            categories={categories}
+            onSuccess={() => {
+              setConvertingCategory(null);
+              setRefreshKey((prev) => prev + 1);
+            }}
+          />
+        )}
       </Modal>
     </div>
   );

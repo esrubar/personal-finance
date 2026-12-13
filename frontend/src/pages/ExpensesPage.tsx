@@ -20,6 +20,8 @@ import { useDeleteExpense } from '../hooks/useExpenseMutations';
 import type { Expense } from '../models/expense';
 import { getColorForCategory } from '../utils/getCategoryColors';
 import { useCategories } from '../hooks/useCategories.ts';
+import { useTags } from '../hooks/useTags';
+import { TagList } from '../components/TagList';
 import { categoriesForType } from '../models/category.ts';
 import type {
   ExpenseProjectFilter,
@@ -39,6 +41,7 @@ import {
   MonthFilter,
   SearchFilter,
   SegmentedFilter,
+  TagFilter,
 } from '../components/filters';
 import { getMonthNameCapitalized } from '../utils/dateUtils.ts';
 import type { MinimalIncome } from '../models/income.ts';
@@ -52,6 +55,7 @@ const { Title, Text } = Typography;
 const expenseFilterSchema = {
   month: monthField(),
   category: multiField(),
+  tag: multiField(),
   q: textField(),
   project: enumField(['all', 'only', 'exclude'] as const, 'all'),
 };
@@ -72,6 +76,8 @@ export const ExpensesPage: React.FC = () => {
 
   const { expenses, loading, error } = useExpenses(apiParams as FilteredExpenseParams, refreshKey);
   const { categories } = useCategories();
+  // También al guardar: en el formulario se pueden crear tags
+  const { tags } = useTags(refreshKey);
 
   // Mes del rango que ha aplicado el backend (por defecto, el mes actual)
   const usedMonth = expenses?.range ? dayjs(expenses.range.from).month() + 1 : undefined;
@@ -103,7 +109,17 @@ export const ExpensesPage: React.FC = () => {
         );
       },
     },
-    { title: 'Descripción', dataIndex: 'description', key: 'description' },
+    {
+      title: 'Descripción',
+      dataIndex: 'description',
+      key: 'description',
+      render: (description: string | undefined, record: Expense) => (
+        <>
+          {description}
+          <TagList tags={record.tags} />
+        </>
+      ),
+    },
     {
       title: 'Categoría',
       dataIndex: ['category', 'name'],
@@ -280,6 +296,7 @@ export const ExpensesPage: React.FC = () => {
           value={filters.category}
           onChange={(category) => setFilter('category', category)}
         />
+        <TagFilter tags={tags} value={filters.tag} onChange={(tag) => setFilter('tag', tag)} />
         <SearchFilter value={filters.q} onChange={(q) => setFilter('q', q)} />
         <SegmentedFilter
           ariaLabel="Proyecto de ahorro"

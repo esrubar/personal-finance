@@ -12,6 +12,12 @@ vi.mock('../hooks/useCategoryMutations');
 // El formulario no se usa en estos tests y trae sus propias dependencias
 vi.mock('../components/forms/CategoryForm', () => ({ default: () => null }));
 
+vi.mock('../components/forms/ConvertCategoryForm', () => ({
+  ConvertCategoryForm: ({ category, onSuccess }: { category: Category; onSuccess: () => void }) => (
+    <button onClick={onSuccess}>Convertir {category.name}</button>
+  ),
+}));
+
 const categories: Category[] = [
   { _id: 'c1', name: 'Nómina', type: 'income', isCalculable: true, isEnabled: true },
   { _id: 'c2', name: 'Comida', type: 'expense', isCalculable: true, isEnabled: true },
@@ -120,6 +126,15 @@ describe('CategoriesPage', () => {
     renderPage('/categories?page=2&type=expense');
 
     expect(visibleNames()).toEqual(['Categoría 11', 'Categoría 12']);
+  });
+
+  it('convierte una categoría en tag y vuelve a pedir la lista', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText('Convertir Viajes en tag'));
+    fireEvent.click(await screen.findByText('Convertir Viajes'));
+
+    await waitFor(() => expect(useCategories).toHaveBeenLastCalledWith(1));
   });
 
   describe('borrado', () => {

@@ -21,6 +21,7 @@ export interface BankTransaction {
   raw: string[];
   categoryId: string;
   projectId?: string;
+  tagIds?: string[];
   linkedExpenseId?: string;
   /** Movimiento guardado que parece el mismo que esta fila. */
   duplicate?: DuplicateMatch | null;

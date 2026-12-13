@@ -9,6 +9,8 @@ export interface FilteredIncomeParams {
   /** `AAAA-MM-DD`, incluido; sin `to` el backend usa el final del mes de `from`. */
   to?: string;
   category?: string[];
+  /** Ids de tags: movimientos que tengan alguno de ellos. */
+  tag?: string[];
   q?: string;
   /** Ingresos vinculados a un gasto (p. ej. Bizums que devuelven parte de un gasto). */
   linked?: IncomeLinkedFilter;

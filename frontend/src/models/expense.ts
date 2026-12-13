@@ -3,6 +3,7 @@ import type { BankTransaction } from './bankTransaction';
 import type { MinimalCategory } from './category';
 import type { MinimalIncome } from './income.ts';
 import type { MinimalSavingProject } from './savingProject.ts';
+import type { MinimalTag } from './tag.ts';
 import { bankDateToApiDay } from '../utils/calendarDay.ts';
 
 export interface Expense {
@@ -22,6 +23,10 @@ export interface Expense {
    */
   transactionDate?: string;
   description?: string;
+  /** Tags en los listados; para cambiarlos se envía `tagIds`. */
+  tags?: MinimalTag[];
+  /** Tags al crear o editar: `[]` los quita todos y, si no se envía, no cambian. */
+  tagIds?: string[];
   auditable?: Auditable;
   tempId?: string;
   incomes?: MinimalIncome[];
@@ -55,6 +60,7 @@ export const createExpenseFromTransaction = (
     savingProject: savingProject,
     transactionDate: transaction.date ? bankDateToApiDay(transaction.date) : undefined,
     description: transaction.description,
+    tagIds: transaction.tagIds,
     tempId: transaction.tempId,
   };
 };

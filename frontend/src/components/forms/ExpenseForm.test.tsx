@@ -6,7 +6,10 @@ import { useCreateExpense, useUpdateExpense } from '../../hooks/useExpenseMutati
 import { useCategories } from '../../hooks/useCategories';
 import { useSavingProjects } from '../../hooks/useSavingProjects';
 import type { Expense } from '../../models/expense';
+import { useTagCatalog } from '../../hooks/useTagCatalog';
+import type { Tag } from '../../models/tag';
 
+vi.mock('../../hooks/useTagCatalog');
 vi.mock('../../hooks/useExpenseMutations');
 vi.mock('../../hooks/useCategories');
 vi.mock('../../hooks/useSavingProjects');
@@ -22,8 +25,14 @@ const existingExpense: Expense = {
   category: { _id: 'cat-1', name: 'Comida' },
 };
 
+const tags: Tag[] = [
+  { _id: 't1', name: 'Oporto', color: 'blue', isEnabled: true },
+  { _id: 't2', name: 'Hotel', color: 'green', isEnabled: true },
+];
+
 describe('ExpenseForm', () => {
   beforeEach(() => {
+    vi.mocked(useTagCatalog).mockReturnValue({ tags, addTag: vi.fn() });
     vi.spyOn(message, 'success').mockReturnValue(undefined as never);
     createExpense.mockReset().mockResolvedValue({});
     updateExpense.mockReset().mockResolvedValue({});
@@ -82,5 +91,22 @@ describe('ExpenseForm', () => {
     expect(payload.transactionDate).toBe('2025-03-05');
     expect(onSuccess).toHaveBeenCalled();
     expect(createExpense).not.toHaveBeenCalled();
+  });
+
+  it('al editar conserva los tags que ya tenía y, si se quita el último, envía la lista vacía', async () => {
+    const initialTags = [{ _id: 't1', name: 'Oporto', color: 'blue' as const }];
+    render(<ExpenseForm initialData={{ ...existingExpense, tags: initialTags }} />);
+    const save = () => userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
+
+    expect(screen.getByText('Oporto')).toBeInTheDocument();
+    await save();
+    await waitFor(() => expect(updateExpense).toHaveBeenCalledTimes(1));
+    expect(updateExpense.mock.calls[0][1]).toMatchObject({ tagIds: ['t1'], tags: undefined });
+
+    const tag = screen.getByText('Oporto').closest('.ant-tag')!;
+    await userEvent.click(tag.querySelector('.ant-tag-close-icon')!);
+    await save();
+    await waitFor(() => expect(updateExpense).toHaveBeenCalledTimes(2));
+    expect(updateExpense.mock.calls[1][1]).toMatchObject({ tagIds: [] });
   });
 });
