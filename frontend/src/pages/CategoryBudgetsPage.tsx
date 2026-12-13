@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Button,
   Modal,
-  Table,
   Card,
   Row,
   Col,
@@ -14,6 +13,7 @@ import {
   message,
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { useAllCategoryBudgets } from '../hooks/useCategoryBudgets';
 import { useDeleteCategoryBudget } from '../hooks/useCategoryBudgetMutations';
 import type { CategoryBudget } from '../models/categoryBudget';
@@ -148,9 +148,18 @@ export const CategoryBudgetsPage: React.FC = () => {
       </Row>
 
       <Card variant="borderless" style={styles.tableCard}>
-        <Table
+        <ResponsiveTable
           columns={columns}
           dataSource={categoryBudgets}
+          mobile={{
+            title: 'categoryName',
+            value: 'budgetAmount',
+            meta: [
+              { key: 'month', withLabel: true },
+              { key: 'year', withLabel: true },
+            ],
+            actions: 'actions',
+          }}
           loading={loading}
           rowKey="_id"
           pagination={{ pageSize: 10, hideOnSinglePage: true }}

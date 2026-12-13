@@ -7,6 +7,7 @@ import { useCategories } from '../hooks/useCategories.ts';
 import { useDeleteExpense } from '../hooks/useExpenseMutations';
 import { answerConfirm, clickDelete } from '../test/confirmDelete';
 import { useTags } from '../hooks/useTags';
+import { mockMobileViewport } from '../test/mobileViewport';
 
 vi.mock('../hooks/useTags');
 vi.mock('../hooks/useExpenses');
@@ -194,5 +195,32 @@ describe('ExpensesPage', () => {
       await waitFor(() => expect(error).toHaveBeenCalledWith('Sin permisos'));
       expect(mockedUseExpenses).toHaveBeenLastCalledWith(expect.anything(), 0);
     });
+  });
+
+  it('en el móvil muestra los ingresos vinculados dentro de la ficha del gasto', () => {
+    const restore = mockMobileViewport();
+    const [expense] = response.data;
+    mockedUseExpenses.mockReturnValue({
+      expenses: {
+        ...response,
+        data: [
+          {
+            ...expense,
+            realAmount: 38,
+            incomes: [{ _id: 'i1', amount: 12, description: 'Bizum de Ana' }],
+          },
+        ],
+      },
+      loading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useExpenses>);
+
+    renderPage();
+
+    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
+    expect(screen.getByText('Mercadona')).toBeInTheDocument();
+    expect(screen.getByText('Ingresos vinculados')).toBeInTheDocument();
+    expect(screen.getByText('Bizum de Ana')).toBeInTheDocument();
+    restore();
   });
 });

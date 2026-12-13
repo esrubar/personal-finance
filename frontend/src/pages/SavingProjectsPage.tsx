@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Table,
   Progress,
   Tag,
   Typography,
@@ -18,6 +17,7 @@ import {
 import { EditOutlined, DeleteOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { useSavingProjects } from '../hooks/useSavingProjects';
 import { useDeleteSavingProject } from '../hooks/useSavingProjectMutations';
 import type { SavingProject } from '../models/savingProject';
@@ -310,9 +310,30 @@ export const SavingProjectsPage: React.FC = () => {
 
       {/* Main Table Content Card Container */}
       <Card variant="borderless" style={styles.tableCard}>
-        <Table
+        <ResponsiveTable
           dataSource={filteredProjects}
           columns={columns}
+          mobile={{
+            title: 'name',
+            value: 'amount',
+            fields: [
+              {
+                key: 'progress',
+                hideLabel: true,
+                when: (project) => !!project.goal && !isProvision(project),
+              },
+            ],
+            meta: [
+              'status',
+              'kind',
+              {
+                key: 'remaining',
+                withLabel: true,
+                when: (project) => !!project.goal && !isProvision(project),
+              },
+            ],
+            actions: 'actions',
+          }}
           rowKey="_id"
           loading={loading}
           pagination={toAntdPagination(

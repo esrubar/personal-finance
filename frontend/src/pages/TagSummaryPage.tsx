@@ -3,6 +3,7 @@ import { Alert, Button, Card, Col, Row, Space, Table, Tag as AntTag, Typography 
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { AmountStatistic } from '../components/AmountStatistic';
 import { AsyncContent } from '../components/AsyncContent';
 import { useTagSummary } from '../hooks/useTags';
@@ -164,9 +165,14 @@ export const TagSummaryPage: React.FC = () => {
             </Card>
 
             <Card title="Movimientos" variant="borderless" style={styles.card}>
-              <Table
+              <ResponsiveTable
                 dataSource={summary.movements}
                 columns={movementColumns}
+                mobile={{
+                  title: 'description',
+                  value: 'amount',
+                  meta: ['transactionDate', 'category'],
+                }}
                 rowKey="_id"
                 pagination={{ pageSize: 20, hideOnSinglePage: true }}
                 scroll={{ x: 'max-content' }}

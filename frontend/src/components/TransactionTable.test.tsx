@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { TransactionTable } from './TransactionTable';
 import type { BankTransaction } from '../models/bankTransaction';
 import type { SavingProject } from '../models/savingProject';
+import { mockMobileViewport } from '../test/mobileViewport';
 
 // El modal busca gastos en la API; aquí se sustituye por un botón que elige un gasto ya guardado
 vi.mock('./ListModal.tsx', () => ({
@@ -188,5 +189,20 @@ describe('TransactionTable', () => {
     fireEvent.click(screen.getAllByLabelText('Guardar Vuelos')[0]);
 
     expect(onSelectionChange).toHaveBeenCalledWith(['temp-2']);
+  });
+
+  it('en el móvil cada ficha muestra solo los campos de su tipo de movimiento', () => {
+    const restore = mockMobileViewport();
+
+    const { unmount } = renderTable(expense);
+    expect(screen.getByText('Marcar todos')).toBeInTheDocument();
+    expect(screen.getByText('Elige proyecto')).toBeInTheDocument();
+    expect(screen.queryByText('Elige gasto')).not.toBeInTheDocument();
+    unmount();
+
+    renderTable({ ...expense, type: 'income' });
+    expect(screen.getByText('Elige gasto')).toBeInTheDocument();
+    expect(screen.queryByText('Elige proyecto')).not.toBeInTheDocument();
+    restore();
   });
 });

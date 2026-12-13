@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Button,
-  Table,
   Space,
   Modal,
   Popconfirm,
@@ -14,6 +13,7 @@ import {
   Tag,
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { useUsers } from '../hooks/useUsers';
 import { useDeleteUser } from '../hooks/useUserMutations';
 import type { User } from '../models/user';
@@ -173,9 +173,14 @@ export const UsersPage: React.FC = () => {
 
       {/* User List Table */}
       <Card variant="borderless" style={styles.tableCard}>
-        <Table
+        <ResponsiveTable
           columns={columns}
           dataSource={filteredUsers}
+          mobile={{
+            title: 'name',
+            meta: ['role'],
+            actions: 'actions',
+          }}
           loading={loading}
           rowKey="_id"
           pagination={toAntdPagination({ total: filteredUsers.length }, page, limit, setPagination)}

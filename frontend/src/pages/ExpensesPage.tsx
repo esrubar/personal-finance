@@ -22,6 +22,7 @@ import { getColorForCategory } from '../utils/getCategoryColors';
 import { useCategories } from '../hooks/useCategories.ts';
 import { useTags } from '../hooks/useTags';
 import { TagList } from '../components/TagList';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { categoriesForType } from '../models/category.ts';
 import type {
   ExpenseProjectFilter,
@@ -249,6 +250,22 @@ export const ExpensesPage: React.FC = () => {
     );
   };
 
+  /** En el móvil los ingresos vinculados van en la ficha del gasto, sin desplegar. */
+  const linkedIncomes = ({ incomes }: Expense) =>
+    !!incomes?.length && (
+      <div style={styles.linkedIncomes}>
+        <Text type="secondary">Ingresos vinculados</Text>
+        {incomes.map((income) => (
+          <div key={income._id} style={styles.linkedIncome}>
+            <Text type="secondary">{income.description}</Text>
+            <Text strong style={styles.nestedIncomeAmount}>
+              {formatAmount(income.amount)}
+            </Text>
+          </div>
+        ))}
+      </div>
+    );
+
   const handleOpenModal = () => {
     setEditingExpense(null);
     setIsModalOpen(true);
@@ -339,8 +356,19 @@ export const ExpensesPage: React.FC = () => {
 
       {/* Main Content Table */}
       <Card variant="borderless" style={styles.tableCard}>
-        <Table<Expense>
+        <ResponsiveTable<Expense>
           columns={columns}
+          mobile={{
+            title: 'description',
+            value: 'amount',
+            meta: [
+              'date',
+              'category',
+              { key: 'savingproject', when: (record) => !!record.savingProject },
+            ],
+            actions: 'actions',
+            details: linkedIncomes,
+          }}
           dataSource={expenses?.data}
           loading={loading}
           pagination={toAntdPagination(expenses?.meta, page, limit, setPagination)}
@@ -428,6 +456,17 @@ const styles = {
     padding: '8px 16px',
     background: '#fafafa',
     borderRadius: '6px',
+  },
+  linkedIncomes: {
+    padding: '8px 12px',
+    background: '#fafafa',
+    borderRadius: '6px',
+    fontSize: '13px',
+  },
+  linkedIncome: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    gap: '12px',
   },
   nestedFallback: {
     paddingLeft: '16px',

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import dayjs from 'dayjs';
 import {
   Button,
-  Table,
   Space,
   Modal,
   Popconfirm,
@@ -21,6 +20,7 @@ import { useIncomes } from '../hooks/useIncomes';
 import { useCategories } from '../hooks/useCategories.ts';
 import { useTags } from '../hooks/useTags';
 import { TagList } from '../components/TagList';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { categoriesForType } from '../models/category.ts';
 import { getColorForCategory } from '../utils/getCategoryColors.ts';
 import { IncomeForm } from '../components/forms/IncomeForm.tsx';
@@ -258,8 +258,14 @@ export const IncomesPage: React.FC = () => {
 
       {/* Income List Table */}
       <Card variant="borderless" style={styles.tableCard}>
-        <Table<Income>
+        <ResponsiveTable<Income>
           columns={columns}
+          mobile={{
+            title: 'description',
+            value: 'amount',
+            meta: ['date', 'category'],
+            actions: 'actions',
+          }}
           dataSource={incomes?.data}
           loading={loading}
           rowKey="_id"

@@ -125,8 +125,8 @@ export const MainLayout = () => {
           </Space>
         </Header>
 
-        <Content style={styles.content}>
-          <div style={styles.contentContainer}>
+        <Content className="page-frame" style={styles.content}>
+          <div className="page-content" style={styles.contentContainer}>
             {/* Aquí y no en App: el menú sigue visible mientras se descarga la página */}
             <Suspense
               fallback={

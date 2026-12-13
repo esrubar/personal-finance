@@ -4,6 +4,7 @@ import { ArrowLeftOutlined, WalletOutlined } from '@ant-design/icons';
 import { Column } from '@ant-design/plots';
 import { useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type { Expense } from '../models/expense';
 import { useExpensesByCategory } from '../hooks/useExpenses';
 import { AmountStatistic } from '../components/AmountStatistic';
@@ -15,6 +16,7 @@ const { Title, Text } = Typography;
 export const CategoryEntriesPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
   const { expenses = [], loading } = useExpensesByCategory(id!);
 
@@ -69,7 +71,7 @@ export const CategoryEntriesPage: React.FC = () => {
       title: 'Fecha',
       dataIndex: 'transactionDate',
       key: 'transactionDate',
-      width: 150,
+      width: isMobile ? 104 : 150,
       render: (date: string) => formatApiDay(date),
       sorter: (a: Expense, b: Expense) =>
         dayjs(a.transactionDate).unix() - dayjs(b.transactionDate).unix(),
@@ -89,7 +91,7 @@ export const CategoryEntriesPage: React.FC = () => {
       dataIndex: 'realAmount',
       key: 'realAmount',
       align: 'right' as const,
-      width: 150,
+      width: isMobile ? 112 : 150,
       render: (amount: number) => (
         <Text strong style={styles.amountValue}>
           -{formatAmount(amount)}
@@ -155,6 +157,8 @@ export const CategoryEntriesPage: React.FC = () => {
         <Table
           dataSource={expenses}
           columns={columns}
+          // En el móvil sigue siendo una tabla, para poder ordenar: solo tiene tres columnas
+          size={isMobile ? 'small' : undefined}
           rowKey="_id"
           loading={loading}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
