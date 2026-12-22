@@ -31,6 +31,10 @@ const UserSchema = new mongoose.Schema(
   },
 );
 
+// El nombre identifica al usuario al entrar: no puede repetirse. Si se repite, MongoDB lanza un error
+// de clave duplicada que se traduce a 409.
+UserSchema.index({ name: 1 }, { unique: true });
+
 // Model (hot-reload safe)
 export const UserModel: Model<User> =
   mongoose.models.User ?? mongoose.model<User>('User', UserSchema);

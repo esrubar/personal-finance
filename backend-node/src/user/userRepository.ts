@@ -1,12 +1,19 @@
 import bcrypt from 'bcrypt';
 import { createAuditable } from '../auditable/auditableService';
 import { BadRequestError, ConflictError, UnauthorizedError } from '../errors/errors';
+import { isDuplicateKeyError } from '../errors/mongoErrors';
 import { toMinimalUser } from './userMapper';
 import { UserModel } from './userModel';
 import { MinimalUser, UserAuthProjection, UserDocument } from './user';
 
 /** Mensaje único de login fallido: no distingue usuario inexistente de contraseña incorrecta. */
 export const INVALID_CREDENTIALS = 'Usuario o contraseña incorrectos';
+
+export const DUPLICATE_USER_MESSAGE = 'El nombre de usuario ya existe';
+
+/** Traduce el error del índice único de `name` a un 409 en español. */
+export const toUserConflict = (err: unknown): unknown =>
+  isDuplicateKeyError(err) ? new ConflictError(DUPLICATE_USER_MESSAGE) : err;
 
 let dummyHash: Promise<string> | undefined;
 const getDummyHash = () => (dummyHash ??= bcrypt.hash('dummy-password', 10));
@@ -17,15 +24,20 @@ export class UserRepository {
     Validation.password(password);
 
     const user: UserDocument | null = await UserModel.findOne({ name });
-    if (user) throw new ConflictError('El nombre de usuario ya existe');
+    if (user) throw new ConflictError(DUPLICATE_USER_MESSAGE);
 
     const hashPassword = await bcrypt.hash(password, 10);
 
-    return await UserModel.create({
-      name,
-      password: hashPassword,
-      auditable: createAuditable(),
-    });
+    try {
+      return await UserModel.create({
+        name,
+        password: hashPassword,
+        auditable: createAuditable(),
+      });
+    } catch (err) {
+      // Otro registro a la vez con el mismo nombre ha pasado también la comprobación anterior
+      throw toUserConflict(err);
+    }
   }
 
   static async login(name: unknown, password: unknown): Promise<MinimalUser> {
