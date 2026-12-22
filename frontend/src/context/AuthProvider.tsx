@@ -3,7 +3,11 @@ import { message } from 'antd';
 import { onSessionExpired } from '../api/axios';
 import * as loginDataSource from '../data/loginDataSource.ts';
 import type { MinimalUser } from '../models/user';
+import { preloadPage } from '../pages/privatePages';
 import { AuthContext } from './AuthContext';
+
+// Si falla la descarga se sigue adelante: la página se vuelve a pedir al abrirla
+const tryPreloadPage = (pathname: string) => preloadPage(pathname).catch(() => {});
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<MinimalUser | null>(null);
@@ -12,8 +16,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     // Al montar la app, verificamos si hay una sesión activa ejecutando /me
     const initAuth = async () => {
+      // La página se descarga a la vez que se comprueba la sesión, para que al abrirla ya esté y no
+      // se muestre la espera del `Suspense` (ver `lazyPage`)
+      const { pathname } = window.location;
+      const currentPage = tryPreloadPage(pathname);
       try {
         const userData = await loginDataSource.getMe();
+        // Con sesión, `/` redirige al resumen. No se descarga antes porque sin sesión es el login
+        await (pathname === '/' ? tryPreloadPage('/overview') : currentPage);
         setUser(userData);
         setIsAuthenticated(true);
       } catch {

@@ -9,6 +9,9 @@ import { PrivateRoute } from '../components/PrivateRoute';
 import { PublicRoute } from '../components/PublicRoute';
 import api from '../api/axios';
 import * as loginDataSource from '../data/loginDataSource';
+import { preloadPage } from '../pages/privatePages';
+
+vi.mock('../pages/privatePages', () => ({ preloadPage: vi.fn() }));
 
 const alice = { _id: 'u1', name: 'alice', role: 'admin' };
 
@@ -67,6 +70,7 @@ const failedRequest = (url: string) => act(() => api.get(url).then(undefined, ()
 let infoSpy: MockInstance<typeof message.info>;
 
 beforeEach(() => {
+  vi.mocked(preloadPage).mockReset().mockResolvedValue();
   infoSpy = vi.spyOn(message, 'info').mockImplementation(() => undefined as never);
 });
 
@@ -91,6 +95,76 @@ describe('AuthProvider al cargar la app', () => {
 
     expect(await screen.findByText('página de login')).toBeInTheDocument();
     expect(infoSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthProvider al precargar la página', () => {
+  // AuthProvider está fuera del router y lee la URL del navegador
+  const openApp = (path: string) => {
+    window.history.replaceState(null, '', path);
+    renderApp(path);
+  };
+
+  /** Deja pendiente la descarga de la página hasta que se llame a la función que devuelve. */
+  const holdDownload = () => {
+    let finish = () => {};
+    vi.mocked(preloadPage).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    return () => act(async () => finish());
+  };
+
+  /** Espera a que se procese la respuesta de `/api/auth/me`. */
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('la pide sin esperar a la sesión y abre la sesión cuando está descargada', async () => {
+    api.defaults.adapter = fakeApi(alice);
+    const finishDownload = holdDownload();
+
+    openApp('/overview');
+    expect(preloadPage).toHaveBeenCalledExactlyOnceWith('/overview');
+
+    await settle();
+    expect(screen.queryByText('alice (admin)')).not.toBeInTheDocument();
+
+    await finishDownload();
+    expect(screen.getByText('alice (admin)')).toBeInTheDocument();
+  });
+
+  it('sin sesión muestra el login sin esperar a la descarga', async () => {
+    api.defaults.adapter = fakeApi(null);
+    holdDownload();
+
+    openApp('/overview');
+
+    expect(await screen.findByText('página de login')).toBeInTheDocument();
+  });
+
+  it('abre la sesión aunque falle la descarga', async () => {
+    api.defaults.adapter = fakeApi(alice);
+    vi.mocked(preloadPage).mockRejectedValue(new Error('sin conexión'));
+
+    openApp('/overview');
+
+    expect(await screen.findByText('alice (admin)')).toBeInTheDocument();
+  });
+
+  it('en / descarga el resumen si hay sesión', async () => {
+    api.defaults.adapter = fakeApi(alice);
+
+    openApp('/');
+
+    expect(await screen.findByText('alice (admin)')).toBeInTheDocument();
+    expect(preloadPage).toHaveBeenCalledWith('/overview');
+  });
+
+  it('en / no descarga el resumen si no hay sesión', async () => {
+    api.defaults.adapter = fakeApi(null);
+
+    openApp('/');
+
+    expect(await screen.findByText('página de login')).toBeInTheDocument();
+    expect(preloadPage).not.toHaveBeenCalledWith('/overview');
   });
 });
 
