@@ -9,6 +9,7 @@
     "test:ui": "vitest --ui --watch --test-timeout=0",
     "start": "tsx src/index.ts",
     "migrate:calendar-days": "tsx scripts/normalize-calendar-days.ts",
+    "migrate:user-id": "tsx scripts/assign-user-ids.ts",
     "dev": "tsx watch src/index.ts",
     "format": "prettier --write 'src/**/*.ts'",
     "lint": "eslint .",
