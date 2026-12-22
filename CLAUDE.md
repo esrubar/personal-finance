@@ -97,17 +97,26 @@ Organizado por módulo de dominio (`expense/`, `income/`, `category/`, `category
 - `<modulo>Model.ts` — esquema Mongoose (`mongoose.models.X ?? mongoose.model(...)`).
 - `<modulo>DTO.ts` / `<modulo>Mapper.ts` — DTOs y mapeos.
 - `<modulo>Service.ts` — lógica de negocio (funciones exportadas, no clases).
-- `<modulo>Controller.ts` — handlers finos: leen `req.user`, llaman al service y responden.
+- `<modulo>Controller.ts` — handlers finos: leen el usuario con `getCurrentUser(req)`, llaman al service y
+  responden.
 - `<modulo>Routes.ts` — `Router` de Express; las rutas protegidas usan `authMiddleware`.
 
 Puntos clave:
 
 - `app.ts` registra las rutas bajo `/api/...` y también `/login`, `/register`, `/logout`.
 - Autenticación con JWT en la cookie httpOnly `access_token`; `authMiddleware` pone el payload en
-  `req.user` (`id`, `name`, `role`). `roleMiddleware` controla roles.
+  `req.user` (`_id`, `name`, `role`). `roleMiddleware` controla roles.
+- El dueño de un documento es `userId` (`_id` del usuario, no su nombre, que puede cambiar). Los
+  services reciben un `CurrentUser` (`{ _id, name }`), filtran por `userId: user._id` y comprueban
+  la propiedad con `isOwnedBy(doc, user)`. En los aggregate tiene que ser un `ObjectId`: un texto no
+  da error, simplemente no encuentra nada.
 - Todas las entidades llevan un subdocumento `auditable` (`createdAt`, `updatedAt`, `createdBy`,
-  `updatedBy`); usar `createAuditable(userName)` / `getAuditableUpdateFields(userName)` de
-  `auditable/auditableService.ts`. Los datos se filtran por el usuario (`user.name`).
+  `updatedBy`), solo para auditoría. Al crear, usar `...ownedBy(user)` (añade `userId` y
+  `auditable`); al editar, `updateAuditable` o `getAuditableUpdateFields(user.name)`. Están en
+  `auditable/auditableService.ts`.
+- Los datos anteriores a `userId` se migran con `yarn --cwd backend-node migrate:user-id` (sin
+  `--apply` solo informa). En producción: aplicar antes de desplegar, desplegar y volver a aplicar
+  con `--drop-old-indexes`. Una entidad nueva con `userId` no necesita migración.
 - Los efectos colaterales entre entidades (p. ej. un gasto que descuenta de un proyecto de ahorro)
   se hacen en el service con transacciones de Mongoose (`session.withTransaction`), **no** con
   hooks de Mongoose.
