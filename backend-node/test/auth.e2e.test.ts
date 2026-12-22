@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../src/app';
 import { UserModel } from '../src/user/userModel';
 import { INVALID_CREDENTIALS } from '../src/user/userRepository';
 import { authCookie } from './helpers';
+
+// El índice único tiene que existir antes de probar los duplicados
+beforeAll(() => UserModel.init());
 
 describe('authMiddleware', () => {
   it('responde 401 sin cookie', async () => {
@@ -72,6 +75,18 @@ describe('registro, login y logout', () => {
 
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ message: 'El nombre de usuario ya existe' });
+    expect(await UserModel.countDocuments()).toBe(1);
+  });
+
+  it('dos registros a la vez con el mismo nombre: solo se crea uno y el otro recibe 409', async () => {
+    const send = () => request(app).post('/register').send({ name: 'carol', password: 'secreta' });
+
+    const responses = await Promise.all([send(), send()]);
+
+    expect(responses.map((res) => res.status).sort()).toEqual([200, 409]);
+    expect(responses.find((res) => res.status === 409)?.body).toEqual({
+      message: 'El nombre de usuario ya existe',
+    });
     expect(await UserModel.countDocuments()).toBe(1);
   });
 

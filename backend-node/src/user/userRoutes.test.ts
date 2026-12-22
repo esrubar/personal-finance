@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../app';
 import { authCookie } from '../../test/helpers';
@@ -7,6 +7,9 @@ import { UserModel } from './userModel';
 import { UserRepository } from './userRepository';
 
 const admin = authCookie('admin', UserRole.ADMIN);
+
+// El índice único tiene que existir antes de probar los duplicados
+beforeAll(() => UserModel.init());
 
 describe('/api/users', () => {
   let id: string;
@@ -54,6 +57,28 @@ describe('/api/users', () => {
     expect(login.status).toBe(200);
   });
 
+  it('no permite cambiar el nombre por el de otro usuario: 409', async () => {
+    await UserRepository.create('dave', 'secreta');
+
+    const res = await request(app)
+      .put(`/api/users/${id}`)
+      .set('Cookie', admin)
+      .send({ name: 'dave' });
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ message: 'El nombre de usuario ya existe' });
+    expect((await UserModel.findById(id).lean())?.name).toBe('carol');
+  });
+
+  it('guardar sin cambiar el nombre no da conflicto', async () => {
+    const res = await request(app)
+      .put(`/api/users/${id}`)
+      .set('Cookie', admin)
+      .send({ name: 'carol' });
+
+    expect(res.status).toBe(200);
+  });
+
   it('ignora la contraseña que llegue al editar', async () => {
     const before = await storedPassword();
 
@@ -76,7 +101,9 @@ describe('/api/users', () => {
   });
 
   it('solo puede acceder un administrador', async () => {
-    const res = await request(app).get('/api/users').set('Cookie', authCookie('carol'));
+    const res = await request(app)
+      .get('/api/users')
+      .set('Cookie', authCookie('carol'));
 
     expect(res.status).toBe(403);
   });
