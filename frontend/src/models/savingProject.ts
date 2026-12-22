@@ -18,6 +18,7 @@ export interface SavingProject extends MinimalSavingProject {
   status: 'active' | 'completed' | 'paused';
   // Los proyectos creados antes de este campo no lo tienen: cuentan como `saving`
   kind?: SavingProjectKind;
+  userId?: string;
   auditable: Auditable;
 }
 

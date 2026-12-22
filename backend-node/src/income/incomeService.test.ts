@@ -91,7 +91,7 @@ describe('getIncomes', () => {
   it('devuelve solo los ingresos del usuario del mes actual, con su categoría', async () => {
     const category = await createCategory('Nómina');
     await createIncomeDoc({ amount: 2000, category: category._id, description: 'Nómina' });
-    await createIncomeDoc({ amount: 999, category: category._id, userName: OTHER_USER });
+    await createIncomeDoc({ amount: 999, category: category._id, user: OTHER_USER });
     await createIncomeDoc({
       amount: 50,
       category: category._id,

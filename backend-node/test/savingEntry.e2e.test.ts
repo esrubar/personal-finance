@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 import app from '../src/app';
 import { SavingEntryModel } from '../src/savingEntry/savingEntryModel';
 import { SavingProjectModel } from '../src/savingProject/savingProjectModel';
-import { createAuditable } from '../src/auditable/auditableService';
+import { ownedBy } from '../src/auditable/auditableService';
 import { OTHER_USER, USER, authCookie, createSavingProject } from './helpers';
 
 const projectAmount = async (id: Types.ObjectId) =>
@@ -29,7 +29,7 @@ describe('POST /api/saving-entries', () => {
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ amount: 50, note: 'Paga extra' });
-    expect(res.body.auditable.createdBy).toBe(USER);
+    expect(res.body.auditable.createdBy).toBe(USER.name);
     expect(await projectAmount(project._id)).toBe(150);
   });
 
@@ -38,7 +38,7 @@ describe('POST /api/saving-entries', () => {
     const existing = await SavingEntryModel.create({
       amount: 50,
       projectId: foreign._id,
-      auditable: createAuditable(OTHER_USER),
+      ...ownedBy(OTHER_USER),
     });
     const project = await createSavingProject(100);
 
@@ -47,19 +47,19 @@ describe('POST /api/saving-entries', () => {
       projectId: project._id.toString(),
       amount: 10,
       extra: 'x',
-      auditable: { createdBy: OTHER_USER },
-      'auditable.createdBy': OTHER_USER,
+      auditable: { createdBy: OTHER_USER.name },
+      'auditable.createdBy': OTHER_USER.name,
     });
 
     expect(res.status).toBe(201);
     expect(res.body._id).not.toBe(existing._id.toString());
     expect(await SavingEntryModel.findById(existing._id).lean()).toMatchObject({
       amount: 50,
-      auditable: { createdBy: OTHER_USER },
+      auditable: { createdBy: OTHER_USER.name },
     });
     const created = await SavingEntryModel.findById(res.body._id).lean();
     expect(created).not.toHaveProperty('extra');
-    expect(created?.auditable.createdBy).toBe(USER);
+    expect(created?.auditable.createdBy).toBe(USER.name);
   });
 
   it.each([

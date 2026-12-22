@@ -27,6 +27,7 @@ import {
   SavingsBalancePoint,
   SpentFromSavingsLine,
 } from './overview';
+import { CurrentUser } from '../user/user';
 
 /**
  * Tras agrupar por categoría (`_id` = id de la categoría), descarta los grupos cuya categoría no es
@@ -52,7 +53,7 @@ export const getTotalMonthlyIncome = async (overviewParams: OverviewParams): Pro
   const result = await IncomeModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         transactionDate: { $gte: firstDay, $lte: lastDay },
       },
     },
@@ -71,7 +72,7 @@ export const getTotalMonthlyExpense = async (overviewParams: OverviewParams): Pr
   const result = await ExpenseModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         transactionDate: { $gte: firstDay, $lte: lastDay },
         ...excludeProjectExpenses(),
       },
@@ -115,7 +116,7 @@ export const getMonthlyContributions = async (
   const result: { _id: boolean; totalAmount: number }[] = await SavingEntryModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         date: { $gte: firstDay, $lte: lastDay },
       },
     },
@@ -147,7 +148,7 @@ export const getSpentFromSavings = async (
   const result: SpentFromSavingsLine[] = await ExpenseModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         transactionDate: { $gte: firstDay, $lte: lastDay },
         projectId: { $ne: null },
       },
@@ -221,7 +222,7 @@ export const getTotalMonthlyBudget = async (overviewParams: OverviewParams): Pro
   const result = await CategoryBudgetModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         month: overviewParams.month,
         year: overviewParams.year,
       },
@@ -255,7 +256,7 @@ export const getAnualIncomesAndExpenses = async (
   const incomes = await IncomeModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         transactionDate: { $gte: firstDay, $lte: lastDay },
       },
     },
@@ -288,7 +289,7 @@ export const getAnualIncomesAndExpenses = async (
   const expenses = await ExpenseModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         transactionDate: { $gte: firstDay, $lte: lastDay },
         ...excludeProjectExpenses(),
       },
@@ -324,7 +325,7 @@ export const getAnualIncomesAndExpenses = async (
     await SavingEntryModel.aggregate([
       {
         $match: {
-          'auditable.createdBy': overviewParams.userName,
+          userId: overviewParams.user._id,
           date: { $gte: firstDay, $lte: lastDay },
         },
       },
@@ -366,11 +367,11 @@ export const getMonthlyExpenseComparison = async (
   overviewParams: OverviewParams,
 ): Promise<MonthlyComparisonResponse> => {
   const { firstDay, lastDay } = getMonthRange(overviewParams.year, overviewParams.month);
-  const { userName, month, year } = overviewParams;
+  const { user, month, year } = overviewParams;
 
   const [expenses, budgets] = await Promise.all([
-    fetchMonthlyExpenses(userName, firstDay, lastDay),
-    fetchMonthlyBudgets(userName, month, year),
+    fetchMonthlyExpenses(user, firstDay, lastDay),
+    fetchMonthlyBudgets(user, month, year),
   ]);
 
   const comparison = mergeCategoryData(budgets, expenses);
@@ -388,14 +389,14 @@ export const getMonthlyExpenseComparison = async (
 
 /** Lo gastado en cada categoría calculable en un periodo, sin lo pagado desde proyectos. */
 export async function fetchMonthlyExpenses(
-  userName: string,
+  user: CurrentUser,
   start: Date,
   end: Date,
 ): Promise<AggregatedData[]> {
   return await ExpenseModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': userName,
+        userId: user._id,
         transactionDate: { $gte: start, $lte: end },
         ...excludeProjectExpenses(),
       },
@@ -435,14 +436,14 @@ export async function fetchMonthlyExpenses(
 
 /** Lo presupuestado en el mes en cada categoría calculable de gasto. */
 export async function fetchMonthlyBudgets(
-  userName: string,
+  user: CurrentUser,
   month: number,
   year: number,
 ): Promise<AggregatedData[]> {
   return CategoryBudgetModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': userName,
+        userId: user._id,
         month: month,
         year: year,
       },
@@ -529,7 +530,7 @@ export const getMonthStats = async (overviewParams: OverviewParams): Promise<Mon
   const { firstDay, lastDay } = getMonthRange(overviewParams.year, overviewParams.month);
   const [totals, expenses] = await Promise.all([
     getMonthTotals(overviewParams),
-    fetchMonthlyExpenses(overviewParams.userName, firstDay, lastDay),
+    fetchMonthlyExpenses(overviewParams.user, firstDay, lastDay),
   ]);
   return {
     ...totals,
@@ -554,7 +555,7 @@ export const getSavingsBalanceHistory = async (
   overviewParams: OverviewParams,
   today: Date = new Date(),
 ): Promise<SavingsBalancePoint[]> => {
-  const { userName } = overviewParams;
+  const { user } = overviewParams;
   const current = currentMonth(today);
   const isFuture =
     overviewParams.year * 12 + overviewParams.month > current.year * 12 + current.month;
@@ -568,7 +569,7 @@ export const getSavingsBalanceHistory = async (
   const ends = months.map((m) => getMonthRange(m.year, m.month).lastDay);
 
   const projects = await SavingProjectModel.find(
-    { 'auditable.createdBy': userName, kind: { $ne: 'provision' } },
+    { userId: user._id, kind: { $ne: 'provision' } },
     { amount: 1 },
   ).lean();
   const projectIds = projects.map((p) => p._id);
@@ -578,11 +579,11 @@ export const getSavingsBalanceHistory = async (
   const after = { $gt: ends[0] };
   const [entries, expenses] = await Promise.all([
     SavingEntryModel.find(
-      { 'auditable.createdBy': userName, projectId: { $in: projectIds }, date: after },
+      { userId: user._id, projectId: { $in: projectIds }, date: after },
       { amount: 1, date: 1 },
     ).lean(),
     ExpenseModel.find(
-      { 'auditable.createdBy': userName, projectId: { $in: projectIds }, transactionDate: after },
+      { userId: user._id, projectId: { $in: projectIds }, transactionDate: after },
       { realAmount: 1, transactionDate: 1 },
     ).lean(),
   ]);

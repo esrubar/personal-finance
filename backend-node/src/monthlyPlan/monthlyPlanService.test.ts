@@ -7,7 +7,7 @@ import {
   monthPlanNote,
   saveMonthPlan,
 } from './monthlyPlanService';
-import { createAuditable } from '../auditable/auditableService';
+import { ownedBy } from '../auditable/auditableService';
 import { CategoryModel } from '../category/categoryModel';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
@@ -42,10 +42,10 @@ describe('getLastMonthPlan', () => {
 
   /** Presupuesto y aportación de un mes, los dos con el mismo importe para reconocerlo. */
   const createPlan = async (year: number, month: number, amount: number) => {
-    const auditable = createAuditable(USER);
-    await CategoryBudgetModel.create({ categoryId, year, month, budgetAmount: amount, auditable });
+    const owned = ownedBy(USER);
+    await CategoryBudgetModel.create({ categoryId, year, month, budgetAmount: amount, ...owned });
     const date = new Date(Date.UTC(year, month - 1, 3));
-    await SavingEntryModel.create({ projectId, amount, date, auditable });
+    await SavingEntryModel.create({ projectId, amount, date, ...owned });
   };
 
   beforeEach(async () => {
@@ -69,7 +69,7 @@ describe('getLastMonthPlan', () => {
     { name: 'febrero copia enero', month: 2, amount: 2601 },
     { name: 'marzo copia febrero', month: 3, amount: 2602 },
   ])('$name', async ({ month, amount }) => {
-    const plan = await getLastMonthPlan({ userName: USER, year: 2026, month });
+    const plan = await getLastMonthPlan({ user: USER, year: 2026, month });
 
     expect(plan).toEqual([
       { _id: expect.any(String), categoryId, amount },
@@ -79,7 +79,7 @@ describe('getLastMonthPlan', () => {
 });
 
 describe('saveMonthPlan', () => {
-  const period = { userName: USER, month: 12, year: 2026 };
+  const period = { user: USER, month: 12, year: 2026 };
 
   const projectAmount = async (id: Types.ObjectId) =>
     (await SavingProjectModel.findById(id).lean())?.amount;
@@ -171,20 +171,20 @@ describe('saveMonthPlan', () => {
     const projectId = project._id.toString();
     const date = day('2026-12-10');
     await SavingEntryModel.create([
-      { projectId, amount: 40, note: 'Manual', date, auditable: createAuditable(USER) },
+      { projectId, amount: 40, note: 'Manual', date, ...ownedBy(USER) },
       {
         projectId,
         amount: 50,
         note: monthPlanNote(11, 2026),
         date,
-        auditable: createAuditable(USER),
+        ...ownedBy(USER),
       },
       {
         projectId,
         amount: 60,
         note: monthPlanNote(12, 2026),
         date,
-        auditable: createAuditable(OTHER_USER),
+        ...ownedBy(OTHER_USER),
       },
     ]);
 
@@ -239,12 +239,12 @@ describe('saveMonthPlan', () => {
   it('deja una sola aportación por proyecto si había duplicadas de antes', async () => {
     const { categoryId, project } = await setup();
     const projectId = project._id.toString();
-    const auditable = createAuditable(USER);
+    const owned = ownedBy(USER);
     const date = day('2026-12-03');
     const note = monthPlanNote(12, 2026);
     await SavingEntryModel.create([
-      { projectId, amount: 100, note, date, auditable },
-      { projectId, amount: 100, note, date, auditable },
+      { projectId, amount: 100, note, date, ...owned },
+      { projectId, amount: 100, note, date, ...owned },
     ]);
 
     expect(await getMonthPlan(period)).toContainEqual(
@@ -299,18 +299,18 @@ describe('getMonthPlan', () => {
   it('devuelve los presupuestos del mes y las aportaciones del plan, no las manuales', async () => {
     const categoryId = new Types.ObjectId().toString();
     const projectId = new Types.ObjectId();
-    const auditable = createAuditable(USER);
+    const owned = ownedBy(USER);
     const date = day('2026-12-03');
     await CategoryBudgetModel.create([
-      { categoryId, month: 12, year: 2026, budgetAmount: 300, auditable },
-      { categoryId, month: 11, year: 2026, budgetAmount: 999, auditable },
+      { categoryId, month: 12, year: 2026, budgetAmount: 300, ...owned },
+      { categoryId, month: 11, year: 2026, budgetAmount: 999, ...owned },
     ]);
     await SavingEntryModel.create([
-      { projectId, amount: 100, note: monthPlanNote(12, 2026), date, auditable },
-      { projectId, amount: 40, note: 'Manual', date, auditable },
+      { projectId, amount: 100, note: monthPlanNote(12, 2026), date, ...owned },
+      { projectId, amount: 40, note: 'Manual', date, ...owned },
     ]);
 
-    expect(await getMonthPlan({ userName: USER, month: 12, year: 2026 })).toEqual([
+    expect(await getMonthPlan({ user: USER, month: 12, year: 2026 })).toEqual([
       { _id: expect.any(String), categoryId, amount: 300 },
       { _id: expect.any(String), projectId: projectId.toString(), amount: 100 },
     ]);
@@ -319,7 +319,7 @@ describe('getMonthPlan', () => {
 
 describe('getPlanHistory', () => {
   const NOW = day('2026-12-12');
-  const JANUARY = { userName: USER, month: 1, year: 2027 };
+  const JANUARY = { user: USER, month: 1, year: 2027 };
 
   const createExpenseCategory = async (data: object = {}) =>
     (
@@ -327,7 +327,7 @@ describe('getPlanHistory', () => {
         name: 'Compra',
         type: 'expense',
         isCalculable: true,
-        auditable: createAuditable(USER),
+        ...ownedBy(USER),
         ...data,
       })
     )._id;
@@ -341,7 +341,7 @@ describe('getPlanHistory', () => {
       year,
       month,
       budgetAmount,
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
 
   it.each([
@@ -350,14 +350,14 @@ describe('getPlanHistory', () => {
     { name: 'uno futuro no usa el mes en curso', month: 1, year: 2027, months: [9, 10, 11] },
     { name: 'ni meses aún sin empezar', month: 6, year: 2027, months: [9, 10, 11] },
   ])('$name', async ({ month, year, months }) => {
-    const history = await getPlanHistory({ userName: USER, month, year }, NOW);
+    const history = await getPlanHistory({ user: USER, month, year }, NOW);
 
     expect(history.months.map((m) => m.month)).toEqual(months);
     expect(history.categories).toEqual([]);
   });
 
   it('en el cambio de año cada mes lleva su año', async () => {
-    const { months } = await getPlanHistory({ userName: USER, month: 2, year: 2026 }, NOW);
+    const { months } = await getPlanHistory({ user: USER, month: 2, year: 2026 }, NOW);
 
     expect(months).toEqual([
       { month: 11, year: 2025 },
@@ -418,7 +418,7 @@ describe('getPlanHistory', () => {
     const notCalculable = await createExpenseCategory({ name: 'Traspasos', isCalculable: false });
     const project = await createSavingProject();
     await spend(category, '2026-11-10', 500, { projectId: project._id });
-    await spend(category, '2026-11-10', 500, { userName: OTHER_USER });
+    await spend(category, '2026-11-10', 500, { user: OTHER_USER });
     await spend(notCalculable, '2026-11-10', 500);
     await budget(notCalculable, 2026, 11, 500);
 
@@ -426,8 +426,8 @@ describe('getPlanHistory', () => {
   });
 
   describe('fondos para gastos', () => {
-    const createProvision = async (userName = USER) => {
-      const project = await createSavingProject(320, userName);
+    const createProvision = async (user = USER) => {
+      const project = await createSavingProject(320, user);
       await SavingProjectModel.updateOne({ _id: project._id }, { kind: 'provision' });
       return project._id;
     };
@@ -437,7 +437,7 @@ describe('getPlanHistory', () => {
         projectId,
         amount: 150,
         date: day(date),
-        auditable: createAuditable(USER),
+        ...ownedBy(USER),
       });
 
     const projectsOf = async () => (await getPlanHistory(JANUARY, NOW)).projects;
@@ -498,7 +498,7 @@ describe('getPlanHistory', () => {
       await spend(category, '2026-11-15', 100, { projectId: saving });
       await contribute(await createProvision(), '2026-10-03');
       const other = await createProvision(OTHER_USER);
-      await spend(category, '2026-11-15', 100, { projectId: other, userName: OTHER_USER });
+      await spend(category, '2026-11-15', 100, { projectId: other, user: OTHER_USER });
 
       expect(await projectsOf()).toEqual([]);
     });

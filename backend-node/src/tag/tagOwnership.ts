@@ -1,6 +1,7 @@
 import { ClientSession } from 'mongoose';
 import { BadRequestError } from '../errors/errors';
 import { TagModel } from './tagModel';
+import { CurrentUser } from '../user/user';
 
 /**
  * Comprueba que todos los tags existen y son del usuario; si no, lanza `BadRequestError`. Los ids ya
@@ -9,7 +10,7 @@ import { TagModel } from './tagModel';
  */
 export const assertOwnTags = async (
   ids: string[],
-  userName: string,
+  user: CurrentUser,
   session: ClientSession | null = null,
 ): Promise<void> => {
   const uniqueIds = [...new Set(ids)];
@@ -17,7 +18,7 @@ export const assertOwnTags = async (
 
   const owned = await TagModel.countDocuments({
     _id: { $in: uniqueIds },
-    'auditable.createdBy': userName,
+    userId: user._id,
   }).session(session);
   if (owned !== uniqueIds.length) throw new BadRequestError('El tag no existe');
 };

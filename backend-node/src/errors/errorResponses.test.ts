@@ -13,6 +13,7 @@ import {
   createIncomeDoc,
   createSavingProject,
 } from '../../test/helpers';
+import { CurrentUser } from '../user/user';
 
 const get = (url: string) => request(app).get(url).set('Cookie', authCookie());
 
@@ -22,35 +23,35 @@ describe.each([
   {
     route: 'GET /api/categories/:id',
     url: (id: string) => `/api/categories/${id}`,
-    create: (userName: string) => createCategory('Comida', userName),
+    create: (user: CurrentUser) => createCategory('Comida', user),
     notFound: 'La categoría no existe',
     forbidden: 'No tienes permiso para acceder a esta categoría',
   },
   {
     route: 'GET /api/saving-projects/:id',
     url: (id: string) => `/api/saving-projects/${id}`,
-    create: (userName: string) => createSavingProject(100, userName),
+    create: (user: CurrentUser) => createSavingProject(100, user),
     notFound: 'El proyecto de ahorro no existe',
     forbidden: 'No tienes permiso para acceder a este proyecto de ahorro',
   },
   {
     route: 'GET /api/saving-projects/:id/entries',
     url: (id: string) => `/api/saving-projects/${id}/entries`,
-    create: (userName: string) => createSavingProject(100, userName),
+    create: (user: CurrentUser) => createSavingProject(100, user),
     notFound: 'El proyecto de ahorro no existe',
     forbidden: 'No tienes permiso para acceder a este proyecto de ahorro',
   },
   {
     route: 'GET /api/expenses/:id',
     url: (id: string) => `/api/expenses/${id}`,
-    create: (userName: string) => createExpenseDoc({ amount: 10, category, userName }),
+    create: (user: CurrentUser) => createExpenseDoc({ amount: 10, category, user }),
     notFound: 'El gasto no existe',
     forbidden: 'No tienes permiso para acceder a este gasto',
   },
   {
     route: 'GET /api/incomes/:id',
     url: (id: string) => `/api/incomes/${id}`,
-    create: (userName: string) => createIncomeDoc({ amount: 10, category, userName }),
+    create: (user: CurrentUser) => createIncomeDoc({ amount: 10, category, user }),
     notFound: 'El ingreso no existe',
     forbidden: 'No tienes permiso para acceder a este ingreso',
   },

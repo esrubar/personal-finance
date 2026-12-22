@@ -13,7 +13,7 @@ import {
   getSavingsBalanceHistory,
 } from './overviewService';
 import { Request, Response } from 'express';
-import { getUserName } from '../middlewares/authMiddleware';
+import { getCurrentUser } from '../middlewares/authMiddleware';
 import { PeriodQuery } from '../validation/common';
 
 type PeriodRequest = Request<object, unknown, unknown, Record<keyof PeriodQuery, string>>;
@@ -21,7 +21,7 @@ type PeriodRequest = Request<object, unknown, unknown, Record<keyof PeriodQuery,
 const periodParams = (req: PeriodRequest) => ({
   month: Number(req.query.month),
   year: Number(req.query.year),
-  userName: getUserName(req),
+  user: getCurrentUser(req),
 });
 
 /** Solo los totales del mes y sus gastos por categoría, sin evolución ni comparativas. */

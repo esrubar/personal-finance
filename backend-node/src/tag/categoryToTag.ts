@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { createAuditable, getAuditableUpdateFields } from '../auditable/auditableService';
+import { ownedBy, getAuditableUpdateFields } from '../auditable/auditableService';
 import { CategoryModel } from '../category/categoryModel';
 import { assertOwnCategories } from '../category/categoryOwnership';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
@@ -9,6 +9,7 @@ import { IncomeModel } from '../income/incomeModel';
 import { TagDocument, toTagNameKey } from './tag';
 import { TagModel } from './tagModel';
 import { ConvertCategoryInput } from './tagSchema';
+import { CurrentUser } from '../user/user';
 
 export interface ConvertCategoryResult {
   tag: TagDocument;
@@ -27,13 +28,13 @@ export interface ConvertCategoryResult {
  */
 export const convertCategoryToTag = async (
   { categoryId, targetCategoryId, name }: ConvertCategoryInput,
-  userName: string,
+  user: CurrentUser,
 ): Promise<ConvertCategoryResult> =>
   mongoose.connection.transaction(async (session) => {
     if (categoryId.toLowerCase() === targetCategoryId.toLowerCase()) {
       throw new BadRequestError('Elige una categoría distinta de la que vas a convertir');
     }
-    await assertOwnCategories([categoryId, targetCategoryId], userName, session);
+    await assertOwnCategories([categoryId, targetCategoryId], user, session);
     const source = await CategoryModel.findById(categoryId).session(session).orFail();
     const target = await CategoryModel.findById(targetCategoryId).session(session).orFail();
     // Las categorías antiguas pueden no tener tipo: valen para cualquiera
@@ -42,19 +43,19 @@ export const convertCategoryToTag = async (
     }
 
     const nameKey = toTagNameKey(name);
-    const owner = { 'auditable.createdBy': userName };
+    const owner = { userId: user._id };
     const existingTag = await TagModel.findOne({ ...owner, nameKey }).session(session);
     const tag =
       existingTag ??
       (
-        await TagModel.create([{ name, nameKey, auditable: createAuditable(userName) }], {
+        await TagModel.create([{ name, nameKey, ...ownedBy(user) }], {
           session,
         })
       )[0];
 
     const filter = { ...owner, category: source._id };
     const changes = {
-      $set: { category: target._id, ...getAuditableUpdateFields(userName) },
+      $set: { category: target._id, ...getAuditableUpdateFields(user.name) },
       $addToSet: { tagIds: tag._id },
     };
     // En serie: comparten sesión
@@ -62,7 +63,7 @@ export const convertCategoryToTag = async (
     const incomes = await IncomeModel.updateMany(filter, changes, { session });
     await CategoryModel.updateOne(
       { _id: source._id },
-      { $set: { isEnabled: false, ...getAuditableUpdateFields(userName) } },
+      { $set: { isEnabled: false, ...getAuditableUpdateFields(user.name) } },
       { session },
     );
     // En los presupuestos `categoryId` se guarda como texto

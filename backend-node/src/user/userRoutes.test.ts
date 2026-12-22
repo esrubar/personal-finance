@@ -1,12 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../app';
-import { authCookie } from '../../test/helpers';
+import { authCookie, testUser } from '../../test/helpers';
 import { UserRole } from './user';
 import { UserModel } from './userModel';
 import { UserRepository } from './userRepository';
 
-const admin = authCookie('admin', UserRole.ADMIN);
+const admin = authCookie(testUser('admin'), UserRole.ADMIN);
 
 // El índice único tiene que existir antes de probar los duplicados
 beforeAll(() => UserModel.init());
@@ -103,7 +103,7 @@ describe('/api/users', () => {
   it('solo puede acceder un administrador', async () => {
     const res = await request(app)
       .get('/api/users')
-      .set('Cookie', authCookie('carol'));
+      .set('Cookie', authCookie(testUser('carol')));
 
     expect(res.status).toBe(403);
   });

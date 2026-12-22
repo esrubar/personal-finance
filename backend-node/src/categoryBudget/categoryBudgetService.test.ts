@@ -9,7 +9,7 @@ import {
 } from './categoryBudgetService';
 import { CategoryBudgetModel } from './categoryBudgetModel';
 import { CreateCategoryBudgetInput } from './categoryBudgetSchema';
-import { createAuditable } from '../auditable/auditableService';
+import { ownedBy } from '../auditable/auditableService';
 import { OTHER_USER, USER, createCategory } from '../../test/helpers';
 
 const categoryNotFound = { status: 400, message: 'La categoría no existe' };
@@ -96,7 +96,7 @@ describe('categoryBudgetService.create con un presupuesto repetido', () => {
       month: 1,
       year: 2026,
       budgetAmount: 100,
-      auditable: createAuditable(OTHER_USER),
+      ...ownedBy(OTHER_USER),
     });
 
     await create(budgetData(category), USER);
@@ -109,9 +109,9 @@ const notFound = { status: 404, message: 'El presupuesto no existe' };
 const forbidden = { status: 403, message: 'No tienes permiso para acceder a este presupuesto' };
 
 /** Crea un presupuesto de enero de 2026 para una categoría nueva del usuario. */
-const createBudget = async (userName = USER, categoryName = 'Comida') => {
-  const category = (await createCategory(categoryName, userName))._id.toString();
-  const budget = await create(budgetData(category), userName);
+const createBudget = async (user = USER, categoryName = 'Comida') => {
+  const category = (await createCategory(categoryName, user))._id.toString();
+  const budget = await create(budgetData(category), user);
   return { category, id: budget._id.toString() };
 };
 
@@ -128,7 +128,7 @@ describe('categoryBudgetService.updateCategoryBudget', () => {
 
     const saved = await CategoryBudgetModel.findById(id).lean();
     expect(saved).toMatchObject({ categoryId: other, month: 5, year: 2027, budgetAmount: 300 });
-    expect(saved!.auditable.updatedBy).toBe(USER);
+    expect(saved!.auditable.updatedBy).toBe(USER.name);
   });
 
   it('responde 409 si choca con otro presupuesto de la misma categoría y mes', async () => {
@@ -257,7 +257,7 @@ describe('categoryBudgetService.getAll', () => {
       month: 1,
       year: 2026,
       budgetAmount: 100,
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
 
     const [budget] = await getAll(USER);

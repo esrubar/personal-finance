@@ -1,4 +1,4 @@
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 /** Colores que admite un tag: los predefinidos de las etiquetas de Ant Design. */
 export const TAG_COLORS = [
@@ -26,6 +26,8 @@ export interface Tag {
   nameKey: string;
   color: TagColor;
   isEnabled: boolean;
+  /** Dueño del documento. */
+  userId: Types.ObjectId;
   auditable: {
     createdAt: Date;
     updatedAt: Date;

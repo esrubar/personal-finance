@@ -6,6 +6,8 @@ export interface CategoryBudget {
   month: number;
   year: number;
   budgetAmount: number;
+  /** Dueño del documento. */
+  userId: Types.ObjectId;
   auditable: {
     createdAt: Date;
     updatedAt: Date;

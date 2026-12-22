@@ -8,6 +8,7 @@ const SavingEntrySchema = new mongoose.Schema({
   projectId: { type: Schema.Types.ObjectId, ref: 'SavingProject', required: true },
   // Día de calendario (00:00 UTC); por defecto, hoy en la zona horaria de la app
   date: { type: Date, required: true, default: () => today() },
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   auditable: {
     type: {
       createdAt: { type: Date, required: true, default: Date.now },
@@ -19,8 +20,8 @@ const SavingEntrySchema = new mongoose.Schema({
 });
 
 // Aportaciones de un usuario por fecha (totales del mes) y por nota (plan del mes)
-SavingEntrySchema.index({ 'auditable.createdBy': 1, date: -1 });
-SavingEntrySchema.index({ 'auditable.createdBy': 1, note: 1 });
+SavingEntrySchema.index({ userId: 1, date: -1 });
+SavingEntrySchema.index({ userId: 1, note: 1 });
 
 export const SavingEntryModel: Model<SavingEntry> =
   mongoose.models.SavingEntry ?? mongoose.model<SavingEntry>('SavingEntry', SavingEntrySchema);

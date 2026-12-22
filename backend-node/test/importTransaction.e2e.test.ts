@@ -187,7 +187,7 @@ describe('POST /api/import-transactions', () => {
         category: category._id,
         transactionDate: day('2024-02-01'),
         description: 'Supermercado',
-        userName: OTHER_USER,
+        user: OTHER_USER,
       });
 
       expect(await upload()).toMatchObject({ duplicate: null, suggestedCategoryId: null });

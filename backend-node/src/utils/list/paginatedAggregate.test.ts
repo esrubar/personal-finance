@@ -22,7 +22,7 @@ describe('paginatedAggregate', () => {
     return paginatedAggregate<{ amount: number; description: string }, 'totalAmount'>(
       ExpenseModel,
       {
-        match: buildListMatch(query, { userName: USER }),
+        match: buildListMatch(query, { user: USER }),
         sort: { transactionDate: -1 },
         summary: { totalAmount: { $sum: '$amount' } },
         page: query.page,
@@ -73,7 +73,7 @@ describe('paginatedAggregate', () => {
       category: comida,
       transactionDate: feb(10),
       description: 'Mercadona de otro usuario',
-      userName: OTHER_USER,
+      user: OTHER_USER,
     });
 
     const byCategory = await run({ category: comida.toString() });
@@ -115,7 +115,7 @@ describe('paginatedAggregate', () => {
     const result = await paginatedAggregate<{ doubled: number; categoryName: string }, 'total'>(
       ExpenseModel,
       {
-        match: buildListMatch(query, { userName: USER }),
+        match: buildListMatch(query, { user: USER }),
         prePipeline: [{ $addFields: { doubled: { $multiply: ['$amount', 2] } } }],
         dataPipeline: [
           {
@@ -147,7 +147,7 @@ describe('paginatedAggregate', () => {
     const query = parseListQuery({});
 
     const result = await paginatedAggregate(ExpenseModel, {
-      match: buildListMatch(query, { userName: USER }),
+      match: buildListMatch(query, { user: USER }),
       sort: { transactionDate: -1 },
       page: 1,
       limit: 10,

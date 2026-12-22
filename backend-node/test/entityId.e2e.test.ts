@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../src/app';
-import { createAuditable } from '../src/auditable/auditableService';
+import { ownedBy } from '../src/auditable/auditableService';
 import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
 import { UserRepository } from '../src/user/userRepository';
 import { USER, authCookie, createCategory, createSavingProject } from './helpers';
@@ -14,7 +14,7 @@ const createBudget = async () =>
     month: 5,
     year: 2026,
     budgetAmount: 100,
-    auditable: createAuditable(USER),
+    ...ownedBy(USER),
   });
 
 describe('las respuestas identifican las entidades con _id', () => {

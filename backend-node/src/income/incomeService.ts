@@ -1,4 +1,4 @@
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { ownedBy, updateAuditable, isOwnedBy } from '../auditable/auditableService';
 import { IncomeModel } from './incomeModel';
 import { ExpenseModel } from '../expense/expenseModel';
 import { Income, IncomeGroupedByLinkedExpense } from './income';
@@ -15,14 +15,15 @@ import { assertOwnCategories, assertOwnCategory } from '../category/categoryOwne
 import { assertOwnTags } from '../tag/tagOwnership';
 import { MinimalTag, tagConditions, tagFilter, tagsLookupStages } from '../tag/tagList';
 import { CreateIncomeInput, CreateIncomesInput, UpdateIncomeInput } from './incomeSchema';
+import { CurrentUser } from '../user/user';
 
 /** Aplica al gasto (y a su proyecto) un ingreso recién vinculado; falla si el gasto no es válido. */
 const syncLinkedExpense = async (
   expenseId: Types.ObjectId | string,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession,
 ) => {
-  if (!(await syncExpenseBalance(expenseId, userName, session))) {
+  if (!(await syncExpenseBalance(expenseId, user, session))) {
     throw new BadRequestError('El gasto vinculado no existe');
   }
 };
@@ -30,23 +31,23 @@ const syncLinkedExpense = async (
 /** Busca un ingreso (dentro de la transacción, si la hay) y comprueba que sea del usuario. */
 const findOwnIncome = async (
   id: string,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession | null = null,
 ) => {
   const income = await IncomeModel.findById(id).session(session);
   if (!income) throw new NotFoundError('El ingreso no existe');
-  if (income.auditable.createdBy !== userName) {
+  if (!isOwnedBy(income, user)) {
     throw new ForbiddenError('No tienes permiso para acceder a este ingreso');
   }
   return income;
 };
 
 /** Crea un ingreso y, si está vinculado a un gasto, ajusta el gasto y su proyecto de ahorro. */
-export const createIncome = async (data: CreateIncomeInput, userName: string) =>
+export const createIncome = async (data: CreateIncomeInput, user: CurrentUser) =>
   mongoose.connection.transaction(async (session) => {
     const { category: categoryId, linkedExpenseId = null, ...fields } = data;
-    const category = await assertOwnCategory(categoryId, userName, session);
-    await assertOwnTags(fields.tagIds ?? [], userName, session);
+    const category = await assertOwnCategory(categoryId, user, session);
+    await assertOwnTags(fields.tagIds ?? [], user, session);
     const [income] = await IncomeModel.create(
       [
         {
@@ -54,13 +55,13 @@ export const createIncome = async (data: CreateIncomeInput, userName: string) =>
           description: fields.description ?? undefined,
           category,
           linkedExpenseId,
-          auditable: createAuditable(userName),
+          ...ownedBy(user),
         },
       ],
       { session },
     );
 
-    if (income.linkedExpenseId) await syncLinkedExpense(income.linkedExpenseId, userName, session);
+    if (income.linkedExpenseId) await syncLinkedExpense(income.linkedExpenseId, user, session);
     return income;
   });
 
@@ -68,7 +69,7 @@ export const createIncome = async (data: CreateIncomeInput, userName: string) =>
  * Crea varios ingresos (al importar) y ajusta cada gasto vinculado y el saldo de su proyecto. El
  * gasto se indica por su `_id` o, si se acaba de importar, por su `tempId`.
  */
-export const createIncomes = async (data: CreateIncomesInput, userName: string) =>
+export const createIncomes = async (data: CreateIncomesInput, user: CurrentUser) =>
   mongoose.connection.transaction(async (session) => {
     const objectIds: Types.ObjectId[] = [];
     const uuidSet = new Set<string>();
@@ -83,7 +84,7 @@ export const createIncomes = async (data: CreateIncomesInput, userName: string) 
     });
 
     const expensesFound = await ExpenseModel.find({
-      'auditable.createdBy': userName,
+      userId: user._id,
       $or: [{ tempId: { $in: Array.from(uuidSet) } }, { _id: { $in: objectIds } }],
     })
       .select('_id tempId realAmount')
@@ -99,13 +100,13 @@ export const createIncomes = async (data: CreateIncomesInput, userName: string) 
 
     const categories = await assertOwnCategories(
       data.map((income) => income.category),
-      userName,
+      user,
       session,
     );
 
     await assertOwnTags(
       data.flatMap((income) => income.tagIds ?? []),
-      userName,
+      user,
       session,
     );
 
@@ -119,7 +120,7 @@ export const createIncomes = async (data: CreateIncomesInput, userName: string) 
         description: fields.description ?? undefined,
         category: categories[index],
         linkedExpenseId: finalExpenseId,
-        auditable: createAuditable(userName),
+        ...ownedBy(user),
       };
     });
 
@@ -130,7 +131,7 @@ export const createIncomes = async (data: CreateIncomesInput, userName: string) 
       incomes.map((inc) => inc.linkedExpenseId).filter((id) => id !== null),
     );
     for (const expenseId of linkedIds) {
-      await syncExpenseBalance(expenseId, userName, session);
+      await syncExpenseBalance(expenseId, user, session);
     }
 
     return inserted;
@@ -165,14 +166,14 @@ export type IncomeListSummary = {
  */
 export const getIncomes = async (
   rawQuery: Record<string, unknown>,
-  userName: string,
+  user: CurrentUser,
 ): Promise<ListResponse<IncomeListRow, IncomeListSummary>> => {
   const query = parseListQuery(rawQuery, { linked: linkedFilter, tag: tagFilter });
 
   const [list, [period]] = await Promise.all([
     paginatedAggregate<IncomeListRow, 'filteredTotal'>(IncomeModel, {
       match: buildListMatch(query, {
-        userName,
+        user,
         extraConditions: [...linkedConditions[query.linked], ...tagConditions(query.tag)],
       }),
       dataPipeline: [
@@ -195,7 +196,7 @@ export const getIncomes = async (
       skip: query.skip,
     }),
     IncomeModel.aggregate<{ total: number }>([
-      { $match: buildListMatch({ range: query.range, categories: [] }, { userName }) },
+      { $match: buildListMatch({ range: query.range, categories: [] }, { user }) },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]),
   ]);
@@ -241,44 +242,44 @@ export const getIncomesByLinkedExpense = async (
   ]);
 };
 
-export const getIncomesById = async (id: string, userName: string) => findOwnIncome(id, userName);
+export const getIncomesById = async (id: string, user: CurrentUser) => findOwnIncome(id, user);
 
 /**
  * Actualiza un ingreso y ajusta el gasto vinculado y su proyecto; si cambia de gasto, los dos.
  * `linkedExpenseId`: si no se envía no cambia; `null` quita el vínculo.
  */
-export const updateIncome = async (id: string, data: UpdateIncomeInput, userName: string) =>
+export const updateIncome = async (id: string, data: UpdateIncomeInput, user: CurrentUser) =>
   mongoose.connection.transaction(async (session) => {
-    const income = await findOwnIncome(id, userName, session);
+    const income = await findOwnIncome(id, user, session);
     const oldExpenseId = income.linkedExpenseId?.toString();
 
     const { category, linkedExpenseId, ...fields } = data;
-    await assertOwnTags(fields.tagIds ?? [], userName, session);
+    await assertOwnTags(fields.tagIds ?? [], user, session);
     income.set(fields);
     if (category !== undefined) {
-      income.category = await assertOwnCategory(category, userName, session);
+      income.category = await assertOwnCategory(category, user, session);
     }
     if (linkedExpenseId !== undefined) income.set('linkedExpenseId', linkedExpenseId);
-    Object.assign(income.auditable, updateAuditable(income.auditable, userName));
+    Object.assign(income.auditable, updateAuditable(income.auditable, user.name));
     await income.save({ session });
 
     const newExpenseId = income.linkedExpenseId?.toString();
     // El gasto anterior puede haberse borrado: en ese caso no hay nada que ajustar
-    if (oldExpenseId) await syncExpenseBalance(oldExpenseId, userName, session);
+    if (oldExpenseId) await syncExpenseBalance(oldExpenseId, user, session);
     if (newExpenseId && newExpenseId !== oldExpenseId) {
-      await syncLinkedExpense(newExpenseId, userName, session);
+      await syncLinkedExpense(newExpenseId, user, session);
     }
     return income;
   });
 
 /** Borra un ingreso; su gasto vinculado recupera el importe y el saldo del proyecto se ajusta. */
-export const deleteIncome = async (id: string, userName: string) =>
+export const deleteIncome = async (id: string, user: CurrentUser) =>
   mongoose.connection.transaction(async (session) => {
-    const income = await findOwnIncome(id, userName, session);
+    const income = await findOwnIncome(id, user, session);
     await income.deleteOne({ session });
 
     if (income.linkedExpenseId) {
-      await syncExpenseBalance(income.linkedExpenseId, userName, session);
+      await syncExpenseBalance(income.linkedExpenseId, user, session);
     }
     return income;
   });

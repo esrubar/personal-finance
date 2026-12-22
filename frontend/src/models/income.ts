@@ -18,6 +18,7 @@ export interface Income {
   tags?: MinimalTag[];
   /** Tags al crear o editar: `[]` los quita todos y, si no se envía, no cambian. */
   tagIds?: string[];
+  userId?: string;
   auditable?: Auditable;
   /** Gasto vinculado; al editar, `null` quita el vínculo. */
   linkedExpenseId?: string | null;

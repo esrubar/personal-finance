@@ -1,4 +1,4 @@
-import mongoose, { Model } from 'mongoose';
+import mongoose, { Model, Schema } from 'mongoose';
 import { CategoryBudget } from './categoryBudget';
 
 // Schema
@@ -7,6 +7,7 @@ const CategoryBudgetSchema = new mongoose.Schema({
   month: { type: Number, required: true },
   year: { type: Number, required: true },
   budgetAmount: { type: Number, required: true },
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   auditable: {
     type: {
       createdAt: { type: Date, required: true, default: Date.now },
@@ -19,10 +20,7 @@ const CategoryBudgetSchema = new mongoose.Schema({
 
 // Un único presupuesto por usuario, categoría y mes. Si se repite, MongoDB lanza un error de clave
 // duplicada que el service traduce a 409.
-CategoryBudgetSchema.index(
-  { 'auditable.createdBy': 1, categoryId: 1, year: 1, month: 1 },
-  { unique: true },
-);
+CategoryBudgetSchema.index({ userId: 1, categoryId: 1, year: 1, month: 1 }, { unique: true });
 
 // Model (hot-reload safe)
 export const CategoryBudgetModel: Model<CategoryBudget> =

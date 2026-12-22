@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
-import { createAuditable } from '../auditable/auditableService';
+import { ownedBy } from '../auditable/auditableService';
 import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
@@ -39,14 +39,14 @@ describe.each(SERVER_TIME_ZONES)('normalizeCalendarDays con el servidor en %s', 
       amount: 40,
       realAmount: 40,
       category,
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
     // Aportación del plan mensual creada en local (día 3 en Madrid)
     const entry = await SavingEntryModel.create({
       projectId: new Types.ObjectId(),
       amount: 50,
       date: utc('2026-06-02T22:00:00.000Z'),
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
     return { expense, income, alreadyDay, noDate, entry };
   };

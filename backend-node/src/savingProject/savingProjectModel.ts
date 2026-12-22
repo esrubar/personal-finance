@@ -1,4 +1,4 @@
-import mongoose, { Model } from 'mongoose';
+import mongoose, { Model, Schema } from 'mongoose';
 import { SAVING_PROJECT_KINDS, SavingProject } from './savingProject';
 
 const SavingsProjectSchema = new mongoose.Schema({
@@ -7,6 +7,7 @@ const SavingsProjectSchema = new mongoose.Schema({
   name: { type: String, required: true },
   status: { type: String, required: true },
   kind: { type: String, enum: SAVING_PROJECT_KINDS, required: true, default: 'saving' },
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   auditable: {
     type: {
       createdAt: { type: Date, required: true, default: Date.now },

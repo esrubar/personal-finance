@@ -1,4 +1,4 @@
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { ownedBy, updateAuditable, isOwnedBy } from '../auditable/auditableService';
 import { CategoryModel } from './categoryModel';
 import { CategoryDocument } from './category';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
@@ -7,49 +7,49 @@ import { IncomeModel } from '../income/incomeModel';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { describeCounts } from '../utils/countSummary';
 import { CreateCategoryInput, UpdateCategoryInput } from './categorySchema';
+import { CurrentUser } from '../user/user';
 
 /** Crea una categoría con los campos ya validados por `createCategorySchema`. */
 export const createCategory = async (
   data: CreateCategoryInput,
-  userName: string,
-): Promise<CategoryDocument> =>
-  CategoryModel.create({ ...data, auditable: createAuditable(userName) });
+  user: CurrentUser,
+): Promise<CategoryDocument> => CategoryModel.create({ ...data, ...ownedBy(user) });
 
-export const getCategories = async (userName: string): Promise<CategoryDocument[]> => {
+export const getCategories = async (user: CurrentUser): Promise<CategoryDocument[]> => {
   return CategoryModel.find({
-    'auditable.createdBy': userName,
+    userId: user._id,
   }).sort({ name: 1 });
 };
 
-export const getEnabledCategories = async (userName: string): Promise<CategoryDocument[]> => {
+export const getEnabledCategories = async (user: CurrentUser): Promise<CategoryDocument[]> => {
   return CategoryModel.find({
-    'auditable.createdBy': userName,
+    userId: user._id,
     isEnabled: true,
   }).sort({ name: 1 });
 };
 
 /** Busca una categoría y comprueba que sea del usuario. */
-const findOwnCategory = async (id: string, userName: string) => {
+const findOwnCategory = async (id: string, user: CurrentUser) => {
   const category = await CategoryModel.findById(id);
   if (!category) throw new NotFoundError('La categoría no existe');
-  if (category.auditable.createdBy !== userName) {
+  if (!isOwnedBy(category, user)) {
     throw new ForbiddenError('No tienes permiso para acceder a esta categoría');
   }
   return category;
 };
 
-export const getCategoryById = async (id: string, userName: string): Promise<CategoryDocument> =>
-  findOwnCategory(id, userName);
+export const getCategoryById = async (id: string, user: CurrentUser): Promise<CategoryDocument> =>
+  findOwnCategory(id, user);
 
 /**
  * Actualiza una categoría propia con los campos ya validados por `updateCategorySchema`, que
  * descarta los de control (`_id`, `auditable`...).
  */
-export const updateCategory = async (id: string, data: UpdateCategoryInput, userName: string) => {
-  const category = await findOwnCategory(id, userName);
+export const updateCategory = async (id: string, data: UpdateCategoryInput, user: CurrentUser) => {
+  const category = await findOwnCategory(id, user);
 
   category.set(data);
-  Object.assign(category.auditable, updateAuditable(category.auditable, userName));
+  Object.assign(category.auditable, updateAuditable(category.auditable, user.name));
 
   await category.save();
   return category;
@@ -59,10 +59,10 @@ export const updateCategory = async (id: string, data: UpdateCategoryInput, user
  * Borra una categoría propia. Si algún gasto, ingreso o presupuesto del usuario la usa, no la
  * borra y responde 409: se dejarían movimientos huérfanos. En su lugar hay que desactivarla.
  */
-export const deleteCategory = async (id: string, userName: string) => {
-  const category = await findOwnCategory(id, userName);
+export const deleteCategory = async (id: string, user: CurrentUser) => {
+  const category = await findOwnCategory(id, user);
 
-  const owner = { 'auditable.createdBy': userName };
+  const owner = { userId: user._id };
   const [expenses, incomes, budgets] = await Promise.all([
     ExpenseModel.countDocuments({ ...owner, category: category._id }),
     IncomeModel.countDocuments({ ...owner, category: category._id }),

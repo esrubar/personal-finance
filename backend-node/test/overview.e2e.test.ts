@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
 import app from '../src/app';
-import { createAuditable } from '../src/auditable/auditableService';
+import { ownedBy } from '../src/auditable/auditableService';
 import { CategoryModel } from '../src/category/categoryModel';
 import { CategoryType } from '../src/category/categoryDTO';
 import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
@@ -48,7 +48,7 @@ describe('GET /api/overview?month=&year=', () => {
       month: 5,
       year: 2026,
       budgetAmount: 100,
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
 
     const res = await request(app)
@@ -69,7 +69,7 @@ describe('GET /api/overview?month=&year=', () => {
         month: 5,
         year: 2026,
         budgetAmount,
-        auditable: createAuditable(USER),
+        ...ownedBy(USER),
       });
 
     const createCategoryWith = async (
@@ -200,8 +200,8 @@ describe('GET /api/overview?month=&year=', () => {
     const getOverview = () =>
       request(app).get('/api/overview').query({ month: 5, year: 2026 }).set('Cookie', authCookie());
 
-    const createProject = async (name: string, kind?: 'saving' | 'provision', userName = USER) => {
-      const project = await createSavingProject(0, userName);
+    const createProject = async (name: string, kind?: 'saving' | 'provision', user = USER) => {
+      const project = await createSavingProject(0, user);
       await SavingProjectModel.updateOne({ _id: project._id }, { name });
       if (kind) await SavingProjectModel.updateOne({ _id: project._id }, { kind });
       // Proyecto anterior al campo `kind`: se quita el valor por defecto
@@ -213,8 +213,8 @@ describe('GET /api/overview?month=&year=', () => {
       return project;
     };
 
-    const contribute = (projectId: Types.ObjectId, amount: number, date: Date, userName = USER) =>
-      SavingEntryModel.create({ projectId, amount, date, auditable: createAuditable(userName) });
+    const contribute = (projectId: Types.ObjectId, amount: number, date: Date, user = USER) =>
+      SavingEntryModel.create({ projectId, amount, date, ...ownedBy(user) });
 
     const createExpenseCategory = async (name: string, isCalculable = true) => {
       const category = await createCategory(name);
@@ -357,13 +357,13 @@ describe('GET /api/overview?month=&year=', () => {
         projectId: viaje._id,
         amount: 300,
         date: day('2026-04-03'),
-        auditable: createAuditable(USER),
+        ...ownedBy(USER),
       });
       await SavingEntryModel.create({
         projectId: fijos._id,
         amount: 100,
         date: day('2026-04-03'),
-        auditable: createAuditable(USER),
+        ...ownedBy(USER),
       });
       // Mayo: mes seleccionado, no cuenta en el anterior
       await createExpenseDoc({
@@ -407,8 +407,8 @@ describe('GET /api/overview?month=&year=', () => {
   describe('evolución del saldo ahorrado', () => {
     const getOverview = (month: number, year: number) =>
       request(app).get('/api/overview').query({ month, year }).set('Cookie', authCookie());
-    const contribute = (projectId: Types.ObjectId, amount: number, date: Date, userName = USER) =>
-      SavingEntryModel.create({ projectId, amount, date, auditable: createAuditable(userName) });
+    const contribute = (projectId: Types.ObjectId, amount: number, date: Date, user = USER) =>
+      SavingEntryModel.create({ projectId, amount, date, ...ownedBy(user) });
     const balances = (res: request.Response) =>
       res.body.savingsHistory.map((p: { balance: number }) => p.balance);
 
@@ -493,19 +493,16 @@ describe('GET /api/overview?month=&year=', () => {
 });
 
 describe('GET /api/overview/stats?month=&year=', () => {
-  const getTotals = (month = 5, year = 2026, userName = USER) =>
-    request(app)
-      .get('/api/overview/stats')
-      .query({ month, year })
-      .set('Cookie', authCookie(userName));
+  const getTotals = (month = 5, year = 2026, user = USER) =>
+    request(app).get('/api/overview/stats').query({ month, year }).set('Cookie', authCookie(user));
 
   const createCategoryWith = async (
     name: string,
     type: CategoryType,
     isCalculable = true,
-    userName = USER,
+    user = USER,
   ) => {
-    const category = await createCategory(name, userName);
+    const category = await createCategory(name, user);
     await CategoryModel.updateOne({ _id: category._id }, { type, isCalculable });
     return category;
   };
@@ -525,8 +522,8 @@ describe('GET /api/overview/stats?month=&year=', () => {
     const fijos = await createSavingProject(0);
     await SavingProjectModel.updateOne({ _id: fijos._id }, { kind: 'provision' });
     await SavingEntryModel.create([
-      { projectId: viaje._id, amount: 300, date: may, auditable: createAuditable(USER) },
-      { projectId: fijos._id, amount: 200, date: may, auditable: createAuditable(USER) },
+      { projectId: viaje._id, amount: 300, date: may, ...ownedBy(USER) },
+      { projectId: fijos._id, amount: 200, date: may, ...ownedBy(USER) },
     ]);
 
     const res = await getTotals();
@@ -580,7 +577,7 @@ describe('GET /api/overview/stats?month=&year=', () => {
       amount: 99,
       category: ajena._id,
       transactionDate: may,
-      userName: OTHER_USER,
+      user: OTHER_USER,
     });
     await createIncomeDoc({ amount: 1000, category: nomina._id, transactionDate: may });
     await createIncomeDoc({ amount: 250, category: traspaso._id, transactionDate: may });
@@ -608,7 +605,7 @@ describe('GET /api/overview/stats?month=&year=', () => {
       projectId: viaje._id,
       amount: 100,
       date: may,
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
 
     const [totals, overview] = await Promise.all([

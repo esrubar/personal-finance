@@ -11,6 +11,7 @@ export interface Category extends MinimalCategory {
   type?: CategoryType;
   isCalculable?: boolean;
   isEnabled: boolean;
+  userId?: string;
   auditable?: Auditable;
 }
 

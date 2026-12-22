@@ -5,6 +5,8 @@ export interface SavingEntry {
   amount: number;
   note?: string;
   date: Date;
+  /** Dueño del documento. */
+  userId: Types.ObjectId;
   auditable: {
     createdAt: Date;
     updatedAt: Date;

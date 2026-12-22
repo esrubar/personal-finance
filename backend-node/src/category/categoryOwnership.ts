@@ -1,6 +1,7 @@
 import { ClientSession, Types } from 'mongoose';
 import { CategoryModel } from './categoryModel';
 import { BadRequestError } from '../errors/errors';
+import { CurrentUser } from '../user/user';
 
 const CATEGORY_NOT_FOUND = 'La categoría no existe';
 
@@ -14,7 +15,7 @@ const isValidId = (id: unknown): id is string | Types.ObjectId =>
  */
 export const assertOwnCategories = async (
   ids: unknown[],
-  userName: string,
+  user: CurrentUser,
   session: ClientSession | null = null,
 ): Promise<string[]> => {
   if (!ids.every(isValidId)) throw new BadRequestError(CATEGORY_NOT_FOUND);
@@ -25,7 +26,7 @@ export const assertOwnCategories = async (
 
   const owned = await CategoryModel.countDocuments({
     _id: { $in: uniqueIds },
-    'auditable.createdBy': userName,
+    userId: user._id,
   }).session(session);
   if (owned !== uniqueIds.length) throw new BadRequestError(CATEGORY_NOT_FOUND);
   return validIds;
@@ -34,6 +35,6 @@ export const assertOwnCategories = async (
 /** Versión de `assertOwnCategories` para una sola categoría. */
 export const assertOwnCategory = async (
   id: unknown,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession | null = null,
-): Promise<string> => (await assertOwnCategories([id], userName, session))[0];
+): Promise<string> => (await assertOwnCategories([id], user, session))[0];

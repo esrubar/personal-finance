@@ -1,5 +1,5 @@
 import { ExpenseModel } from './expenseModel';
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { ownedBy, updateAuditable, isOwnedBy } from '../auditable/auditableService';
 import { MensualExpenseDTO, PaginatedExpense } from './expenseDTO';
 import { ExpenseListRow, mapToPaginatedExpense } from './expenseMapper';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
@@ -19,15 +19,16 @@ import { assertOwnCategories, assertOwnCategory } from '../category/categoryOwne
 import { assertOwnTags } from '../tag/tagOwnership';
 import { tagConditions, tagFilter, tagsLookupStages } from '../tag/tagList';
 import { CreateExpenseInput, CreateExpensesInput, UpdateExpenseInput } from './expenseSchema';
+import { CurrentUser } from '../user/user';
 
 /** Resta un gasto del saldo del proyecto al que se asigna; falla si el proyecto no es válido. */
 const chargeProject = async (
   projectId: Types.ObjectId | string,
   realAmount: number,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession,
 ) => {
-  if (!(await adjustProjectBalance(projectId, -realAmount, userName, session))) {
+  if (!(await adjustProjectBalance(projectId, -realAmount, user, session))) {
     throw new BadRequestError('El proyecto de ahorro no existe');
   }
 };
@@ -36,11 +37,11 @@ const chargeProject = async (
  * Crea un gasto con los campos ya validados por `createExpenseSchema` y, si va a un proyecto de
  * ahorro, lo resta de su saldo. La categoría y el proyecto tienen que ser del usuario.
  */
-export const createExpense = async (data: CreateExpenseInput, userName: string) =>
+export const createExpense = async (data: CreateExpenseInput, user: CurrentUser) =>
   mongoose.connection.transaction(async (session) => {
     const { category: categoryId, projectId = null, ...fields } = data;
-    const category = await assertOwnCategory(categoryId, userName, session);
-    await assertOwnTags(fields.tagIds ?? [], userName, session);
+    const category = await assertOwnCategory(categoryId, user, session);
+    await assertOwnTags(fields.tagIds ?? [], user, session);
     const [expense] = await ExpenseModel.create(
       [
         {
@@ -50,13 +51,13 @@ export const createExpense = async (data: CreateExpenseInput, userName: string) 
           category,
           projectId,
           realAmount: data.amount,
-          auditable: createAuditable(userName),
+          ...ownedBy(user),
         },
       ],
       { session },
     );
 
-    if (projectId) await chargeProject(projectId, expense.realAmount, userName, session);
+    if (projectId) await chargeProject(projectId, expense.realAmount, user, session);
     return expense;
   });
 
@@ -64,17 +65,17 @@ export const createExpense = async (data: CreateExpenseInput, userName: string) 
  * Crea varios gastos y resta de su saldo los que van a un proyecto de ahorro. Si algún proyecto no
  * existe o es de otro usuario no se guarda ninguno.
  */
-export const createExpenses = async (body: CreateExpensesInput, userName: string) =>
+export const createExpenses = async (body: CreateExpensesInput, user: CurrentUser) =>
   mongoose.connection.transaction(async (session) => {
     const categories = await assertOwnCategories(
       body.map((expense) => expense.category),
-      userName,
+      user,
       session,
     );
 
     await assertOwnTags(
       body.flatMap((expense) => expense.tagIds ?? []),
-      userName,
+      user,
       session,
     );
 
@@ -85,14 +86,14 @@ export const createExpenses = async (body: CreateExpensesInput, userName: string
       category: categories[index],
       projectId: projectId ?? null,
       realAmount: fields.amount,
-      auditable: createAuditable(userName),
+      ...ownedBy(user),
     }));
 
     const inserted = await ExpenseModel.insertMany(expenses, { session });
 
     // En serie: comparten sesión
     for (const { projectId, realAmount } of inserted) {
-      if (projectId) await chargeProject(projectId, realAmount, userName, session);
+      if (projectId) await chargeProject(projectId, realAmount, user, session);
     }
 
     return inserted;
@@ -157,7 +158,7 @@ export type ExpenseListSummary = {
  */
 export const getFilteredExpenses = async (
   rawQuery: Record<string, unknown>,
-  userName: string,
+  user: CurrentUser,
 ): Promise<ListResponse<PaginatedExpense, ExpenseListSummary>> => {
   const query = parseListQuery(rawQuery, { project: projectFilter, tag: tagFilter });
 
@@ -172,7 +173,7 @@ export const getFilteredExpenses = async (
   const [list, periodTotal] = await Promise.all([
     paginatedAggregate<ExpenseListRow, 'filteredTotal' | 'projectTotal'>(ExpenseModel, {
       match: buildListMatch(query, {
-        userName,
+        user,
         extraConditions: [...projectConditions, ...tagConditions(query.tag)],
       }),
       prePipeline: incomesLookupStages,
@@ -186,7 +187,7 @@ export const getFilteredExpenses = async (
       limit: query.limit,
       skip: query.skip,
     }),
-    getPeriodTotal(query.range, userName),
+    getPeriodTotal(query.range, user),
   ]);
 
   return {
@@ -198,12 +199,12 @@ export const getFilteredExpenses = async (
 };
 
 /** Gasto real de todo el periodo (sin filtros salvo fechas), excluyendo gastos de proyecto. */
-const getPeriodTotal = async (range: ListRange, userName: string): Promise<number> => {
+const getPeriodTotal = async (range: ListRange, user: CurrentUser): Promise<number> => {
   const [result] = await ExpenseModel.aggregate<{ total: number }>([
     {
       $match: buildListMatch(
         { range, categories: [] },
-        { userName, extraConditions: [excludeProjectExpenses()] },
+        { user, extraConditions: [excludeProjectExpenses()] },
       ),
     },
     ...incomesLookupStages,
@@ -215,42 +216,42 @@ const getPeriodTotal = async (range: ListRange, userName: string): Promise<numbe
 /** Busca un gasto (dentro de la transacción, si la hay) y comprueba que sea del usuario. */
 const findOwnExpense = async (
   id: string,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession | null = null,
 ) => {
   const expense = await ExpenseModel.findById(id).session(session);
   if (!expense) throw new NotFoundError('El gasto no existe');
-  if (expense.auditable.createdBy !== userName) {
+  if (!isOwnedBy(expense, user)) {
     throw new ForbiddenError('No tienes permiso para acceder a este gasto');
   }
   return expense;
 };
 
-export const getExpenseById = async (id: string, userName: string) => findOwnExpense(id, userName);
+export const getExpenseById = async (id: string, user: CurrentUser) => findOwnExpense(id, user);
 
 /**
  * Actualiza un gasto con los campos ya validados por `updateExpenseSchema`. `realAmount` se
  * recalcula aquí (importe menos ingresos vinculados) y el saldo del proyecto se corrige: se
  * devuelve lo que restaba el gasto y se resta el valor nuevo.
  */
-export const updateExpense = async (id: string, data: UpdateExpenseInput, userName: string) =>
+export const updateExpense = async (id: string, data: UpdateExpenseInput, user: CurrentUser) =>
   mongoose.connection.transaction(async (session) => {
-    const expense = await findOwnExpense(id, userName, session);
+    const expense = await findOwnExpense(id, user, session);
     const oldProjectId = expense.projectId;
     const oldRealAmount = expense.realAmount;
 
     const { category, projectId, ...fields } = data;
-    await assertOwnTags(fields.tagIds ?? [], userName, session);
+    await assertOwnTags(fields.tagIds ?? [], user, session);
     expense.set(fields);
     if (category !== undefined) {
-      expense.category = await assertOwnCategory(category, userName, session);
+      expense.category = await assertOwnCategory(category, user, session);
     }
     // `undefined`: no se menciona y no cambia; `null`: se quita
     if (projectId !== undefined) expense.set('projectId', projectId);
 
     expense.realAmount = await calculateRealAmount(expense, session);
 
-    Object.assign(expense.auditable, updateAuditable(expense.auditable, userName));
+    Object.assign(expense.auditable, updateAuditable(expense.auditable, user.name));
     await expense.save({ session });
 
     const sameProject = oldProjectId?.toString() === expense.projectId?.toString();
@@ -258,25 +259,25 @@ export const updateExpense = async (id: string, data: UpdateExpenseInput, userNa
       const delta = oldRealAmount - expense.realAmount;
       // Si el proyecto ya se borró no hay saldo que ajustar, pero el gasto se puede editar
       if (oldProjectId && delta !== 0) {
-        await adjustProjectBalance(oldProjectId, delta, userName, session);
+        await adjustProjectBalance(oldProjectId, delta, user, session);
       }
     } else {
-      if (oldProjectId) await adjustProjectBalance(oldProjectId, oldRealAmount, userName, session);
+      if (oldProjectId) await adjustProjectBalance(oldProjectId, oldRealAmount, user, session);
       if (expense.projectId) {
-        await chargeProject(expense.projectId, expense.realAmount, userName, session);
+        await chargeProject(expense.projectId, expense.realAmount, user, session);
       }
     }
     return expense;
   });
 
 /** Borra un gasto y devuelve a su proyecto de ahorro lo que restaba. */
-export const deleteExpense = async (id: string, userName: string) => {
+export const deleteExpense = async (id: string, user: CurrentUser) => {
   await mongoose.connection.transaction(async (session) => {
-    const expense = await findOwnExpense(id, userName, session);
+    const expense = await findOwnExpense(id, user, session);
     await expense.deleteOne({ session });
 
     if (expense.projectId) {
-      await adjustProjectBalance(expense.projectId, expense.realAmount, userName, session);
+      await adjustProjectBalance(expense.projectId, expense.realAmount, user, session);
     }
   });
 };
@@ -284,14 +285,14 @@ export const deleteExpense = async (id: string, userName: string) => {
 export async function getMensualExpenses(
   selectedMonth: number,
   selectedYear: number,
-  userName: string,
+  user: CurrentUser,
 ): Promise<MensualExpenseDTO[]> {
   const { firstDay, lastDay } = getMonthRange(selectedYear, selectedMonth);
   return ExpenseModel.aggregate([
     // 1. Filtra los gastos creados por "system" y en el rango de fechas indicado
     {
       $match: {
-        'auditable.createdBy': userName,
+        userId: user._id,
         transactionDate: { $gte: firstDay, $lte: lastDay },
       },
     },
@@ -332,13 +333,13 @@ export async function getMensualExpenses(
   ]);
 }
 
-export const getExpensesByDescription = async (description: string, userName: string) => {
+export const getExpensesByDescription = async (description: string, user: CurrentUser) => {
   const text = description.trim();
   if (text.length > MAX_SEARCH_LENGTH) {
     throw new BadRequestError(`La búsqueda no puede superar ${MAX_SEARCH_LENGTH} caracteres`);
   }
 
-  const query: Record<string, unknown> = { 'auditable.createdBy': userName };
+  const query: Record<string, unknown> = { userId: user._id };
 
   // El texto se busca de forma literal: sin escapar, el usuario podría mandar una regex costosa.
   if (text) {
@@ -348,9 +349,9 @@ export const getExpensesByDescription = async (description: string, userName: st
   return ExpenseModel.find(query).populate('category', 'name').sort({ transactionDate: -1 }).lean();
 };
 
-export const getExpensesByCategory = async (categoryId: string, userName: string) => {
+export const getExpensesByCategory = async (categoryId: string, user: CurrentUser) => {
   return ExpenseModel.find({
-    'auditable.createdBy': userName,
+    userId: user._id,
     category: categoryId,
   })
     .populate('category', 'name')

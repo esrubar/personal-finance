@@ -5,7 +5,7 @@ import {
   getPlanHistory,
   saveMonthPlan,
 } from './monthlyPlanService';
-import { getUserName } from '../middlewares/authMiddleware';
+import { getCurrentUser } from '../middlewares/authMiddleware';
 import { PeriodQuery } from '../validation/common';
 import { SaveMonthPlanInput } from './monthlyPlanSchema';
 
@@ -20,7 +20,7 @@ type PeriodRequest<Body = unknown> = Request<
 const readParams = (req: PeriodRequest) => ({
   month: Number(req.query.month),
   year: Number(req.query.year),
-  userName: getUserName(req),
+  user: getCurrentUser(req),
 });
 
 export const getPreviousPlan = async (req: PeriodRequest, res: Response) => {

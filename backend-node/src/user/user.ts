@@ -31,4 +31,10 @@ export interface MinimalUser {
   role: UserRole;
 }
 
+/** Usuario de la sesión: `_id` identifica al dueño de los datos y `name` se usa para auditarlos. */
+export interface CurrentUser {
+  _id: Types.ObjectId;
+  name: string;
+}
+
 export type UserDocument = HydratedDocument<User>;

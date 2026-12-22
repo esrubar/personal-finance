@@ -7,7 +7,7 @@ import {
 } from './savingProjectService';
 import { SavingProjectModel } from './savingProjectModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
-import { createAuditable } from '../auditable/auditableService';
+import { ownedBy } from '../auditable/auditableService';
 import {
   OTHER_USER,
   USER,
@@ -28,7 +28,7 @@ describe('getSavingProjectWithEntries', () => {
       amount: 300,
       date: new Date('2026-01-01'),
       note: 'Aportación',
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
     const expense = await createExpenseDoc({
       amount: 120,
@@ -135,12 +135,12 @@ describe('deleteSavingProject', () => {
   });
 
   describe('con movimientos', () => {
-    const createEntry = (projectId: Types.ObjectId, userName = USER) =>
+    const createEntry = (projectId: Types.ObjectId, user = USER) =>
       SavingEntryModel.create({
         projectId,
         amount: 100,
         date: new Date('2026-01-01'),
-        auditable: createAuditable(userName),
+        ...ownedBy(user),
       });
 
     it.each([
@@ -190,7 +190,7 @@ describe('deleteSavingProject', () => {
         amount: 10,
         category: category._id,
         projectId: project._id,
-        userName: OTHER_USER,
+        user: OTHER_USER,
       });
 
       await deleteSavingProject(project._id.toString(), USER);

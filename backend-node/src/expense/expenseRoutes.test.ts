@@ -30,13 +30,13 @@ describe('/api/expenses', () => {
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ amount: 12.5, realAmount: 12.5 });
-    expect(res.body.auditable.createdBy).toBe(USER);
+    expect(res.body.auditable.createdBy).toBe(USER.name);
   });
 
   it('GET lista solo los gastos del usuario', async () => {
     const category = await createCategory();
-    await createExpenseDoc({ amount: 10, category: category._id, userName: USER });
-    await createExpenseDoc({ amount: 99, category: category._id, userName: OTHER_USER });
+    await createExpenseDoc({ amount: 10, category: category._id, user: USER });
+    await createExpenseDoc({ amount: 99, category: category._id, user: OTHER_USER });
 
     const res = await request(app).get('/api/expenses').set('Cookie', authCookie(USER));
 
@@ -222,15 +222,15 @@ describe('validación de /api/expenses', () => {
         realAmount: 999,
         incomes: [{ amount: 5 }],
         extra: 'x',
-        auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
-        'auditable.createdBy': OTHER_USER,
+        auditable: { createdBy: OTHER_USER.name, updatedBy: OTHER_USER.name },
+        'auditable.createdBy': OTHER_USER.name,
       });
 
     expect(res.status).toBe(201);
     expect(res.body._id).not.toBe(_id);
     const stored = await ExpenseModel.findById(res.body._id).lean();
     expect(stored).toMatchObject({ amount: 25, realAmount: 25, description: 'Cena' });
-    expect(stored?.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+    expect(stored?.auditable).toMatchObject({ createdBy: USER.name, updatedBy: USER.name });
     expect(stored).not.toHaveProperty('incomes');
     expect(stored).not.toHaveProperty('extra');
   });
@@ -285,13 +285,13 @@ describe('validación de /api/expenses', () => {
         tempId: 'otro',
         realAmount: 999,
         extra: 'x',
-        auditable: { createdBy: OTHER_USER },
+        auditable: { createdBy: OTHER_USER.name },
       });
 
     expect(res.status).toBe(200);
     const stored = await ExpenseModel.findById(expense._id).lean();
     expect(stored).toMatchObject({ description: 'Editado', tempId: 'tmp-1', realAmount: 10 });
-    expect(stored?.auditable.createdBy).toBe(USER);
+    expect(stored?.auditable.createdBy).toBe(USER.name);
     expect(stored).not.toHaveProperty('extra');
   });
 
@@ -320,7 +320,7 @@ describe('validación de /api/expenses', () => {
       const existing = await createExpenseDoc({
         amount: 50,
         category: new Types.ObjectId(),
-        userName: OTHER_USER,
+        user: OTHER_USER,
       });
 
       const res = await request(app)
@@ -332,7 +332,7 @@ describe('validación de /api/expenses', () => {
             amount: 10,
             category: { _id: category, name: '' },
             tempId: 'tmp-1',
-            auditable: { createdBy: OTHER_USER },
+            auditable: { createdBy: OTHER_USER.name },
           },
         ]);
 
@@ -340,7 +340,7 @@ describe('validación de /api/expenses', () => {
       expect(await ExpenseModel.countDocuments()).toBe(2);
       expect(await ExpenseModel.findById(existing._id).lean()).toMatchObject({ amount: 50 });
       const created = await ExpenseModel.findOne({ tempId: 'tmp-1' }).lean();
-      expect(created?.auditable.createdBy).toBe(USER);
+      expect(created?.auditable.createdBy).toBe(USER.name);
     });
 
     it.each([

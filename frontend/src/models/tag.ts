@@ -25,6 +25,7 @@ export interface MinimalTag {
 /** Agrupa gastos e ingresos por contexto (un viaje, una boda...), aparte de su categoría. */
 export interface Tag extends MinimalTag {
   isEnabled: boolean;
+  userId?: string;
   auditable?: Auditable;
 }
 

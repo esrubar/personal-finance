@@ -1,3 +1,5 @@
+import { CurrentUser } from '../user/user';
+
 export interface Stats {
   income: number;
   // Gastos pagados con el sueldo: no incluye los pagados desde proyectos de ahorro ni fondos
@@ -84,7 +86,7 @@ export interface MonthlyComparisonResponse {
 export interface OverviewParams {
   month: number;
   year: number;
-  userName: string;
+  user: CurrentUser;
 }
 
 export interface AggregatedData {

@@ -6,6 +6,7 @@ export interface CategoryBudget {
   month: number;
   year: number;
   budgetAmount: number;
+  userId?: string;
   auditable?: Auditable;
   categoryName?: string;
 }
