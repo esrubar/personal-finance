@@ -4,12 +4,12 @@ import { CalendarOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
 import { useMensualStats } from '../hooks/useOverview.ts';
 import { useSavingProjects } from '../hooks/useSavingProjects.ts';
-import { MonthlyEvolutionChart } from '../components/charts/MonthlyEvolutionChart';
 import { AsyncContent } from '../components/AsyncContent';
 import { OverviewStatCards } from '../components/overview/OverviewStatCards';
 import { CategoryBudgetChart } from '../components/overview/CategoryBudgetChart';
 import { SavingsSummary } from '../components/overview/SavingsSummary';
 import type { MonthTotals } from '../models/overview';
+import { preloadComponent } from '../utils/preloadComponent';
 
 const { Title, Text } = Typography;
 
@@ -18,6 +18,12 @@ const NO_PREVIOUS_STATS: MonthTotals = { income: 0, expenses: 0, savings: 0, pro
 
 // Alto del gráfico de evolución: ocupa todo el ancho de la página
 const EVOLUTION_CHART_HEIGHT = 340;
+
+// La librería de gráficos pesa mucho más que la página: se descarga aparte, a la vez que se piden
+// los datos, para que las cifras no la esperen
+const useMonthlyEvolutionChart = preloadComponent(() =>
+  import('../components/charts/MonthlyEvolutionChart').then((m) => m.MonthlyEvolutionChart)
+);
 
 export const OverviewPage: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
@@ -35,6 +41,7 @@ export const OverviewPage: React.FC = () => {
     loading: savingProjectsLoading,
     error: savingProjectsError,
   } = useSavingProjects();
+  const { Component: MonthlyEvolutionChart, loading: chartLoading } = useMonthlyEvolutionChart();
 
   return (
     <div style={styles.pageContainer}>
@@ -92,14 +99,27 @@ export const OverviewPage: React.FC = () => {
       />
 
       <Card title="Evolución mensual" variant="borderless" style={styles.sectionRow}>
-        <AsyncContent loading={overviewLoading} error={overviewError} rows={8}>
-          <MonthlyEvolutionChart
-            evolution={overviewData.evolution ?? []}
-            year={year}
-            selectedMonth={month}
-            onSelectMonth={(m) => setSelectedDate(selectedDate.month(m - 1))}
-            height={EVOLUTION_CHART_HEIGHT}
-          />
+        <AsyncContent
+          // Si han fallado los datos no hace falta esperar al gráfico para decirlo
+          loading={overviewLoading || (chartLoading && !overviewError)}
+          error={overviewError}
+          rows={8}
+        >
+          {MonthlyEvolutionChart ? (
+            <MonthlyEvolutionChart
+              evolution={overviewData.evolution ?? []}
+              year={year}
+              selectedMonth={month}
+              onSelectMonth={(m) => setSelectedDate(selectedDate.month(m - 1))}
+              height={EVOLUTION_CHART_HEIGHT}
+            />
+          ) : (
+            <Alert
+              type="error"
+              showIcon
+              title="No se pudo cargar el gráfico. Recarga la página para intentarlo de nuevo."
+            />
+          )}
         </AsyncContent>
       </Card>
 

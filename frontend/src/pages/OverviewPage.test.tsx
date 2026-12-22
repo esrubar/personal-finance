@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import dayjs from 'dayjs';
 import { OverviewPage } from './OverviewPage';
 import { MonthlyEvolutionChart } from '../components/charts/MonthlyEvolutionChart';
@@ -38,6 +38,19 @@ const overviewData: OverviewData = {
 const evolutionChartProps = () => vi.mocked(MonthlyEvolutionChart).mock.lastCall![0];
 
 describe('OverviewPage', () => {
+  // La página descarga el gráfico aparte: se espera a que esté para que salga en el primer render
+  beforeAll(async () => {
+    vi.mocked(useMensualStats).mockReturnValue({ overviewData, loading: false, error: null });
+    vi.mocked(useSavingProjects).mockReturnValue({
+      savingProjects: [],
+      loading: false,
+      error: null,
+    });
+    const { unmount } = render(<OverviewPage />);
+    await waitFor(() => expect(MonthlyEvolutionChart).toHaveBeenCalled());
+    unmount();
+  });
+
   beforeEach(() => {
     vi.mocked(useMensualStats).mockReturnValue({ overviewData, loading: false, error: null });
     vi.mocked(useSavingProjects).mockReturnValue({
@@ -271,6 +284,83 @@ describe('OverviewPage', () => {
       expect(screen.queryByText('Total ahorrado')).not.toBeInTheDocument();
       expect(MonthlyEvolutionChart).toHaveBeenCalled();
       expect(screen.getByText(/Gastado 31,00 € de 100,00 €/)).toBeInTheDocument();
+    });
+  });
+
+  describe('descarga del gráfico de evolución', () => {
+    const CHART_MODULE = '../components/charts/MonthlyEvolutionChart';
+    const chartCard = () => screen.getByText('Evolución mensual').closest('.ant-card')!;
+
+    // Vuelve a cargar la página, que es cuando empieza la descarga, con otra versión del gráfico
+    const renderFreshPage = async (
+      loadChart: () => Promise<object>,
+      overviewError: Error | null = null
+    ) => {
+      vi.resetModules();
+      vi.doMock(CHART_MODULE, loadChart);
+      const overview = await import('../hooks/useOverview');
+      const projects = await import('../hooks/useSavingProjects');
+      vi.mocked(overview.useMensualStats).mockReturnValue({
+        overviewData,
+        loading: false,
+        error: overviewError,
+      });
+      vi.mocked(projects.useSavingProjects).mockReturnValue({
+        savingProjects: [],
+        loading: false,
+        error: null,
+      });
+      const { OverviewPage: FreshPage } = await import('./OverviewPage');
+      render(<FreshPage />);
+    };
+
+    const pendingChart = () => {
+      let finish = () => {};
+      const downloaded = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const load = async () => {
+        await downloaded;
+        return { MonthlyEvolutionChart: () => <p>gráfico</p> };
+      };
+      return { load, finish: () => finish() };
+    };
+
+    afterEach(() => {
+      vi.doUnmock(CHART_MODULE);
+      vi.resetModules();
+    });
+
+    it('muestra las cifras antes que el gráfico, y el gráfico al terminar la descarga', async () => {
+      const chart = pendingChart();
+      await renderFreshPage(chart.load);
+
+      expect(screen.getByText(/Gastado 31,00 € de 100,00 €/)).toBeInTheDocument();
+      expect(chartCard().querySelector('.ant-skeleton')).not.toBeNull();
+      expect(screen.queryByText('gráfico')).not.toBeInTheDocument();
+
+      chart.finish();
+
+      expect(await screen.findByText('gráfico')).toBeInTheDocument();
+      expect(chartCard().querySelector('.ant-skeleton')).toBeNull();
+    });
+
+    it('si falla la descarga, avisa en su tarjeta y sigue mostrando las cifras', async () => {
+      await renderFreshPage(() => Promise.reject(new Error('sin conexión')));
+
+      const alert = await screen.findByRole('alert');
+      expect(chartCard()).toContainElement(alert);
+      expect(alert).toHaveTextContent('No se pudo cargar el gráfico.');
+      expect(screen.getByText(/Gastado 31,00 € de 100,00 €/)).toBeInTheDocument();
+    });
+
+    it('si fallan los datos, no espera al gráfico para indicarlo', async () => {
+      const chart = pendingChart();
+      await renderFreshPage(chart.load, new Error('boom'));
+
+      expect(chartCard()).toHaveTextContent('No disponible');
+      expect(chartCard().querySelector('.ant-skeleton')).toBeNull();
+      chart.finish();
     });
   });
 
