@@ -11,6 +11,7 @@ import {
   createExpenseDoc,
   createIncomeDoc,
   createTag,
+  testUser,
 } from './helpers';
 
 // El índice único tiene que existir antes de probar los nombres repetidos
@@ -18,8 +19,8 @@ beforeAll(() => TagModel.init());
 
 const findTag = (id: Types.ObjectId) => TagModel.findById(id).lean();
 
-const send = (method: 'post' | 'put', path: string, body: object, userName = USER) =>
-  request(app)[method](`/api/tags${path}`).set('Cookie', authCookie(userName)).send(body);
+const send = (method: 'post' | 'put', path: string, body: object, user = USER) =>
+  request(app)[method](`/api/tags${path}`).set('Cookie', authCookie(user)).send(body);
 
 describe('POST /api/tags', () => {
   it('crea el tag solo con el nombre e ignora _id y auditable', async () => {
@@ -28,13 +29,13 @@ describe('POST /api/tags', () => {
     const res = await send('post', '', {
       _id: otherId,
       name: '  Boda Lucía ',
-      auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
+      auditable: { createdBy: OTHER_USER.name, updatedBy: OTHER_USER.name },
     });
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ name: 'Boda Lucía', color: 'blue', isEnabled: true });
     expect(res.body._id).not.toBe(otherId);
-    expect(res.body.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+    expect(res.body.auditable).toMatchObject({ createdBy: USER.name, updatedBy: USER.name });
     expect(res.body).not.toHaveProperty('nameKey');
   });
 
@@ -72,8 +73,8 @@ describe('POST /api/tags', () => {
     expect((await send('post', '', { name: 'Ano' })).status).toBe(201);
   });
 
-  it.each([OTHER_USER, USER.toUpperCase()])(
-    'permite el mismo nombre que un tag de otro usuario (%s)',
+  it.each([OTHER_USER, testUser(USER.name.toUpperCase())])(
+    'permite el mismo nombre que un tag de otro usuario ($name)',
     async (owner) => {
       await createTag('Oporto', owner);
 
@@ -113,7 +114,7 @@ describe('PUT /api/tags/:id', () => {
     const res = await send('put', `/${tag._id}`, {
       isEnabled: false,
       color: 'green',
-      auditable: { createdBy: OTHER_USER },
+      auditable: { createdBy: OTHER_USER.name },
     });
 
     expect(res.status).toBe(200);
@@ -121,7 +122,7 @@ describe('PUT /api/tags/:id', () => {
       name: 'Oporto',
       color: 'green',
       isEnabled: false,
-      auditable: { createdBy: USER },
+      auditable: { createdBy: USER.name },
     });
   });
 

@@ -24,16 +24,16 @@ describe('POST /api/saving-projects', () => {
         amount: 100,
         goal: 5000,
         status: 'active',
-        auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
-        'auditable.createdBy': OTHER_USER,
-        'auditable.updatedBy': OTHER_USER,
+        auditable: { createdBy: OTHER_USER.name, updatedBy: OTHER_USER.name },
+        'auditable.createdBy': OTHER_USER.name,
+        'auditable.updatedBy': OTHER_USER.name,
       });
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ name: 'Coche', amount: 100, goal: 5000, status: 'active' });
     expect(res.body._id).not.toBe(otherId);
     expect(await SavingProjectModel.findOne().lean()).toMatchObject({
-      auditable: { createdBy: USER, updatedBy: USER },
+      auditable: { createdBy: USER.name, updatedBy: USER.name },
     });
   });
 
@@ -105,20 +105,20 @@ describe('PUT /api/saving-projects/:id', () => {
         _id: new Types.ObjectId().toString(),
         name: 'Coche',
         auditable: {
-          createdBy: OTHER_USER,
-          updatedBy: OTHER_USER,
+          createdBy: OTHER_USER.name,
+          updatedBy: OTHER_USER.name,
           createdAt: new Date(0),
           updatedAt: new Date(0),
         },
-        'auditable.createdBy': OTHER_USER,
+        'auditable.createdBy': OTHER_USER.name,
       });
 
     expect(res.status).toBe(200);
     const saved = await findProject(project._id);
     expect(saved?.name).toBe('Coche');
     expect(saved?.auditable).toMatchObject({
-      createdBy: USER,
-      updatedBy: USER,
+      createdBy: USER.name,
+      updatedBy: USER.name,
       createdAt: project.auditable.createdAt,
     });
   });
@@ -172,14 +172,15 @@ describe('proyectos creados antes del campo kind', () => {
   // Se insertan sin pasar por mongoose para que no se aplique el valor por defecto
   const insertLegacyProject = async () => {
     const { insertedId } = await SavingProjectModel.collection.insertOne({
+      userId: USER._id,
       name: 'Antiguo',
       amount: 500,
       status: 'active',
       auditable: {
         createdAt: new Date(),
         updatedAt: new Date(),
-        createdBy: USER,
-        updatedBy: USER,
+        createdBy: USER.name,
+        updatedBy: USER.name,
       },
     });
     return insertedId;

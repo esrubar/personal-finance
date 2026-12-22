@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { ownedBy, updateAuditable, isOwnedBy } from '../auditable/auditableService';
 import { SavingProjectModel } from './savingProjectModel';
 import { SavingEntryModel } from '../savingEntry/savingEntryModel';
 import { SavingProjectWithEntries } from './savingProject';
@@ -8,36 +8,37 @@ import { SavingEntryDto } from '../savingEntry/savingEntry';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { describeCounts } from '../utils/countSummary';
 import { CreateSavingProjectInput, UpdateSavingProjectInput } from './savingProjectSchema';
+import { CurrentUser } from '../user/user';
 
 /** Crea un proyecto de ahorro con los campos ya validados por `createSavingProjectSchema`. */
-export const createSavingProject = async (data: CreateSavingProjectInput, userName: string) =>
+export const createSavingProject = async (data: CreateSavingProjectInput, user: CurrentUser) =>
   SavingProjectModel.create({
     ...data,
     // `null` es un objetivo vacío: al crear, basta con no guardarlo
     goal: data.goal ?? undefined,
-    auditable: createAuditable(userName),
+    ...ownedBy(user),
   });
 
-export const getSavingProjects = async (userName: string) => {
+export const getSavingProjects = async (user: CurrentUser) => {
   return SavingProjectModel.find({
-    'auditable.createdBy': userName,
+    userId: user._id,
   })
     .sort({ name: 1 })
     .lean();
 };
 
 /** Busca un proyecto de ahorro y comprueba que sea del usuario. */
-const findOwnSavingProject = async (id: string, userName: string) => {
+const findOwnSavingProject = async (id: string, user: CurrentUser) => {
   const savingProject = await SavingProjectModel.findById(id);
   if (!savingProject) throw new NotFoundError('El proyecto de ahorro no existe');
-  if (savingProject.auditable.createdBy !== userName) {
+  if (!isOwnedBy(savingProject, user)) {
     throw new ForbiddenError('No tienes permiso para acceder a este proyecto de ahorro');
   }
   return savingProject;
 };
 
-export const getSavingProjectById = async (id: string, userName: string) =>
-  findOwnSavingProject(id, userName);
+export const getSavingProjectById = async (id: string, user: CurrentUser) =>
+  findOwnSavingProject(id, user);
 
 /**
  * Actualiza un proyecto de ahorro propio con los campos ya validados por
@@ -46,12 +47,12 @@ export const getSavingProjectById = async (id: string, userName: string) =>
 export const updateSavingProject = async (
   id: string,
   data: UpdateSavingProjectInput,
-  userName: string,
+  user: CurrentUser,
 ) => {
-  const savingProject = await findOwnSavingProject(id, userName);
+  const savingProject = await findOwnSavingProject(id, user);
 
   savingProject.set(data);
-  Object.assign(savingProject.auditable, updateAuditable(savingProject.auditable, userName));
+  Object.assign(savingProject.auditable, updateAuditable(savingProject.auditable, user.name));
 
   await savingProject.save();
   return savingProject;
@@ -61,10 +62,10 @@ export const updateSavingProject = async (
  * Borra un proyecto de ahorro propio. Si alguna aportación o gasto del usuario lo usa, no lo borra
  * y responde 409: se dejarían movimientos huérfanos. En su lugar hay que cambiarle el estado.
  */
-export const deleteSavingProject = async (id: string, userName: string) => {
-  const savingProject = await findOwnSavingProject(id, userName);
+export const deleteSavingProject = async (id: string, user: CurrentUser) => {
+  const savingProject = await findOwnSavingProject(id, user);
 
-  const filter = { 'auditable.createdBy': userName, projectId: savingProject._id };
+  const filter = { userId: user._id, projectId: savingProject._id };
   const [entries, expenses] = await Promise.all([
     SavingEntryModel.countDocuments(filter),
     ExpenseModel.countDocuments(filter),
@@ -84,12 +85,12 @@ export const deleteSavingProject = async (id: string, userName: string) => {
 
 export const getSavingProjectWithEntries = async (
   id: string,
-  userName: string,
+  user: CurrentUser,
 ): Promise<SavingProjectWithEntries> => {
-  const savingProject = await findOwnSavingProject(id, userName);
+  const savingProject = await findOwnSavingProject(id, user);
 
   const savingEntries: SavingEntryDto[] = await SavingEntryModel.find({
-    'auditable.createdBy': userName,
+    userId: user._id,
     projectId: savingProject._id,
   })
     .sort({ date: -1 })
@@ -97,7 +98,7 @@ export const getSavingProjectWithEntries = async (
 
   const expenses = await ExpenseModel.find({
     projectId: savingProject._id,
-    'auditable.createdBy': userName,
+    userId: user._id,
   })
     .select('_id projectId category realAmount transactionDate description')
     .populate<{ category: { _id: Types.ObjectId; name: string } | null }>('category', 'name')

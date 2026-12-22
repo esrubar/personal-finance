@@ -2,6 +2,7 @@ import { ClientSession, Types } from 'mongoose';
 import { ExpenseModel } from './expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { adjustProjectBalance, roundToCents } from '../savingProject/projectBalance';
+import { CurrentUser } from '../user/user';
 
 /** Gasto real: importe menos los ingresos vinculados. */
 export const calculateRealAmount = async (
@@ -22,12 +23,12 @@ export const calculateRealAmount = async (
  */
 export const syncExpenseBalance = async (
   expenseId: Types.ObjectId | string,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession,
 ): Promise<boolean> => {
   const expense = await ExpenseModel.findOne({
     _id: expenseId,
-    'auditable.createdBy': userName,
+    userId: user._id,
   }).session(session);
   if (!expense) return false;
 
@@ -36,6 +37,6 @@ export const syncExpenseBalance = async (
   if (delta === 0) return true;
 
   await ExpenseModel.updateOne({ _id: expense._id }, { $set: { realAmount } }, { session });
-  if (expense.projectId) await adjustProjectBalance(expense.projectId, delta, userName, session);
+  if (expense.projectId) await adjustProjectBalance(expense.projectId, delta, user, session);
   return true;
 };

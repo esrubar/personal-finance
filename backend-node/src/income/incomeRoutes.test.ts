@@ -67,15 +67,15 @@ describe('validación de /api/incomes', () => {
         ...(await formBody()),
         _id,
         extra: 'x',
-        auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
-        'auditable.createdBy': OTHER_USER,
+        auditable: { createdBy: OTHER_USER.name, updatedBy: OTHER_USER.name },
+        'auditable.createdBy': OTHER_USER.name,
       });
 
     expect(res.status).toBe(201);
     expect(res.body._id).not.toBe(_id);
     const stored = await IncomeModel.findById(res.body._id).lean();
     expect(stored).toMatchObject({ amount: 25, description: 'Bizum', linkedExpenseId: null });
-    expect(stored?.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+    expect(stored?.auditable).toMatchObject({ createdBy: USER.name, updatedBy: USER.name });
     expect(stored).not.toHaveProperty('extra');
   });
 
@@ -135,13 +135,13 @@ describe('validación de /api/incomes', () => {
         description: 'Editado',
         linkedExpenseId: '',
         extra: 'x',
-        auditable: { createdBy: OTHER_USER },
+        auditable: { createdBy: OTHER_USER.name },
       });
 
     expect(res.status).toBe(200);
     const stored = await IncomeModel.findById(income._id).lean();
     expect(stored).toMatchObject({ description: 'Editado', linkedExpenseId: null });
-    expect(stored?.auditable.createdBy).toBe(USER);
+    expect(stored?.auditable.createdBy).toBe(USER.name);
     expect(stored).not.toHaveProperty('extra');
   });
 
@@ -175,7 +175,7 @@ describe('validación de /api/incomes', () => {
       const existing = await createIncomeDoc({
         amount: 50,
         category: new Types.ObjectId(),
-        userName: OTHER_USER,
+        user: OTHER_USER,
       });
 
       const res = await request(app)
@@ -187,13 +187,13 @@ describe('validación de /api/incomes', () => {
             amount: 10,
             category: { _id: category, name: '' },
             linkedExpenseId: 'tmp-1',
-            auditable: { createdBy: OTHER_USER },
+            auditable: { createdBy: OTHER_USER.name },
           },
           { amount: 20, category, linkedExpenseId: 'no-existe' },
         ]);
 
       expect(res.status).toBe(201);
-      const stored = await IncomeModel.find({ 'auditable.createdBy': USER })
+      const stored = await IncomeModel.find({ 'auditable.createdBy': USER.name })
         .sort({ amount: 1 })
         .lean();
       expect(stored.map((i) => i.linkedExpenseId?.toString() ?? null)).toEqual([

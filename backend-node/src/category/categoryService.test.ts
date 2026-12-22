@@ -3,7 +3,7 @@ import { Types } from 'mongoose';
 import { deleteCategory, updateCategory } from './categoryService';
 import { CategoryModel } from './categoryModel';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
-import { createAuditable } from '../auditable/auditableService';
+import { ownedBy } from '../auditable/auditableService';
 import {
   OTHER_USER,
   USER,
@@ -77,13 +77,13 @@ describe('deleteCategory', () => {
 
   describe('con movimientos', () => {
     // Solo puede haber un presupuesto por categoría y mes: para tener varios, cambiar el mes
-    const createBudget = (categoryId: Types.ObjectId, userName = USER, month = 1) =>
+    const createBudget = (categoryId: Types.ObjectId, user = USER, month = 1) =>
       CategoryBudgetModel.create({
         categoryId: categoryId.toString(),
         month,
         year: 2026,
         budgetAmount: 100,
-        auditable: createAuditable(userName),
+        ...ownedBy(user),
       });
 
     it.each([
@@ -130,7 +130,7 @@ describe('deleteCategory', () => {
 
     it('no cuenta los movimientos de otro usuario', async () => {
       const category = await createCategory();
-      await createExpenseDoc({ amount: 10, category: category._id, userName: OTHER_USER });
+      await createExpenseDoc({ amount: 10, category: category._id, user: OTHER_USER });
       await createBudget(category._id, OTHER_USER);
 
       await deleteCategory(category._id.toString(), USER);

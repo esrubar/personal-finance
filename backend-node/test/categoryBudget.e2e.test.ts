@@ -4,6 +4,7 @@ import app from '../src/app';
 import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
 import { Types } from 'mongoose';
 import { OTHER_USER, USER, authCookie, createCategory } from './helpers';
+import { CurrentUser } from '../src/user/user';
 
 beforeAll(() => CategoryBudgetModel.init());
 
@@ -27,11 +28,11 @@ describe('POST /api/category-budgets', () => {
 });
 
 /** Crea por la API un presupuesto de enero de 2026 y devuelve su id. */
-const createBudget = async (userName?: string) => {
-  const categoryId = (await createCategory('Comida', userName))._id.toString();
+const createBudget = async (user?: CurrentUser) => {
+  const categoryId = (await createCategory('Comida', user))._id.toString();
   const res = await request(app)
     .post('/api/category-budgets')
-    .set('Cookie', authCookie(userName))
+    .set('Cookie', authCookie(user))
     .send({ categoryId, month: 1, year: 2026, budgetAmount: 100 });
   return { categoryId, id: res.body._id as string };
 };
@@ -139,15 +140,15 @@ describe('validación del cuerpo en /api/category-budgets', () => {
       ...(await valid()),
       _id,
       extra: 'x',
-      auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
-      'auditable.createdBy': OTHER_USER,
+      auditable: { createdBy: OTHER_USER.name, updatedBy: OTHER_USER.name },
+      'auditable.createdBy': OTHER_USER.name,
     });
 
     expect(res.status).toBe(201);
     expect(res.body._id).not.toBe(_id);
     const saved = await CategoryBudgetModel.findOne().lean();
     expect(saved).not.toHaveProperty('extra');
-    expect(saved?.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+    expect(saved?.auditable).toMatchObject({ createdBy: USER.name, updatedBy: USER.name });
   });
 
   it.each([
@@ -178,14 +179,14 @@ describe('validación del cuerpo en /api/category-budgets', () => {
       .send({
         budgetAmount: 150,
         _id: new Types.ObjectId().toString(),
-        auditable: { createdBy: OTHER_USER },
+        auditable: { createdBy: OTHER_USER.name },
         extra: 'x',
       });
 
     expect(res.status).toBe(200);
     const saved = await CategoryBudgetModel.findById(id).lean();
     expect(saved).toMatchObject({ categoryId, month: 1, year: 2026, budgetAmount: 150 });
-    expect(saved?.auditable.createdBy).toBe(USER);
+    expect(saved?.auditable.createdBy).toBe(USER.name);
     expect(saved).not.toHaveProperty('extra');
   });
 

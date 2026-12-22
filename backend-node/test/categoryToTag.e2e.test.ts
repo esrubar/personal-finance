@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
 import app from '../src/app';
-import { createAuditable } from '../src/auditable/auditableService';
+import { ownedBy } from '../src/auditable/auditableService';
 import { CategoryModel } from '../src/category/categoryModel';
 import { CategoryBudgetModel } from '../src/categoryBudget/categoryBudgetModel';
 import { ExpenseModel } from '../src/expense/expenseModel';
@@ -100,7 +100,7 @@ describe('POST /api/tags/from-category', () => {
       month: 1,
       year: 2026,
       budgetAmount: 100,
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
 
     const res = await convert({

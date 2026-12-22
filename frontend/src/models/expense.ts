@@ -27,6 +27,7 @@ export interface Expense {
   tags?: MinimalTag[];
   /** Tags al crear o editar: `[]` los quita todos y, si no se envía, no cambian. */
   tagIds?: string[];
+  userId?: string;
   auditable?: Auditable;
   tempId?: string;
   incomes?: MinimalIncome[];

@@ -28,9 +28,8 @@ describe('referencias de un ingreso a entidades de otro usuario', () => {
   beforeEach(async () => {
     own = (await createCategory('Nómina'))._id;
     foreign = (await createCategory('Nómina', OTHER_USER))._id;
-    foreignExpense = (
-      await createExpenseDoc({ amount: 100, category: foreign, userName: OTHER_USER })
-    )._id;
+    foreignExpense = (await createExpenseDoc({ amount: 100, category: foreign, user: OTHER_USER }))
+      ._id;
   });
 
   /** Un ingreso ya validado por el esquema (la categoría llega como id). */

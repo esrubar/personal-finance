@@ -8,6 +8,8 @@ export interface Income {
   /** Los movimientos anteriores a los tags no lo tienen. */
   tagIds?: (Types.ObjectId | string)[];
   linkedExpenseId?: Types.ObjectId | string | null;
+  /** Dueño del documento. */
+  userId: Types.ObjectId;
   auditable: {
     createdAt: Date;
     updatedAt: Date;

@@ -7,7 +7,7 @@ import {
   getMensualExpenses,
 } from './expenseService';
 import { ExpenseModel } from './expenseModel';
-import { createAuditable } from '../auditable/auditableService';
+import { ownedBy } from '../auditable/auditableService';
 import { SavingProjectModel } from '../savingProject/savingProjectModel';
 import {
   day,
@@ -48,7 +48,7 @@ describe('createExpenses', () => {
     expect(expenses[0]).toMatchObject({ amount: 200, realAmount: 200 });
     expect(expenses[0].projectId?.toString()).toBe(project._id.toString());
     expect(expenses[1].projectId).toBeNull();
-    expect(expenses[0].auditable.createdBy).toBe(USER);
+    expect(expenses[0].auditable.createdBy).toBe(USER.name);
 
     const updatedProject = await SavingProjectModel.findById(project._id).lean();
     expect(updatedProject?.amount).toBe(800);
@@ -62,7 +62,7 @@ describe('createExpenses', () => {
       _id: projectId,
       name: 'Roto',
       amount: 'x',
-      auditable: createAuditable(USER),
+      ...ownedBy(USER),
     });
 
     await expect(
@@ -126,7 +126,7 @@ describe('getFilteredExpenses', () => {
     const category = await createCategory();
     const expense = await createExpenseDoc({ amount: 100, category: category._id });
     await createIncomeDoc({ amount: 30, category: category._id, linkedExpenseId: expense._id });
-    await createExpenseDoc({ amount: 999, category: category._id, userName: OTHER_USER });
+    await createExpenseDoc({ amount: 999, category: category._id, user: OTHER_USER });
 
     const result = await getFilteredExpenses({}, USER);
 
@@ -329,7 +329,7 @@ describe('getExpensesByDescription', () => {
       amount: 30,
       category: category._id,
       description: 'Cena de otro',
-      userName: OTHER_USER,
+      user: OTHER_USER,
     });
 
     const expenses = await getExpensesByDescription('cena', USER);

@@ -1,5 +1,5 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
-import { createAuditable, getAuditableUpdateFields } from '../auditable/auditableService';
+import { createAuditable, getAuditableUpdateFields, ownedBy } from '../auditable/auditableService';
 import { assertOwnCategories } from '../category/categoryOwnership';
 import { CategoryBudgetModel } from '../categoryBudget/categoryBudgetModel';
 import { BadRequestError } from '../errors/errors';
@@ -17,6 +17,7 @@ import {
   ProjectHistoryDto,
 } from './monthlyPlanDTO';
 import { SaveMonthPlanInput } from './monthlyPlanSchema';
+import { CurrentUser } from '../user/user';
 
 const PROJECT_NOT_FOUND = 'El proyecto de ahorro no existe';
 
@@ -29,11 +30,11 @@ interface PlanLine {
 }
 
 /** Comprueba que todos los proyectos existen y son del usuario; si no, `BadRequestError`. */
-const assertOwnProjects = async (ids: string[], userName: string, session: ClientSession) => {
+const assertOwnProjects = async (ids: string[], user: CurrentUser, session: ClientSession) => {
   if (ids.length === 0) return;
   const owned = await SavingProjectModel.countDocuments({
     _id: { $in: ids },
-    'auditable.createdBy': userName,
+    userId: user._id,
   }).session(session);
   if (owned !== ids.length) throw new BadRequestError(PROJECT_NOT_FOUND);
 };
@@ -56,10 +57,10 @@ const replaceBudgets = async (
   budgets: PlanLine[],
   month: number,
   year: number,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession,
 ) => {
-  const monthFilter = { 'auditable.createdBy': userName, month, year };
+  const monthFilter = { userId: user._id, month, year };
   const existing = await CategoryBudgetModel.find(monthFilter).session(session);
   const byCategory = new Map(existing.map((b) => [b.categoryId.toString(), b]));
 
@@ -68,12 +69,12 @@ const replaceBudgets = async (
     const current = byCategory.get(categoryId);
     if (current && current.budgetAmount === amount) continue;
 
-    const { createdAt } = createAuditable(userName);
+    const { createdAt, createdBy } = createAuditable(user.name);
     await CategoryBudgetModel.updateOne(
       { ...monthFilter, categoryId },
       {
-        $set: { budgetAmount: amount, ...getAuditableUpdateFields(userName) },
-        $setOnInsert: { 'auditable.createdAt': createdAt },
+        $set: { budgetAmount: amount, ...getAuditableUpdateFields(user.name) },
+        $setOnInsert: { 'auditable.createdAt': createdAt, 'auditable.createdBy': createdBy },
       },
       { upsert: true, session },
     );
@@ -93,13 +94,11 @@ const replaceSavings = async (
   savings: PlanLine[],
   month: number,
   year: number,
-  userName: string,
+  user: CurrentUser,
   session: ClientSession,
 ) => {
   const note = monthPlanNote(month, year);
-  const existing = await SavingEntryModel.find({ 'auditable.createdBy': userName, note }).session(
-    session,
-  );
+  const existing = await SavingEntryModel.find({ userId: user._id, note }).session(session);
   const byProject = groupBy(existing, (e) => e.projectId.toString());
   const total = (entries: typeof existing) =>
     roundToCents(entries.reduce((s, e) => s + e.amount, 0));
@@ -122,7 +121,7 @@ const replaceSavings = async (
             note,
             // Día de calendario (00:00 UTC), como el resto de fechas de movimientos
             date: new Date(Date.UTC(year, month - 1, 3)),
-            auditable: createAuditable(userName),
+            ...ownedBy(user),
           },
         ],
         { session },
@@ -130,13 +129,13 @@ const replaceSavings = async (
     } else if (kept.amount !== amount) {
       await SavingEntryModel.updateOne(
         { _id: kept._id },
-        { $set: { amount, ...getAuditableUpdateFields(userName) } },
+        { $set: { amount, ...getAuditableUpdateFields(user.name) } },
         { session },
       );
     }
 
     const delta = roundToCents(amount - total(entries));
-    if (delta !== 0) await adjustProjectBalance(projectId, delta, userName, session);
+    if (delta !== 0) await adjustProjectBalance(projectId, delta, user, session);
   }
 
   const kept = new Set(savings.map((s) => s.id));
@@ -144,7 +143,7 @@ const replaceSavings = async (
     if (kept.has(projectId)) continue;
     await SavingEntryModel.deleteMany({ _id: { $in: entries.map((e) => e._id) } }).session(session);
     // Si el proyecto ya se borró no hay saldo que ajustar
-    await adjustProjectBalance(projectId, -total(entries), userName, session);
+    await adjustProjectBalance(projectId, -total(entries), user, session);
   }
 };
 
@@ -155,13 +154,13 @@ const replaceSavings = async (
 export const getMonthPlan = async ({
   month,
   year,
-  userName,
+  user,
 }: OverviewParams): Promise<MonthPlanLineDto[]> => {
   const [budgets, entries] = await Promise.all([
-    CategoryBudgetModel.find({ 'auditable.createdBy': userName, month, year })
+    CategoryBudgetModel.find({ userId: user._id, month, year })
       .select('_id categoryId budgetAmount')
       .lean(),
-    SavingEntryModel.find({ 'auditable.createdBy': userName, note: monthPlanNote(month, year) })
+    SavingEntryModel.find({ userId: user._id, note: monthPlanNote(month, year) })
       .select('_id projectId amount')
       .lean(),
   ]);
@@ -190,7 +189,7 @@ export const getMonthPlan = async ({
  * El mes, el año y el formato del plan ya vienen validados por la ruta.
  */
 export const saveMonthPlan = async (
-  { month, year, userName }: OverviewParams,
+  { month, year, user }: OverviewParams,
   data: SaveMonthPlanInput,
 ) => {
   const budgets = data.budgets.map(({ categoryId, amount }) => ({ id: categoryId, amount }));
@@ -199,20 +198,20 @@ export const saveMonthPlan = async (
   await mongoose.connection.transaction(async (session) => {
     await assertOwnCategories(
       budgets.map((b) => b.id),
-      userName,
+      user,
       session,
     );
     await assertOwnProjects(
       savings.map((s) => s.id),
-      userName,
+      user,
       session,
     );
 
-    await replaceBudgets(budgets, month, year, userName, session);
-    await replaceSavings(savings, month, year, userName, session);
+    await replaceBudgets(budgets, month, year, user, session);
+    await replaceSavings(savings, month, year, user, session);
   });
 
-  return getMonthPlan({ month, year, userName });
+  return getMonthPlan({ month, year, user });
 };
 
 export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
@@ -224,7 +223,7 @@ export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
   const { firstDay, lastDay } = getMonthRange(year, month);
 
   const budgets = await CategoryBudgetModel.find({
-    'auditable.createdBy': overviewParams.userName,
+    userId: overviewParams.user._id,
     month,
     year,
   })
@@ -234,7 +233,7 @@ export const getLastMonthPlan = async (overviewParams: OverviewParams) => {
   const savingStats = await SavingEntryModel.aggregate([
     {
       $match: {
-        'auditable.createdBy': overviewParams.userName,
+        userId: overviewParams.user._id,
         date: { $gte: firstDay, $lte: lastDay },
       },
     },
@@ -290,7 +289,7 @@ const finishedMonthsBefore = (month: number, year: number, count: number, now: D
  * entre 12, la media saldría demasiado baja. Los fondos sin gastos en ese periodo no se incluyen.
  */
 const getProjectHistory = async (
-  { month, year, userName }: OverviewParams,
+  { month, year, user }: OverviewParams,
   now: Date,
 ): Promise<ProjectHistoryDto[]> => {
   const months = finishedMonthsBefore(month, year, PROJECT_HISTORY_MONTHS, now);
@@ -300,11 +299,11 @@ const getProjectHistory = async (
   const { lastDay } = getMonthRange(last.year, last.month);
 
   const provisions = await SavingProjectModel.find(
-    { 'auditable.createdBy': userName, kind: 'provision' },
+    { userId: user._id, kind: 'provision' },
     { _id: 1 },
   ).lean();
   const ownProvisions = {
-    'auditable.createdBy': userName,
+    userId: user._id,
     projectId: { $in: provisions.map((p) => p._id) },
   };
 
@@ -348,18 +347,18 @@ const getProjectHistory = async (
  * devuelve la media de lo gastado desde cada uno (ver `getProjectHistory`).
  */
 export const getPlanHistory = async (
-  { month, year, userName }: OverviewParams,
+  { month, year, user }: OverviewParams,
   now: Date = new Date(),
 ): Promise<PlanHistoryDto> => {
   const months = finishedMonthsBefore(month, year, PLAN_HISTORY_MONTHS, now);
 
-  const projectHistory = getProjectHistory({ month, year, userName }, now);
+  const projectHistory = getProjectHistory({ month, year, user }, now);
   const monthHistory = Promise.all(
     months.map(async (period) => {
       const { firstDay, lastDay } = getMonthRange(period.year, period.month);
       const [budgets, expenses] = await Promise.all([
-        fetchMonthlyBudgets(userName, period.month, period.year),
-        fetchMonthlyExpenses(userName, firstDay, lastDay),
+        fetchMonthlyBudgets(user, period.month, period.year),
+        fetchMonthlyExpenses(user, firstDay, lastDay),
       ]);
       return {
         planned: new Map(budgets.map((b) => [b.categoryId, b.amount])),

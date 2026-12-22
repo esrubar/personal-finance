@@ -19,17 +19,17 @@ describe('POST /api/categories', () => {
         name: '  Comida ',
         type: 'expense',
         isEnabled: true,
-        auditable: { createdBy: OTHER_USER, updatedBy: OTHER_USER },
-        'auditable.createdBy': OTHER_USER,
-        'auditable.updatedBy': OTHER_USER,
+        auditable: { createdBy: OTHER_USER.name, updatedBy: OTHER_USER.name },
+        'auditable.createdBy': OTHER_USER.name,
+        'auditable.updatedBy': OTHER_USER.name,
       });
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ name: 'Comida', type: 'expense', isEnabled: true });
     expect(res.body._id).not.toBe(otherId);
-    expect(res.body.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+    expect(res.body.auditable).toMatchObject({ createdBy: USER.name, updatedBy: USER.name });
     expect(await CategoryModel.findOne().lean()).toMatchObject({
-      auditable: { createdBy: USER, updatedBy: USER },
+      auditable: { createdBy: USER.name, updatedBy: USER.name },
     });
   });
 
@@ -69,20 +69,20 @@ describe('PUT /api/categories/:id', () => {
         _id: new Types.ObjectId().toString(),
         name: 'Supermercado',
         auditable: {
-          createdBy: OTHER_USER,
-          updatedBy: OTHER_USER,
+          createdBy: OTHER_USER.name,
+          updatedBy: OTHER_USER.name,
           createdAt: new Date(0),
           updatedAt: new Date(0),
         },
-        'auditable.createdBy': OTHER_USER,
+        'auditable.createdBy': OTHER_USER.name,
       });
 
     expect(res.status).toBe(200);
     const saved = await findCategory(category._id);
     expect(saved?.name).toBe('Supermercado');
     expect(saved?.auditable).toMatchObject({
-      createdBy: USER,
-      updatedBy: USER,
+      createdBy: USER.name,
+      updatedBy: USER.name,
       createdAt: category.auditable.createdAt,
     });
   });

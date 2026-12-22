@@ -11,6 +11,8 @@ export interface Expense {
   /** Los movimientos anteriores a los tags no lo tienen. */
   tagIds?: (Types.ObjectId | string)[];
   tempId?: string;
+  /** Dueño del documento. */
+  userId: Types.ObjectId;
   auditable: {
     createdAt: Date;
     updatedAt: Date;

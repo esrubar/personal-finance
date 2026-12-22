@@ -10,8 +10,8 @@ describe('SavingEntryModel', () => {
 
     expect(keys).toEqual(
       expect.arrayContaining([
-        { 'auditable.createdBy': 1, date: -1 },
-        { 'auditable.createdBy': 1, note: 1 },
+        { userId: 1, date: -1 },
+        { userId: 1, note: 1 },
       ]),
     );
   });

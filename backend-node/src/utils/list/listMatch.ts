@@ -1,8 +1,9 @@
 import { ListQuery } from './listQuery';
+import { CurrentUser } from '../../user/user';
 
 export interface ListMatchOptions {
-  /** Usuario propietario (`auditable.createdBy`). */
-  userName: string;
+  /** Usuario propietario de los documentos. */
+  user: CurrentUser;
   /** Campo de fecha sobre el que se aplica el rango. */
   dateField?: string;
   /** Campo con la referencia a la categoría. */
@@ -24,7 +25,7 @@ export const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g,
 export const buildListMatch = (
   query: Pick<ListQuery, 'range' | 'categories' | 'q'>,
   {
-    userName,
+    user,
     dateField = 'transactionDate',
     categoryField = 'category',
     searchFields = ['description'],
@@ -32,7 +33,7 @@ export const buildListMatch = (
   }: ListMatchOptions,
 ): Record<string, unknown> => {
   const match: Record<string, unknown> = {
-    'auditable.createdBy': userName,
+    userId: user._id,
     [dateField]: { $gte: query.range.from, $lt: query.range.toExclusive },
   };
 

@@ -17,6 +17,8 @@ export interface SavingProject {
   status: 'active' | 'completed' | 'paused';
   // Los proyectos creados antes de este campo no lo tienen en BD: cuentan como `saving`
   kind?: SavingProjectKind;
+  /** Dueño del documento. */
+  userId: Types.ObjectId;
   auditable: {
     createdAt: Date;
     updatedAt: Date;

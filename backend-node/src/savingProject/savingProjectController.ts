@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import * as savingProjectService from './savingProjectService';
-import { getUserName } from '../middlewares/authMiddleware';
+import { getCurrentUser } from '../middlewares/authMiddleware';
 import { IdParams } from '../validation/common';
 import { CreateSavingProjectInput, UpdateSavingProjectInput } from './savingProjectSchema';
 
@@ -8,19 +8,22 @@ export const create = async (
   req: Request<object, unknown, CreateSavingProjectInput>,
   res: Response,
 ) => {
-  const savingProject = await savingProjectService.createSavingProject(req.body, getUserName(req));
+  const savingProject = await savingProjectService.createSavingProject(
+    req.body,
+    getCurrentUser(req),
+  );
   res.status(201).json(savingProject);
 };
 
 export const getAll = async (req: Request, res: Response) => {
-  const savingProjects = await savingProjectService.getSavingProjects(getUserName(req));
+  const savingProjects = await savingProjectService.getSavingProjects(getCurrentUser(req));
   res.json(savingProjects);
 };
 
 export const getById = async (req: Request<IdParams>, res: Response) => {
   const savingProject = await savingProjectService.getSavingProjectById(
     req.params.id,
-    getUserName(req),
+    getCurrentUser(req),
   );
   res.json(savingProject);
 };
@@ -32,20 +35,20 @@ export const update = async (
   const savingProject = await savingProjectService.updateSavingProject(
     req.params.id,
     req.body,
-    getUserName(req),
+    getCurrentUser(req),
   );
   res.json(savingProject);
 };
 
 export const remove = async (req: Request<IdParams>, res: Response) => {
-  await savingProjectService.deleteSavingProject(req.params.id, getUserName(req));
+  await savingProjectService.deleteSavingProject(req.params.id, getCurrentUser(req));
   res.sendStatus(204);
 };
 
 export const getDetails = async (req: Request<IdParams>, res: Response) => {
   const savingProject = await savingProjectService.getSavingProjectWithEntries(
     req.params.id,
-    getUserName(req),
+    getCurrentUser(req),
   );
   res.status(201).json(savingProject);
 };

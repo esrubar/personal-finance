@@ -5,6 +5,7 @@ import { ExpenseModel } from '../expense/expenseModel';
 import { IncomeModel } from '../income/incomeModel';
 import { BankTransaction, ImportedTransactionDTO } from './bankTransaction';
 import { createCategorySuggester, findDuplicates, SavedMovement } from './importTransactionMatcher';
+import { CurrentUser } from '../user/user';
 
 // ==========================================
 // MÓDULOS DE UTILIDAD (Helpers)
@@ -168,9 +169,9 @@ export const extractValidTransactionsFromExcel = (fileBuffer: Buffer): BankTrans
 /** Gastos o ingresos guardados del usuario, del más reciente al más antiguo. */
 const getSavedMovements = async (
   type: SavedMovement['type'],
-  userName: string,
+  user: CurrentUser,
 ): Promise<SavedMovement[]> => {
-  const filter = { 'auditable.createdBy': userName };
+  const filter = { userId: user._id };
   const fields = 'amount category transactionDate description';
   const sort = { transactionDate: -1, 'auditable.createdAt': -1 } as const;
   const docs =
@@ -194,14 +195,14 @@ const getSavedMovements = async (
  */
 export const matchWithSavedMovements = async (
   transactions: BankTransaction[],
-  userName: string,
+  user: CurrentUser,
 ): Promise<ImportedTransactionDTO[]> => {
   if (transactions.length === 0) return [];
 
   const [expenses, incomes, categories] = await Promise.all([
-    getSavedMovements('expense', userName),
-    getSavedMovements('income', userName),
-    getEnabledCategories(userName),
+    getSavedMovements('expense', user),
+    getSavedMovements('income', user),
+    getEnabledCategories(user),
   ]);
   const movements = [...expenses, ...incomes];
   const duplicates = findDuplicates(transactions, movements);

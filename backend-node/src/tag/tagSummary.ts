@@ -4,6 +4,7 @@ import { IncomeModel } from '../income/incomeModel';
 import { roundToCents } from '../savingProject/projectBalance';
 import { TagDocument } from './tag';
 import { getTagById } from './tagService';
+import { CurrentUser } from '../user/user';
 
 interface NamedRef {
   _id: Types.ObjectId;
@@ -61,9 +62,9 @@ const groupByCategory = (movements: TagMovement[]): TagSummary['byCategory'] => 
 };
 
 /** Totales, desglose por categoría y movimientos de un tag propio, de todas las fechas. */
-export const getTagSummary = async (id: string, userName: string): Promise<TagSummary> => {
-  const tag = await getTagById(id, userName);
-  const filter = { 'auditable.createdBy': userName, tagIds: tag._id };
+export const getTagSummary = async (id: string, user: CurrentUser): Promise<TagSummary> => {
+  const tag = await getTagById(id, user);
+  const filter = { userId: user._id, tagIds: tag._id };
 
   const [expenses, incomes] = await Promise.all([
     ExpenseModel.find(filter)

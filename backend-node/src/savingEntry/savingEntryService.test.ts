@@ -29,7 +29,7 @@ describe('savingEntryService', () => {
 
     const entry = await createSavingEntry({ amount: 50, projectId: project._id.toString() }, USER);
 
-    expect(entry.auditable.createdBy).toBe(USER);
+    expect(entry.auditable.createdBy).toBe(USER.name);
     expect(await projectAmount(project._id)).toBe(150);
   });
 

@@ -48,7 +48,7 @@ describe('GET /api/tags/:id/summary', () => {
     });
     await createExpenseDoc({ amount: 999, category: food._id, tagIds: [other._id] });
     await createExpenseDoc({ amount: 999, category: food._id });
-    await createExpenseDoc({ amount: 999, category: food._id, tagIds, userName: OTHER_USER });
+    await createExpenseDoc({ amount: 999, category: food._id, tagIds, user: OTHER_USER });
 
     const res = await getSummary(tag._id);
 

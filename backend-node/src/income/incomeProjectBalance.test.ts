@@ -93,7 +93,7 @@ describe('ingresos vinculados a un gasto de un proyecto de ahorro', () => {
     const updated = await updateIncome(income._id.toString(), { description: 'Bizum' }, USER);
 
     expect(updated.linkedExpenseId?.toString()).toBe(expense.toString());
-    expect(updated.auditable).toMatchObject({ createdBy: USER, updatedBy: USER });
+    expect(updated.auditable).toMatchObject({ createdBy: USER.name, updatedBy: USER.name });
     expect(await state()).toEqual({ realAmount: 50, balance: 950, line: -50 });
   });
 
@@ -125,7 +125,7 @@ describe('ingresos vinculados a un gasto de un proyecto de ahorro', () => {
   });
 
   it('no guarda el ingreso si el gasto es de otro usuario', async () => {
-    const foreign = await createExpenseDoc({ amount: 80, category, userName: OTHER_USER });
+    const foreign = await createExpenseDoc({ amount: 80, category, user: OTHER_USER });
 
     await expect(addIncome(50, foreign._id)).rejects.toMatchObject({ status: 400 });
 

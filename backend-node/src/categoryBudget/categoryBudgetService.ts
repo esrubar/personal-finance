@@ -1,4 +1,4 @@
-import { createAuditable, updateAuditable } from '../auditable/auditableService';
+import { ownedBy, updateAuditable, isOwnedBy } from '../auditable/auditableService';
 import { CategoryBudgetDTO } from './categoryBudgetDTO';
 import { CategoryModel } from '../category/categoryModel';
 import { CategoryBudgetModel } from './categoryBudgetModel';
@@ -6,6 +6,7 @@ import { assertOwnCategory } from '../category/categoryOwnership';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors/errors';
 import { isDuplicateKeyError } from '../errors/mongoErrors';
 import { CreateCategoryBudgetInput, UpdateCategoryBudgetInput } from './categoryBudgetSchema';
+import { CurrentUser } from '../user/user';
 
 export const DUPLICATE_BUDGET_MESSAGE = 'Ya existe un presupuesto para esta categoría en ese mes';
 
@@ -17,20 +18,20 @@ export const toBudgetConflict = (err: unknown): unknown =>
  * Crea un presupuesto con los campos ya validados por `createCategoryBudgetSchema`; la categoría
  * tiene que ser del usuario. Si ya hay uno para esa categoría y mes, lanza `ConflictError` (409).
  */
-export const create = async (data: CreateCategoryBudgetInput, userName: string) => {
-  await assertOwnCategory(data.categoryId, userName);
+export const create = async (data: CreateCategoryBudgetInput, user: CurrentUser) => {
+  await assertOwnCategory(data.categoryId, user);
   try {
-    return await CategoryBudgetModel.create({ ...data, auditable: createAuditable(userName) });
+    return await CategoryBudgetModel.create({ ...data, ...ownedBy(user) });
   } catch (err) {
     throw toBudgetConflict(err);
   }
 };
 
 /** Busca un presupuesto y comprueba que sea del usuario. */
-const findOwnCategoryBudget = async (id: string, userName: string) => {
+const findOwnCategoryBudget = async (id: string, user: CurrentUser) => {
   const budget = await CategoryBudgetModel.findById(id);
   if (!budget) throw new NotFoundError('El presupuesto no existe');
-  if (budget.auditable.createdBy !== userName) {
+  if (!isOwnedBy(budget, user)) {
     throw new ForbiddenError('No tienes permiso para acceder a este presupuesto');
   }
   return budget;
@@ -45,13 +46,13 @@ const findOwnCategoryBudget = async (id: string, userName: string) => {
 export const updateCategoryBudget = async (
   id: string,
   data: UpdateCategoryBudgetInput,
-  userName: string,
+  user: CurrentUser,
 ) => {
-  const budget = await findOwnCategoryBudget(id, userName);
+  const budget = await findOwnCategoryBudget(id, user);
 
-  if (data.categoryId !== undefined) await assertOwnCategory(data.categoryId, userName);
+  if (data.categoryId !== undefined) await assertOwnCategory(data.categoryId, user);
   budget.set(data);
-  Object.assign(budget.auditable, updateAuditable(budget.auditable, userName));
+  Object.assign(budget.auditable, updateAuditable(budget.auditable, user.name));
 
   try {
     return await budget.save();
@@ -61,8 +62,8 @@ export const updateCategoryBudget = async (
 };
 
 /** Borra un presupuesto propio. */
-export const deleteCategoryBudget = async (id: string, userName: string) => {
-  const budget = await findOwnCategoryBudget(id, userName);
+export const deleteCategoryBudget = async (id: string, user: CurrentUser) => {
+  const budget = await findOwnCategoryBudget(id, user);
   await budget.deleteOne();
 };
 
@@ -71,15 +72,15 @@ export const deleteCategoryBudget = async (id: string, userName: string) => {
  * `categoryId` se guarda como texto y `_id` de la categoría es un ObjectId: se comparan ambos como
  * texto. Si la categoría ya no existe o no es del usuario, `categoryName` queda sin definir.
  */
-export const getAll = async (userName: string): Promise<CategoryBudgetDTO[]> => {
-  const categoryBudgets = await CategoryBudgetModel.find({ 'auditable.createdBy': userName })
+export const getAll = async (user: CurrentUser): Promise<CategoryBudgetDTO[]> => {
+  const categoryBudgets = await CategoryBudgetModel.find({ userId: user._id })
     .sort({ year: -1, month: -1 })
     .lean();
   if (categoryBudgets.length === 0) return [];
 
   const categories = await CategoryModel.find({
     _id: { $in: categoryBudgets.map((x) => x.categoryId) },
-    'auditable.createdBy': userName,
+    userId: user._id,
   })
     .select('name')
     .lean();

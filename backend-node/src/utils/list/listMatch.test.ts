@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
 import { buildListMatch, escapeRegex } from './listMatch';
-import { day } from '../../../test/helpers';
+import { day, USER } from '../../../test/helpers';
 
 const range = {
   from: day('2026-02-01'),
@@ -11,8 +11,8 @@ const range = {
 
 describe('buildListMatch', () => {
   it('sin filtros: solo usuario y rango de fechas', () => {
-    expect(buildListMatch({ range, categories: [] }, { userName: 'alice' })).toEqual({
-      'auditable.createdBy': 'alice',
+    expect(buildListMatch({ range, categories: [] }, { user: USER })).toEqual({
+      userId: USER._id,
       transactionDate: { $gte: range.from, $lt: range.toExclusive },
     });
   });
@@ -20,13 +20,13 @@ describe('buildListMatch', () => {
   it('filtra por categorías con $in', () => {
     const categories = [new Types.ObjectId(), new Types.ObjectId()];
 
-    const match = buildListMatch({ range, categories }, { userName: 'alice' });
+    const match = buildListMatch({ range, categories }, { user: USER });
 
     expect(match.category).toEqual({ $in: categories });
   });
 
   it('busca el texto escapado y sin distinguir mayúsculas', () => {
-    const match = buildListMatch({ range, categories: [], q: 'a.b (1)' }, { userName: 'alice' });
+    const match = buildListMatch({ range, categories: [], q: 'a.b (1)' }, { user: USER });
 
     expect(match.$and).toEqual([
       { $or: [{ description: { $regex: 'a\\.b \\(1\\)', $options: 'i' } }] },
@@ -39,7 +39,7 @@ describe('buildListMatch', () => {
     const match = buildListMatch(
       { range, categories, q: 'x' },
       {
-        userName: 'alice',
+        user: USER,
         dateField: 'date',
         categoryField: 'categoryId',
         searchFields: ['name', 'notes'],
@@ -65,7 +65,7 @@ describe('buildListMatch', () => {
 
     const match = buildListMatch(
       { range, categories: [], q: 'x' },
-      { userName: 'alice', extraConditions: [projectCondition] },
+      { user: USER, extraConditions: [projectCondition] },
     );
 
     expect(match.$and).toEqual([
